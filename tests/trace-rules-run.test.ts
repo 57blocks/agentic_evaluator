@@ -167,3 +167,33 @@ test("--reuse carries a trial's kept files into the new run, so a regrade from t
     else process.env.EVAL_REUSE = saved;
   }
 });
+
+test("--reuse grades again a trial whose check could not run, even when the check is unchanged", async () => {
+  // Arrange - the first run's check cannot grade (exit 2), for a reason outside its version files.
+  const spec = await tracedTask("", UNTRACED);
+  await fs.writeFile(path.join(path.dirname(spec), "checks", "gate.cjs"), "if (process.env.AE_TEST_CHECK_BROKEN === '1') process.exit(2);\nprocess.exit(require('fs').existsSync('out.txt') ? 0 : 1);\n");
+  const first: { check?: string }[] = [];
+  process.env.AE_TEST_CHECK_BROKEN = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") first.push(e); } });
+  } finally {
+    delete process.env.AE_TEST_CHECK_BROKEN;
+  }
+  assert.equal(first[0]?.check, "evaluator_error", "the first run could not grade");
+
+  // Act - same check, same version; only the outside cause is gone.
+  const events: { reusedFrom?: string; check?: string }[] = [];
+  const saved = process.env.EVAL_REUSE;
+  process.env.EVAL_REUSE = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") events.push(e); } });
+  } finally {
+    if (saved === undefined) delete process.env.EVAL_REUSE;
+    else process.env.EVAL_REUSE = saved;
+  }
+
+  // Assert - reused, and graded again instead of keeping the error.
+  const [t] = events;
+  assert.ok(t?.reusedFrom, "the agent did not run again");
+  assert.equal(t?.check, "pass", "an evaluator error is not a verdict: it is graded again");
+});

@@ -176,7 +176,8 @@ export async function generateOne(params: {
 /**
  * A reused trial whose check has since changed is graded again, on the files
  * it left (kept under its run), so fixing a check never means paying for the
- * generations again. Null when the check is unchanged or is tsc.
+ * generations again, and so is one its check could not grade. Null when the
+ * check is unchanged and gave a verdict, or is tsc.
  *
  * A model's answer is all text, and the row carries it, so a model trial whose
  * files were not kept is graded from an empty directory, as it was the first
@@ -192,7 +193,9 @@ async function regradeIfChanged(
   if (!check || check.kind === "tsc") return null;
   const { requiredCheckVersion, runCommandCheck } = await import("../check.js");
   const version = await requiredCheckVersion(check, suite.taskRoot);
-  if (reused.record.checkVersion === version) return null;
+  // An evaluator error is not a verdict: whatever stopped the check (a file
+  // gone mid-run, a timeout under load) may be gone now, so grade again.
+  if (reused.record.checkVersion === version && reused.record.checkState !== "evaluator_error") return null;
   const kept = path.join(reused.dir, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
   const isKept = await fs.stat(kept).then((s) => s.isDirectory(), () => false);
   if (!isKept && t.leavesFiles) {
