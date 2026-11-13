@@ -53,7 +53,7 @@ export function formatEvent(e: RunEvent): string[] {
       // One line says a candidate was stopped (candidate.stopped), not one per trial.
       if (e.state === "skipped" && e.skipReason === "early-stop") return [];
       // One line says the run was halted (run.halted), not one per trial.
-      if (e.state === "skipped" && (e.skipReason === "provider-errors" || e.skipReason === "timeouts")) return [];
+      if (e.state === "skipped" && (e.skipReason === "provider-errors" || e.skipReason === "timeouts" || e.skipReason === "check-errors")) return [];
       if (e.state === "skipped") return [`  skip   ${who} — budget limit reached`];
       if (e.error) return [`  ${e.state.padEnd(8)} ${who}: ${e.error}`];
       const cost = e.costUsd === undefined ? "" : `, ${usd(e.costUsd)} ${e.costSource ?? ""}`;

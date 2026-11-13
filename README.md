@@ -1442,6 +1442,15 @@ it; the four datasets come to about 12 MB.
   with a single candidate never is. The timeouts in that streak stay in this
   run's rates, and `GAPS.md` says so; `run --reuse` generates them again
   instead of keeping them. Reused trials never count toward either halt.
+- A required check that cannot grade halts the run as well: once
+  `execution.max_consecutive_evaluator_errors` trials in a row end in
+  `evaluator_error` (default 10; `null` turns it off), nothing new is started,
+  since every further generation would be paid for and left unscored. Only a
+  pass or a fail resets the streak. The usual cause is the check's program
+  going missing mid-run (a `git checkout` in the run's working tree), so run
+  billed tasks from a worktree whose branch will not change. `run --reuse`
+  grades an `evaluator_error` trial again even when the check is unchanged,
+  without paying for the generation.
 - `methods: []` plus command-only candidates make a task free.
 - `agenteval models <task> --catalog-only` catches a mistyped model id for free.
 - On macOS, run billed tasks under `caffeinate -i`. If the machine sleeps, the

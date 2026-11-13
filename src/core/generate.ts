@@ -30,7 +30,7 @@ import { CODEGEN_PRODUCER_VERSION } from "../producers/code-gen.js";
 import { sha256, trialHash } from "../canon/hash.js";
 import { classifyCompletion } from "../canon/states.js";
 import { BudgetGuard } from "../canon/budget.js";
-import { isHaltedTimeout, type HaltState, type HaltTrial, type ProviderErrorHalt } from "../canon/halt.js";
+import { haltSkipReason, isHaltedTimeout, type HaltState, type HaltTrial, type ProviderErrorHalt } from "../canon/halt.js";
 import type { CandidateDef, CostSource, EvaluationState,
   Isolation,
 } from "../canon/types.js";
@@ -803,6 +803,7 @@ export async function runAll(params: {
     // A reused trial says nothing about the link now: the halt never sees it.
     if (!record.reusedFrom) {
       params.halt?.record(record.completionState ?? "answered", { candidate: record.candidate, trial: { candidate: record.candidate, input: record.inputSlug, trial: record.trial } });
+      params.halt?.recordCheck(record.checkState);
     }
     const stop = params.stopper?.record(record);
     if (stop) params.emit({ type: "candidate.stopped", step: suite.step, candidate: stop.candidate, afterTrials: stop.after_trials, reason: stop.reason });
@@ -826,6 +827,8 @@ export async function runAll(params: {
         if (!regraded) await carryEvidence(reused.dir, checkWorkDir, { candidate, inputSlug, trial });
         await copyTrace(reused.dir, outDir, { candidate, inputSlug, trial });
         params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: reused.record.completionState ?? "success", reusedFrom: reused.from, ...(regraded ? { check: regraded.checkState } : {}) });
+        // A regrade is evidence about the check now; a kept verdict is not.
+        if (regraded) params.halt?.recordCheck(regraded.checkState);
         return finish({ ...reused.record, ...regraded, candidate, inputSlug, trial, reusedFrom: reused.from });
       }
     }
@@ -849,7 +852,7 @@ export async function runAll(params: {
     // Only provider errors are coming back: the network is gone. Same
     // accounting as the budget stop; `run --reuse` picks these up later.
     if (params.halt && !params.halt.allows("generation")) {
-      params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: params.halt.trippedBy === "timeouts" ? "timeouts" : "provider-errors" });
+      params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: haltSkipReason(params.halt.trippedBy) });
       return null;
     }
 

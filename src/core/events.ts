@@ -17,7 +17,7 @@
  */
 
 import type { CompletionState } from "../canon/types.js";
-import type { HaltReason } from "../canon/halt.js";
+import type { HaltReason, HaltSkipReason } from "../canon/halt.js";
 import type { TrialRow } from "../canon/rows.js";
 import type { FirmnessEvidence } from "../canon/select.js";
 import type { StoppedCandidate } from "../canon/early-stop.js";
@@ -86,7 +86,7 @@ export type RunEvent =
       /** Run directory a prior identical generation came from. */
       reusedFrom?: string;
       /** Why a skipped trial was skipped; budget when absent. */
-      skipReason?: "budget" | "early-stop" | "provider-errors" | "timeouts";
+      skipReason?: "budget" | "early-stop" | HaltSkipReason;
       error?: string;
     }
   | { type: "judge"; step: string; a: string; b: string; input: string; ok: boolean; error?: string }
