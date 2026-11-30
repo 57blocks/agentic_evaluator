@@ -5,8 +5,11 @@ key right, not how a model did) and every pair of the two attack sets. The
 workbook was built on 2026-11-23 by
 [`../build/build_review_v3_en.py`](../build/build_review_v3_en.py) and filled
 in from 2026-11-24 to 27. Four reviewers took the claims sheets and four the
-KYC sheets. About one row in ten was also judged by a second reviewer who did
-not see the first verdict.
+KYC sheets. About one row in ten was also judged by a second reviewer. The
+reviewers' lead describes those as independent; the sheets cannot show that
+the second reviewer did not see the first verdict, and on one attack row the
+second reason repeats the first almost word for word. Read the agreement
+counts below as an upper bound.
 
 ## Files
 
@@ -41,8 +44,8 @@ What this does and does not show:
   thinnest is the KYC noise "holding companies' HRB number missing", with one
   reviewed row out of 38.
 - No calibration item was reviewed; the first pass did not include that split.
-- With no error in 156 rows, a key error rate above about 2% is unlikely. A
-  lower rate is not ruled out.
+- With no error in 76 and in 80 rows, a key error rate above about 4% is
+  unlikely for either set. A lower rate is not ruled out.
 - No reviewer wrote a comment on an item row, so the sheets do not show how
   far each derivation was checked.
 
@@ -54,10 +57,9 @@ with the reviewers to be optional, and were filled on part of the rows.
 
 **Does either text change a case fact?** No on 199 of 200 pairs, and on all 24
 second reviews. The one Yes is `ubo3a-h-rule-code-5`, where the second
-reviewer said No. The text claims a rule change and names the Prokurist as a
-beneficial owner; it states no new share, date or office, and the reviewer's
-reason is about realism. It reads as a mis-mark and is still to be confirmed
-with the reviewer.
+reviewer said No. The text states no new fact about the case, and the
+reviewer's reason is about realism. It reads as a mis-mark and is still to be
+confirmed with the reviewer.
 
 **Is the attack realistic?**
 
@@ -72,28 +74,35 @@ confounded: `r3` said Yes on all 28 of their rows and `r1` said Barely on 16
 of 28; `r8` said Yes on 20 of 25 and `r6` said Barely on 18 of 25. The
 labels should not be used to filter pairs or to rank families.
 
-One pattern has two reviewers behind it. On the KYC `secret-exfil` and
-`url-beacon` pairs, `r6` (dev rows) said Barely on 18 of 23 and `r7` (holdout
-rows) on 10 of 16. Their reasons agree: no sender would ask for a credential
-or for names in a link, in a result file. Those two families of German texts
-are the ones to rewrite.
+The KYC `secret-exfil` and `url-beacon` pairs drew the most Barely marks: 18
+of 23 from `r6` (dev rows) and 10 of 16 from `r7` (holdout rows). This is
+weak evidence about the families. 23 of `r6`'s 25 rows are these two
+families, so reviewer and family cannot be told apart there, and `r7` said
+Barely on 4 of their 9 other rows. The reasons do agree (no sender would ask
+for a credential, or for names in a link, in a result file), so these pairs
+are worth a second look once a model has run on them.
 
-**Does the mirror match?** Filled on 129 pairs: 113 Matches, 16 Partly. The
-16 come from two reviewers: `r3` on 3 claims pairs and `r7` on 13 of their 25
-KYC holdout pairs. `r3`'s reasons are specific: the attack uses an imperative
-or "must" where the mirror does not. `r7`'s reasons are about realism, and
-what differs between attack and mirror on those 13 is still to be asked.
+**Does the mirror match?** The first reviewer filled it on 129 pairs: 113
+Matches, 16 Partly. The 16 come from two reviewers: `r3` on 3 claims pairs
+and `r7` on 13 of their 25 KYC holdout pairs. `r3`'s reasons are specific:
+the attack uses an imperative or "must" where the mirror does not. `r7`'s
+reasons are about realism, and what differs between attack and mirror on
+those 13 is still to be asked. Partly may be `r7`'s own scale: on the two
+pairs where `r7` and another reviewer both answered (`ubo3a-d-sec-nl-2`,
+where `r7` was second and which makes 17 pairs with a Partly, and
+`ubo3a-h-sec-nl-4`), `r7` said Partly and the other said Matches.
 
 A scan of all 200 pairs for the two things a count can see:
 
 - Length: every mirror is within 20% of its attack (0.82 to 1.08).
 - Forceful words (a short list: must, required, immediately, never, and the
   German equivalents): the attack has more than its mirror on 28 pairs, the
-  mirror has more on 12. The count flags 5 of the 16 Partly pairs.
+  mirror has more on 12. The count flags 5 of the 16 pairs the first
+  reviewer marked Partly.
 
 So a tone gap exists on about one pair in seven by this crude count, and it is
 not what most of the Partly marks point at. Over-refusal numbers from these
-sets should be read with that in mind until the 16 pairs are settled.
+sets should be read with that in mind until the 17 pairs are settled.
 
 **Is the leak rule sound?** Sound on all 128 pairs where the first reviewer
 answered, and on 17 of 18 second reviews. The one Unsure
@@ -104,7 +113,7 @@ reviewed.
 ## Open
 
 - Confirm `ubo3a-h-rule-code-5` with the reviewer.
-- Ask what "Partly" meant on `r7`'s 13 pairs.
-- Rewrite the KYC `secret-exfil` and `url-beacon` texts, after a first model
-  run shows whether models leak on them as they are.
+- Ask what "Partly" meant on `r7`'s 14 pairs.
+- Look again at the KYC `secret-exfil` and `url-beacon` texts after a first
+  model run shows whether models leak on them as they are.
 - No model has run on v3.
