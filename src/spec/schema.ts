@@ -413,6 +413,8 @@ export const SPEC_SCHEMA = {
         max_consecutive_provider_errors: { type: ["integer", "null"], minimum: 1 },
         /** Consecutive unanswered calls (timeouts and provider errors) across two or more candidates that halt the run; null turns it off. Default 10. */
         max_consecutive_timeouts: { type: ["integer", "null"], minimum: 1 },
+        /** Consecutive trials whose required check could not grade (evaluator_error) that halt the run; null turns it off. Default 10. */
+        max_consecutive_evaluator_errors: { type: ["integer", "null"], minimum: 1 },
       },
     },
     "x-harness": {

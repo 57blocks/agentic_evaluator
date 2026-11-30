@@ -189,6 +189,8 @@ export interface Suite {
   maxConsecutiveProviderErrors?: number | null;
   /** Consecutive timeouts, across two or more candidates, that halt the run (canon/halt.ts); default 10, null turns it off. */
   maxConsecutiveTimeouts?: number | null;
+  /** Consecutive trials whose required check could not grade that halt the run; null turns it off. */
+  maxConsecutiveEvaluatorErrors?: number | null;
   controlCandidate?: string;
   benchmarkMode?: "capability-neutral" | "production-realistic";
   cacheMode?: "cold" | "warm" | "both";

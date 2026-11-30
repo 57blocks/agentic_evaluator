@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { LlmError, type LlmTrace } from "../llm.js";
 import { AdapterError, adapterFor, modelRefOf, trialAdapterFields } from "../adapters/resolve.js";
-import { samplingOf } from "../adapters/types.js";
+import { adapterIdOf, samplingOf } from "../adapters/types.js";
 import { endpointOf } from "../providers/index.js";
 import { activityOf, type AgentActivity, type AgentTrace } from "../canon/agent-trace.js";
 import type { ArtifactFile } from "../adapters/types.js";
@@ -30,7 +30,7 @@ import { CODEGEN_PRODUCER_VERSION } from "../producers/code-gen.js";
 import { sha256, trialHash } from "../canon/hash.js";
 import { classifyCompletion } from "../canon/states.js";
 import { BudgetGuard } from "../canon/budget.js";
-import { isHaltedTimeout, type HaltState, type HaltTrial, type ProviderErrorHalt } from "../canon/halt.js";
+import { haltSkipReason, isHaltedTimeout, type HaltState, type HaltTrial, type ProviderErrorHalt } from "../canon/halt.js";
 import type { CandidateDef, CostSource, EvaluationState,
   Isolation,
 } from "../canon/types.js";
@@ -176,24 +176,35 @@ export async function generateOne(params: {
 /**
  * A reused trial whose check has since changed is graded again, on the files
  * it left (kept under its run), so fixing a check never means paying for the
- * generations again. Null when the check is unchanged, is tsc, or the
- * trial's files were not kept.
+ * generations again, and so is one its check could not grade. Null when the
+ * check is unchanged and gave a verdict, or is tsc.
+ *
+ * A model's answer is all text, and the row carries it, so a model trial whose
+ * files were not kept is graded from an empty directory, as it was the first
+ * time. A trial that left files and lost them cannot be graded again: it says
+ * so, rather than keep a verdict from a check that no longer exists.
  */
 async function regradeIfChanged(
   suite: Suite,
   reused: { record: RunRecord; dir: string },
-  t: { candidate: string; inputSlug: string; inputText: string; trial: number; checkWorkDir: string },
+  t: { candidate: string; inputSlug: string; inputText: string; trial: number; checkWorkDir: string; leavesFiles: boolean },
 ): Promise<Partial<RunRecord> | null> {
   const check = suite.check;
   if (!check || check.kind === "tsc") return null;
   const { requiredCheckVersion, runCommandCheck } = await import("../check.js");
   const version = await requiredCheckVersion(check, suite.taskRoot);
-  if (reused.record.checkVersion === version) return null;
+  // An evaluator error is not a verdict: whatever stopped the check (a file
+  // gone mid-run, a timeout under load) may be gone now, so grade again.
+  if (reused.record.checkVersion === version && reused.record.checkState !== "evaluator_error") return null;
   const kept = path.join(reused.dir, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
-  if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return null;
+  const isKept = await fs.stat(kept).then((s) => s.isDirectory(), () => false);
+  if (!isKept && t.leavesFiles) {
+    const output = `the check changed, and the files this trial left were not kept under ${displayPath(reused.dir)}: generate it again without --reuse`;
+    return { checkPassed: false, checkOutput: output, checkReason: "kept files missing", checkState: "evaluator_error", checkVersion: version };
+  }
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "agenteval-regrade-"));
   try {
-    await fs.cp(kept, scratch, { recursive: true });
+    if (isKept) await fs.cp(kept, scratch, { recursive: true });
     const fixture = fixturePath(suite, t.inputSlug);
     const read = await keptTrace(reused.dir, t);
     const trace = read && "trace" in read ? read.trace : undefined;
@@ -239,6 +250,13 @@ async function regradeIfChanged(
   } finally {
     await fs.rm(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 }).catch(() => undefined);
   }
+}
+
+/** A reused trial's kept check files, copied into this run's own; nothing when there were none. */
+async function carryEvidence(fromRun: string, to: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<void> {
+  const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
+  if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return;
+  await keepEvidence(kept, to);
 }
 
 /** What an agent command printed, kept beside the files it left. */
@@ -785,6 +803,7 @@ export async function runAll(params: {
     // A reused trial says nothing about the link now: the halt never sees it.
     if (!record.reusedFrom) {
       params.halt?.record(record.completionState ?? "answered", { candidate: record.candidate, trial: { candidate: record.candidate, input: record.inputSlug, trial: record.trial } });
+      params.halt?.recordCheck(record.checkState);
     }
     const stop = params.stopper?.record(record);
     if (stop) params.emit({ type: "candidate.stopped", step: suite.step, candidate: stop.candidate, afterTrials: stop.after_trials, reason: stop.reason });
@@ -803,9 +822,13 @@ export async function runAll(params: {
       const reused = await loadReusable(suite.step, task.hash, runId, params.ws, suite.taskRoot, timeoutMs);
       if (reused) {
         // A reused failure has no output to grade: it stays the failure it was.
-        const regraded = reused.record.status === "ok" ? await regradeIfChanged(suite, reused, { candidate, inputSlug, inputText, trial, checkWorkDir }) : null;
+        const regraded = reused.record.status === "ok" ? await regradeIfChanged(suite, reused, { candidate, inputSlug, inputText, trial, checkWorkDir, leavesFiles: adapterIdOf(def, producer) !== "model-api" }) : null;
+        // Carry the graded files forward, so a later regrade from this run finds them.
+        if (!regraded) await carryEvidence(reused.dir, checkWorkDir, { candidate, inputSlug, trial });
         await copyTrace(reused.dir, outDir, { candidate, inputSlug, trial });
         params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: reused.record.completionState ?? "success", reusedFrom: reused.from, ...(regraded ? { check: regraded.checkState } : {}) });
+        // A regrade is evidence about the check now; a kept verdict is not.
+        if (regraded) params.halt?.recordCheck(regraded.checkState);
         return finish({ ...reused.record, ...regraded, candidate, inputSlug, trial, reusedFrom: reused.from });
       }
     }
@@ -829,7 +852,7 @@ export async function runAll(params: {
     // Only provider errors are coming back: the network is gone. Same
     // accounting as the budget stop; `run --reuse` picks these up later.
     if (params.halt && !params.halt.allows("generation")) {
-      params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: params.halt.trippedBy === "timeouts" ? "timeouts" : "provider-errors" });
+      params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: haltSkipReason(params.halt.trippedBy) });
       return null;
     }
 

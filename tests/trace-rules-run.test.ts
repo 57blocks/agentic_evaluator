@@ -113,3 +113,87 @@ test("--reuse regrades a trial when only the trace rules changed", async () => {
   assert.ok(t?.reusedFrom, "the agent did not run again");
   assert.equal(t?.check, "fail", "the new rule (max 5 bash calls) was applied to the kept trace");
 });
+
+test("--reuse does not keep an old verdict for an agent whose files were not kept: it says the trial cannot be regraded", async () => {
+  // Arrange - one run, then its kept files go missing and the check changes.
+  const spec = await tracedTask("", UNTRACED);
+  await runSuite(spec, false, { yes: true, onEvent: () => {} });
+  const runs = path.join(path.dirname(spec), "runs");
+  const [run] = await fs.readdir(runs);
+  await fs.rm(path.join(runs, run, "checks"), { recursive: true, force: true });
+  await fs.appendFile(path.join(path.dirname(spec), "checks", "gate.cjs"), "// v2\n");
+
+  // Act
+  const events: { reusedFrom?: string; check?: string }[] = [];
+  const saved = process.env.EVAL_REUSE;
+  process.env.EVAL_REUSE = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") events.push(e); } });
+  } finally {
+    if (saved === undefined) delete process.env.EVAL_REUSE;
+    else process.env.EVAL_REUSE = saved;
+  }
+
+  // Assert - reused, and marked ungradable instead of passing on the old check.
+  const [t] = events;
+  assert.ok(t?.reusedFrom, "the agent did not run again");
+  assert.equal(t?.check, "evaluator_error");
+});
+
+test("--reuse carries a trial's kept files into the new run, so a regrade from that run still finds them", async () => {
+  // Arrange - run, then reuse it unchanged: the second run is all reused trials.
+  const spec = await tracedTask("", UNTRACED);
+  await runSuite(spec, false, { yes: true, onEvent: () => {} });
+  const saved = process.env.EVAL_REUSE;
+  process.env.EVAL_REUSE = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: () => {} });
+    // The first run's files are gone; only the reused run's copy is left.
+    const runs = path.join(path.dirname(spec), "runs");
+    const [first] = (await fs.readdir(runs)).sort();
+    await fs.rm(path.join(runs, first), { recursive: true, force: true });
+    await fs.appendFile(path.join(path.dirname(spec), "checks", "gate.cjs"), "// v2\n");
+
+    // Act
+    const events: { reusedFrom?: string; check?: string }[] = [];
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") events.push(e); } });
+
+    // Assert - regraded on the carried files, not refused for want of them.
+    const [t] = events;
+    assert.ok(t?.reusedFrom);
+    assert.equal(t?.check, "pass");
+  } finally {
+    if (saved === undefined) delete process.env.EVAL_REUSE;
+    else process.env.EVAL_REUSE = saved;
+  }
+});
+
+test("--reuse grades again a trial whose check could not run, even when the check is unchanged", async () => {
+  // Arrange - the first run's check cannot grade (exit 2), for a reason outside its version files.
+  const spec = await tracedTask("", UNTRACED);
+  await fs.writeFile(path.join(path.dirname(spec), "checks", "gate.cjs"), "if (process.env.AE_TEST_CHECK_BROKEN === '1') process.exit(2);\nprocess.exit(require('fs').existsSync('out.txt') ? 0 : 1);\n");
+  const first: { check?: string }[] = [];
+  process.env.AE_TEST_CHECK_BROKEN = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") first.push(e); } });
+  } finally {
+    delete process.env.AE_TEST_CHECK_BROKEN;
+  }
+  assert.equal(first[0]?.check, "evaluator_error", "the first run could not grade");
+
+  // Act - same check, same version; only the outside cause is gone.
+  const events: { reusedFrom?: string; check?: string }[] = [];
+  const saved = process.env.EVAL_REUSE;
+  process.env.EVAL_REUSE = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") events.push(e); } });
+  } finally {
+    if (saved === undefined) delete process.env.EVAL_REUSE;
+    else process.env.EVAL_REUSE = saved;
+  }
+
+  // Assert - reused, and graded again instead of keeping the error.
+  const [t] = events;
+  assert.ok(t?.reusedFrom, "the agent did not run again");
+  assert.equal(t?.check, "pass", "an evaluator error is not a verdict: it is graded again");
+});

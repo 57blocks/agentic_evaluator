@@ -27,12 +27,20 @@
  * candidates' results.
  *
  * Reused trials are not counted at all: they say nothing about the link now.
+ *
+ * A required check that cannot grade (`evaluator_error`: its program gone, or
+ * crashing) halts the run the same way, on its own streak: every further
+ * generation would be bought and left unscored. Only a verdict (pass or fail)
+ * resets that streak; a trial with no verdict either way (a timeout, a
+ * not_evaluated) neither counts nor resets it. A reused trial counts only when
+ * it was graded again. `run --reuse` grades the errored trials again for free.
  */
 
 import type { CompletionState } from "./types.js";
 
 export const DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS = 10;
 export const DEFAULT_MAX_CONSECUTIVE_TIMEOUTS = 10;
+export const DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS = 10;
 
 /** A generation trial, as the halt names it. */
 export interface HaltTrial {
@@ -47,7 +55,7 @@ export interface HaltCaller {
   trial?: HaltTrial;
 }
 
-export type HaltReason = "provider_errors" | "timeouts";
+export type HaltReason = "provider_errors" | "timeouts" | "evaluator_errors";
 
 export interface HaltState {
   /** Consecutive provider errors that trip the halt; null when the halt is off. */
@@ -58,6 +66,10 @@ export interface HaltState {
   max_consecutive_timeouts?: number | null;
   /** The longest run of unanswered calls (timeouts and provider errors) seen. */
   longest_timeout_run?: number;
+  /** Consecutive trials whose required check could not grade that trip the halt; null when off. Absent before it existed. */
+  max_consecutive_evaluator_errors?: number | null;
+  /** The longest run of trials whose required check could not grade. */
+  longest_evaluator_error_run?: number;
   /** True once the halt tripped. */
   stopped: boolean;
   /** What tripped it; absent when it did not trip, and before timeouts could. */
@@ -79,6 +91,9 @@ export class ProviderErrorHalt {
   /** Candidates that timed out in the current streak. */
   private streakTimedOut = new Set<string>();
   private streakTimeouts: HaltTrial[] = [];
+  /** The current streak of trials whose check could not grade. */
+  private checkErrors = 0;
+  private longestCheckErrors = 0;
   private stopped = false;
   private reason: HaltReason | undefined;
   private haltedTimeouts: HaltTrial[] = [];
@@ -88,7 +103,20 @@ export class ProviderErrorHalt {
   constructor(
     private readonly maxConsecutive: number | null = DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS,
     private readonly maxTimeouts: number | null = DEFAULT_MAX_CONSECUTIVE_TIMEOUTS,
+    private readonly maxEvaluatorErrors: number | null = DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS,
   ) {}
+
+  /** Count a graded trial by its required check's state; undefined when it was not graded. */
+  recordCheck(state: string | undefined): void {
+    if (state === "pass" || state === "fail") {
+      this.checkErrors = 0;
+      return;
+    }
+    if (state !== "evaluator_error") return;
+    this.checkErrors += 1;
+    this.longestCheckErrors = Math.max(this.longestCheckErrors, this.checkErrors);
+    if (this.maxEvaluatorErrors !== null && this.checkErrors >= this.maxEvaluatorErrors) this.trip("evaluator_errors");
+  }
 
   /** Count a finished call: a completion state, or whether an evaluator call hit the transport. */
   record(outcome: CompletionState | "provider_error" | "answered", caller?: HaltCaller): void {
@@ -157,6 +185,8 @@ export class ProviderErrorHalt {
       longest_provider_error_run: this.longest,
       max_consecutive_timeouts: this.maxTimeouts,
       longest_timeout_run: this.longestUnanswered,
+      max_consecutive_evaluator_errors: this.maxEvaluatorErrors,
+      longest_evaluator_error_run: this.longestCheckErrors,
       stopped: this.stopped,
       ...(this.reason ? { reason: this.reason } : {}),
       ...(this.haltedTimeouts.length > 0 ? { halted_timeouts: [...this.haltedTimeouts] } : {}),
@@ -165,14 +195,27 @@ export class ProviderErrorHalt {
   }
 }
 
-/** How a halt reads in one phrase: "consecutive provider errors" or "consecutive timeouts". */
+/** How a halt reads in one phrase: "consecutive provider errors", "consecutive timeouts" or "consecutive check errors". */
 export function haltCause(reason: HaltReason | undefined): string {
-  return reason === "timeouts" ? "consecutive timeouts" : "consecutive provider errors";
+  if (reason === "timeouts") return "consecutive timeouts";
+  if (reason === "evaluator_errors") return "consecutive check errors";
+  return "consecutive provider errors";
+}
+
+/** How a trial the halt kept from starting is labelled in run events. */
+export type HaltSkipReason = "provider-errors" | "timeouts" | "check-errors";
+
+export function haltSkipReason(reason: HaltReason | undefined): HaltSkipReason {
+  if (reason === "timeouts") return "timeouts";
+  if (reason === "evaluator_errors") return "check-errors";
+  return "provider-errors";
 }
 
 /** The streak that tripped the halt, for messages. */
 export function haltStreak(state: HaltState): number {
-  return state.reason === "timeouts" ? (state.longest_timeout_run ?? 0) : state.longest_provider_error_run;
+  if (state.reason === "timeouts") return state.longest_timeout_run ?? 0;
+  if (state.reason === "evaluator_errors") return state.longest_evaluator_error_run ?? 0;
+  return state.longest_provider_error_run;
 }
 
 /** Whether the halt blamed this trial's timeout on the link (it is then generated again). */
@@ -185,6 +228,13 @@ export function haltGap(state: HaltState): string | null {
   if (!state.stopped) return null;
   const { generation, judging, scoring } = state.skipped;
   const notStarted = `${generation} generation(s), ${judging} judgement(s) and ${scoring} scoring call(s) were never started. `;
+  if (state.reason === "evaluator_errors") {
+    return (
+      `- **check errors halted the run**: the required check could not grade ${haltStreak(state)} consecutive trials (limit ${state.max_consecutive_evaluator_errors}) — its program missing or crashing, not the candidates' answers; ` +
+      notStarted +
+      "The errored trials are undetermined, not the candidates' failures, and the rates below are partial; fix the check and `run --reuse`: it grades them again without paying for them, and runs what never started."
+    );
+  }
   if (state.reason === "timeouts") {
     const blamed = state.halted_timeouts?.length ?? 0;
     const counted =
