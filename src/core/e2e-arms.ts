@@ -41,7 +41,7 @@ import { e2eArmChain, e2eChain, e2eRootInputs } from "./plan.js";
 import type { RunEventSink } from "./events.js";
 import { resolveEligibility } from "../canon/select.js";
 import type { BudgetGuard } from "../canon/budget.js";
-import type { ProviderErrorHalt } from "../canon/halt.js";
+import { haltSkipReason, type ProviderErrorHalt } from "../canon/halt.js";
 import type { EligibilityThresholds } from "../canon/types.js";
 import type { Suite } from "../types.js";
 
@@ -111,7 +111,7 @@ async function openArmRunner(params: {
     }
     // So does the provider-error halt: a dead network ends the arms too.
     if (halt && !halt.allows("generation")) {
-      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: halt.trippedBy === "timeouts" ? "timeouts" : "provider-errors" });
+      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: haltSkipReason(halt.trippedBy) });
       return { completion_state: "cancelled", text: "", artifacts: [], cost_usd: 0, ms: 0, checks: [] };
     }
     try {
@@ -141,6 +141,7 @@ async function openArmRunner(params: {
           : [{ evaluator: step.check?.id ?? TSC_CHECK_ID, version: g.checkVersion ?? "unknown", state: g.checkState }];
       budget?.add(g.costUsd + (g.retryCostUsd ?? 0));
       halt?.record(verdict.state, { candidate });
+      halt?.recordCheck(g.checkState);
       emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: verdict.state, ms: g.ms, costUsd: g.costUsd });
       return {
         completion_state: verdict.state,
