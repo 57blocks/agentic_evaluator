@@ -1,12 +1,16 @@
-# claim-denials-snf-v3 first run (2026-11-30): the whole dev split on four models, after the
-# first-pass human review. The other four candidates follow in a second batch.
+# claim-denials-snf-v3 first run: the whole dev split on all eight candidates, after the
+# first-pass human review. It was run in three parts and combined: four models on
+# 2026-11-30, kimi-k3 on 2026-12-01, then glm-5.3, qwen3.8-max and deepseek-v4-pro
+# (`--candidate ...`, then `agenteval combine`). The budget below is what the
+# eight cost together, rounded up. A trial has 300 seconds: qwen3.8-max and
+# deepseek-v4-pro ran out of it on many inputs, and those count as timeouts.
 #
-#   agenteval run datasets/tasks/claim-denials-snf-v3/first-run.yaml --yes --html   # billed, budget $21
+#   agenteval run datasets/tasks/claim-denials-snf-v3/first-run.yaml --yes --html   # billed, about $50
 
 protocol_version: "0.3"
 run_name: claim-denials-snf-v3-first-run
 description: "Which model knows Medicare's rules well enough to triage a denied skilled-nursing claim, from a messy claim file? v2's rules and case types (42 CFR, CMS manuals, X12), 210 dev items stratified by case type, with the noise of real claim files: mixed date formats, one-line 835s, irrelevant records, missing fields, scanned labels."
-budget_usd: 21
+budget_usd: 50
 
 workflow:
   control_candidate: sonnet-5
@@ -19,7 +23,7 @@ workflow:
       test_set:
         id: claim-denials-snf-v3-dev
         items_file: claim-denials-snf-v3.dev.jsonl
-      candidate_ids: [opus-5.5, gpt-5.6-sol, sonnet-5, deepseek-v4.1-flash]
+      candidate_ids: [opus-5.5, gpt-5.6-sol, sonnet-5, deepseek-v4.1-flash, kimi-k3, glm-5.3, qwen3.8-max, deepseek-v4-pro]
       required_checks: [triage-check]
       judged_dimensions: [sound-action]
       success_criteria:
