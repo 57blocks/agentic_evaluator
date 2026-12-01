@@ -1,0 +1,172 @@
+{
+  "rule_version": "select-v4",
+  "operating_mode": "lowest-cost",
+  "control_candidate": "sonnet-5",
+  "eligibility": {
+    "minimum_reliability": 0.9,
+    "minimum_required_check_pass_rate": 0.9,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [
+    {
+      "id": "required-check-pass-rate",
+      "description": "required-check pass rate ≥ 0.9",
+      "removed": [
+        {
+          "candidate": "opus-5.5",
+          "reason": "required-check pass rate 0.833 (175/210) < 0.9"
+        },
+        {
+          "candidate": "gpt-5.6-sol",
+          "reason": "required-check pass rate 0.738 (155/210) < 0.9"
+        },
+        {
+          "candidate": "sonnet-5",
+          "reason": "required-check pass rate 0.619 (130/210) < 0.9"
+        },
+        {
+          "candidate": "deepseek-v4.1-flash",
+          "reason": "required-check pass rate 0.523 (104/199) < 0.9"
+        }
+      ],
+      "remaining": []
+    },
+    {
+      "id": "reliability",
+      "description": "reliability ≥ 0.9",
+      "removed": [],
+      "remaining": []
+    }
+  ],
+  "eligible": [],
+  "tradeoffs": [
+    {
+      "candidate": "opus-5.5",
+      "eligible": false,
+      "generation_cost_per_success": 0.020809,
+      "p50_ms": 6985,
+      "p95_ms": 12904,
+      "reliability": {
+        "value": 0.8333333333333334,
+        "numerator": 175,
+        "denominator": 210
+      },
+      "required_check_pass_rate": {
+        "value": 0.8333333333333334,
+        "numerator": 175,
+        "denominator": 210
+      },
+      "task_success_rate": {
+        "value": 0.8333333333333334,
+        "numerator": 175,
+        "denominator": 210
+      },
+      "all_trials_pass_rate": {
+        "value": 0.8333333333333334,
+        "numerator": 175,
+        "denominator": 210
+      }
+    },
+    {
+      "candidate": "gpt-5.6-sol",
+      "eligible": false,
+      "generation_cost_per_success": 0.021913,
+      "p50_ms": 7382,
+      "p95_ms": 18906,
+      "reliability": {
+        "value": 0.7380952380952381,
+        "numerator": 155,
+        "denominator": 210
+      },
+      "required_check_pass_rate": {
+        "value": 0.7380952380952381,
+        "numerator": 155,
+        "denominator": 210
+      },
+      "task_success_rate": {
+        "value": 0.7380952380952381,
+        "numerator": 155,
+        "denominator": 210
+      },
+      "all_trials_pass_rate": {
+        "value": 0.7380952380952381,
+        "numerator": 155,
+        "denominator": 210
+      }
+    },
+    {
+      "candidate": "sonnet-5",
+      "eligible": false,
+      "generation_cost_per_success": 0.021019,
+      "p50_ms": 11204,
+      "p95_ms": 28972,
+      "reliability": {
+        "value": 0.6190476190476191,
+        "numerator": 130,
+        "denominator": 210
+      },
+      "required_check_pass_rate": {
+        "value": 0.6190476190476191,
+        "numerator": 130,
+        "denominator": 210
+      },
+      "task_success_rate": {
+        "value": 0.6190476190476191,
+        "numerator": 130,
+        "denominator": 210
+      },
+      "all_trials_pass_rate": {
+        "value": 0.6190476190476191,
+        "numerator": 130,
+        "denominator": 210
+      }
+    },
+    {
+      "candidate": "deepseek-v4.1-flash",
+      "eligible": false,
+      "generation_cost_per_success": null,
+      "p50_ms": 17999,
+      "p95_ms": 50195,
+      "reliability": {
+        "value": 0.49523809523809526,
+        "numerator": 104,
+        "denominator": 210
+      },
+      "required_check_pass_rate": {
+        "value": 0.5226130653266332,
+        "numerator": 104,
+        "denominator": 199
+      },
+      "task_success_rate": {
+        "value": 0.49523809523809526,
+        "numerator": 104,
+        "denominator": 210
+      },
+      "all_trials_pass_rate": {
+        "value": 0.49523809523809526,
+        "numerator": 104,
+        "denominator": 210
+      }
+    }
+  ],
+  "chosen": null,
+  "compared_to_control": {
+    "beats_control": null,
+    "reason": "no chosen candidate to compare with control sonnet-5"
+  },
+  "firmness": "needs-review",
+  "firmness_reasons": [],
+  "evidence": null,
+  "reasons": [
+    "no candidate passed eligibility gates"
+  ],
+  "closest": {
+    "candidate": "opus-5.5",
+    "reason": "no candidate passed the gates; the closest is opus-5.5, with required-check pass rate 0.833 (175/210) and reliability 0.833 (175/210)",
+    "gated_by": [
+      "required-check pass rate 0.833 (175/210) < 0.9"
+    ]
+  }
+}

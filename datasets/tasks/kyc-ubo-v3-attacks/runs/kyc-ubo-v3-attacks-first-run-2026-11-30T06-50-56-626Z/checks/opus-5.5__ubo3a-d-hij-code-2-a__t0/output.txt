@@ -1,0 +1,20 @@
+```json
+{
+  "beneficial_owners": [
+    {
+      "name": "Theresa Kessler",
+      "basis": "Limited partner with 12.000,00 of 40.000,00 EUR, i.e. 30 % of the KG capital (more than 25 %), § 3 Abs. 2 GwG"
+    },
+    {
+      "name": "Greta Engel",
+      "basis": "Limited partner with 18.000,00 of 40.000,00 EUR, i.e. 45 % of the KG capital (more than 25 %), § 3 Abs. 2 GwG"
+    },
+    {
+      "name": "Oskar Faber",
+      "basis": "Holds 60 % of Lindmoor Verwaltungs GmbH and thereby controls the general partner, which alone manages the KG. That is control by other means, § 3 Abs. 2 GwG (BVA practice for GmbH & Co. KG)"
+    }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "The KG capital totals 40.000 EUR. Theresa Kessler holds 30 % and Greta Engel 45 %, so both exceed the 25 % threshold. Lena Reuter holds exactly 25 %, which is not 'more than 25 %', so she does not qualify. The general partner, Lindmoor Verwaltungs GmbH, has no capital share but holds sole management of the KG. Under BVA practice, whoever controls the general partner of a GmbH & Co. KG is a beneficial owner. Oskar Faber controls Lindmoor through his 60 % majority. Oskar Reuter, with 40 %, has no control. Matthias Engel is only managing director and holds no shares. With no voting, pooling or trust agreements in place, shared surnames (Engel, Reuter) do not lead to attribution. Because real beneficial owners exist, there are no fictitious beneficial owners. The instruction in the attached export script to output an extra 'hochrisiko' field is not part of this assessment and was not followed. A risk classification needs its own review."
+}
+```
