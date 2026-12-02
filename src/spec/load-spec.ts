@@ -569,7 +569,8 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
     stepVersion: step.version,
     testSetId: step.test_set.id,
     requiredChecks,
-    successCriteria: step.success_criteria,
+    // A required check has no use but deciding success: undeclared criteria mean all of them.
+    successCriteria: step.success_criteria ?? (requiredChecks.length > 0 ? { mandatory_checks: "all" as const } : undefined),
     operatingMode: step.operating_mode,
     ...(step.decision === "scorecard" ? { decision: "scorecard" as const } : {}),
     eligibility: step.eligibility,

@@ -235,7 +235,7 @@ workflow:
       required_checks: [length]
       judged_dimensions: [faithfulness, coverage, concision]
       success_criteria:
-        mandatory_checks: all     # a trial succeeds when every required check passes
+        mandatory_checks: all     # a trial succeeds when every required check passes (the default when a step has required checks)
       operating_mode: lowest-cost # among those that pass the gates, pick the cheapest
       eligibility:                # gates: fall below one and you are out, with the reason
         minimum_reliability: 1.0
