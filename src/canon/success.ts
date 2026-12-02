@@ -5,6 +5,7 @@
  *   - any mandatory check `evaluator_error`/`not_evaluated` → undetermined
  *   - all mandatory checks `pass`                        → success
  *   - no required checks declared for the step          → undetermined
+ *   - required checks but no criteria (a suite not built from a spec) → undetermined
  *   - provider/transport/harness failure or cancelled    → undetermined (not the candidate's)
  *   - candidate did not complete                        → failure (candidate-caused)
  *
@@ -53,10 +54,18 @@ export function decideTaskOutcome(input: SuccessInput): SuccessDecision {
     };
   }
 
-  if (!criteria || requiredChecks.length === 0) {
+  if (requiredChecks.length === 0) {
     return {
       outcome: "undetermined",
       reasons: ["no required checks declared for this step; success cannot be decided"],
+      ruleVersion: SUCCESS_RULE_VERSION,
+    };
+  }
+
+  if (!criteria) {
+    return {
+      outcome: "undetermined",
+      reasons: [`required checks ${requiredChecks.join(", ")} ran, but the step has no success_criteria; success cannot be decided`],
       ruleVersion: SUCCESS_RULE_VERSION,
     };
   }
