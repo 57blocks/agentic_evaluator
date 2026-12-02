@@ -10,6 +10,7 @@
 
 import { complete, LlmError, type LlmTrace } from "./llm.js";
 import type { ModelEndpoint } from "./providers/types.js";
+import { capMessage, stoppedAtCap, type EvaluatorSettings } from "./evaluator-settings.js";
 import { sha256 } from "./canon/hash.js";
 import {
   attemptFrom,
@@ -144,6 +145,8 @@ function parseRound(text: string, dimensions: readonly string[]): RoundVerdict {
 /** Max judge attempts per round. temp=0 would re-emit the same bad JSON, so
  *  retries bump the temperature to get a different (hopefully valid) reply. */
 const JUDGE_MAX_ATTEMPTS = 3;
+/** Tokens one comparison may take unless the spec says: room for every dimension's reason. */
+const JUDGE_MAX_TOKENS = 8000;
 
 /**
  * One judge round with retries. Returns the verdict plus every attempt's usage;
@@ -160,8 +163,10 @@ async function judgeOnce(
   trace?: LlmTrace,
   context?: Record<string, unknown>,
   endpoint?: ModelEndpoint,
+  settings?: EvaluatorSettings,
 ): Promise<{ verdict: RoundVerdict; attempts: AttemptUsage[] }> {
   const prompt = buildPrompt(rubric, dimensions, first, second);
+  const maxTokens = settings?.maxTokens ?? JUDGE_MAX_TOKENS;
   const attempts: AttemptUsage[] = [];
   let lastErr: unknown;
   for (let attempt = 0; attempt < JUDGE_MAX_ATTEMPTS; attempt++) {
@@ -175,7 +180,8 @@ async function judgeOnce(
         // json_object forces well-formed JSON; a generous cap avoids the
         // per-dimension reply being truncated mid-object.
         jsonMode: true,
-        maxTokens: 8000,
+        maxTokens,
+        ...(settings?.reasoningEffort ? { reasoningEffort: settings.reasoningEffort } : {}),
         trace,
         traceContext: { ...context, attempt },
       });
@@ -187,10 +193,13 @@ async function judgeOnce(
         // The call was billed but its output was unusable — a retry, not final.
         attempts.push(attemptFrom(r, r.ms, false));
         lastErr = parseErr;
+        if (stoppedAtCap(r.finishReason)) throw new EvaluatorCallError(capMessage("judge", maxTokens), attempts, parseErr);
       }
     } catch (err) {
+      if (err instanceof EvaluatorCallError) throw err;
       if (err instanceof LlmError) attempts.push(attemptFrom(err.usage, err.ms, false));
       lastErr = err;
+      if (err instanceof LlmError && stoppedAtCap(err.finishReason)) throw new EvaluatorCallError(capMessage("judge", maxTokens), attempts, err);
     }
   }
   const message = lastErr instanceof Error ? lastErr.message : String(lastErr);
@@ -230,6 +239,8 @@ export async function judgePair(params: {
   judgeModel: string;
   /** Where the judge is called; OpenRouter when absent. */
   judgeEndpoint?: ModelEndpoint;
+  /** The spec's token cap and reasoning effort for the judge; the defaults when absent. */
+  settings?: EvaluatorSettings;
   rubric: string;
   /** Rubric dimension keys to score. May be empty (overall only). */
   dimensions: readonly string[];
@@ -255,6 +266,7 @@ export async function judgePair(params: {
     params.trace,
     { ...ctx, round: "forward" },
     params.judgeEndpoint,
+    params.settings,
   );
   let rev: { verdict: RoundVerdict; attempts: AttemptUsage[] };
   try {
@@ -268,6 +280,7 @@ export async function judgePair(params: {
       params.trace,
       { ...ctx, round: "reverse" },
       params.judgeEndpoint,
+      params.settings,
     );
   } catch (err) {
     // The forward round was paid for; surface its attempts with the failure.

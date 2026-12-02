@@ -134,6 +134,7 @@ async function openArmRunner(params: {
         finishReason: finishForCompletion(def, g.finishReason, step),
         refusal: g.refusal,
         parsedUnits: g.parsedUnits,
+        noUnitsReason: g.noUnitsReason,
       });
       const checks =
         g.checkState === undefined

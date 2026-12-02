@@ -386,6 +386,15 @@ export const SPEC_SCHEMA = {
             base_url: { type: "string", pattern: "^https?://" },
             api_key_env: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_]*$" },
             price: PRICE_SCHEMA,
+            /** The judge's reply cap and reasoning effort; sampling is the harness's (evaluator-settings.ts). */
+            generation_settings: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                max_tokens: { type: "integer", minimum: 1 },
+                reasoning_effort: { type: "string", enum: ["low", "medium", "high", "xhigh", "max"] },
+              },
+            },
             rubric_file: { type: "string" },
             methods: {
               type: "array",

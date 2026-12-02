@@ -102,6 +102,21 @@ test("agent-cli substitutes {{input}} and {{workdir}}", async () => {
   assert.equal(args, `${inputText}\n${workDir}`);
 });
 
+test("agent-cli says whether the answer came on stdout: stderr alone is a record, not an answer", async () => {
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "adapter-cli-"));
+  const printed = await agentCliAdapter.execute(
+    request({ argv: [process.execPath, "-e", "console.log('the answer')"] }),
+    { workDir, taskRoot: workDir },
+  );
+  const complained = await agentCliAdapter.execute(
+    request({ argv: [process.execPath, "-e", "console.error('could not start')"] }),
+    { workDir, taskRoot: workDir },
+  );
+  assert.equal(printed.printedToStdout, true);
+  assert.equal(complained.printedToStdout, false);
+  assert.match(complained.text, /could not start/);
+});
+
 test("agent-cli non-zero exit is a completed attempt, not an adapter error", async () => {
   const workDir = await tmpWorkDir();
   const r = await agentCliAdapter.execute(

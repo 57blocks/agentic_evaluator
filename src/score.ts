@@ -14,6 +14,7 @@
 
 import { complete, LlmError, type LlmTrace } from "./llm.js";
 import type { ModelEndpoint } from "./providers/types.js";
+import { capMessage, stoppedAtCap, type EvaluatorSettings } from "./evaluator-settings.js";
 import { sha256 } from "./canon/hash.js";
 import {
   attemptFrom,
@@ -160,6 +161,8 @@ function parse(text: string, dimensions: readonly string[]): AbsoluteScore {
 /** Max grader attempts per output. Retries bump temperature to shake loose a
  *  different (hopefully valid) reply, same as the pairwise judge. */
 const MAX_ATTEMPTS = 3;
+/** Tokens one grade may take unless the spec says. */
+const SCORE_MAX_TOKENS = 4000;
 
 /**
  * Grade one output 1–5 per dimension + overall. Retries on parse failure.
@@ -169,6 +172,8 @@ export async function scoreOne(params: {
   judgeModel: string;
   /** Where the judge is called; OpenRouter when absent. */
   judgeEndpoint?: ModelEndpoint;
+  /** The spec's token cap and reasoning effort for the judge; the defaults when absent. */
+  settings?: EvaluatorSettings;
   rubric: string;
   dimensions: readonly string[];
   text: string;
@@ -177,6 +182,7 @@ export async function scoreOne(params: {
   traceContext?: Record<string, unknown>;
 }): Promise<ScoredOutput> {
   const prompt = buildPrompt(params.rubric, params.dimensions, params.text);
+  const maxTokens = params.settings?.maxTokens ?? SCORE_MAX_TOKENS;
   const attempts: AttemptUsage[] = [];
   let lastErr: unknown;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -188,7 +194,8 @@ export async function scoreOne(params: {
         temperature: attempt === 0 ? 0 : 0.3,
         timeoutMs: params.timeoutMs,
         jsonMode: true,
-        maxTokens: 4000,
+        maxTokens,
+        ...(params.settings?.reasoningEffort ? { reasoningEffort: params.settings.reasoningEffort } : {}),
         trace: params.trace,
         traceContext: { ...params.traceContext, phase: "score", attempt },
       });
@@ -199,10 +206,13 @@ export async function scoreOne(params: {
       } catch (parseErr) {
         attempts.push(attemptFrom(r, r.ms, false));
         lastErr = parseErr;
+        if (stoppedAtCap(r.finishReason)) throw new EvaluatorCallError(capMessage("scorer", maxTokens), attempts, parseErr);
       }
     } catch (err) {
+      if (err instanceof EvaluatorCallError) throw err;
       if (err instanceof LlmError) attempts.push(attemptFrom(err.usage, err.ms, false));
       lastErr = err;
+      if (err instanceof LlmError && stoppedAtCap(err.finishReason)) throw new EvaluatorCallError(capMessage("scorer", maxTokens), attempts, err);
     }
   }
   const message = lastErr instanceof Error ? lastErr.message : String(lastErr);

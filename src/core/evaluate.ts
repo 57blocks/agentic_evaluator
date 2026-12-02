@@ -107,6 +107,7 @@ export async function judgeAll(
       const judged = await judgePair({
         judgeModel: suite.judge,
         judgeEndpoint: suite.judgeEndpoint,
+        settings: suite.judgeSettings,
         timeoutMs: suite.timeoutMs ?? 240_000,
         rubric,
         dimensions: suite.dimensions ?? [],
@@ -172,6 +173,7 @@ export async function scoreAll(
       const s = await scoreOne({
         judgeModel: suite.judge,
         judgeEndpoint: suite.judgeEndpoint,
+        settings: suite.judgeSettings,
         rubric,
         dimensions,
         text: r.text,

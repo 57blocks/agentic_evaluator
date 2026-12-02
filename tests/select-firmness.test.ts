@@ -86,3 +86,44 @@ test("highest-assurance: a tie broken by cost is directional, not firm", () => {
   assert.equal(rec.firmness, "directional");
   assert.equal(rec.evidence!.versus_runner_up!.same, 80);
 });
+
+// ── Like for like: a pick compares candidates on the same inputs ─────────────
+
+test("a pick among candidates that were not run on the same inputs is directional, and says who ran what", () => {
+  // A budget stop mid-input: the last input reached `full` only.
+  const trials = [...rows("full", 60, 60, 1, 0.01), ...rows("short", 59, 59, 1, 0.02)];
+  const rec = decide("lowest-cost", trials, 0.9);
+  assert.equal(rec.chosen, "full");
+  assert.equal(rec.firmness, "directional");
+  assert.ok(
+    rec.firmness_reasons.some((r) => /not run on the same inputs: full on 60, short on 59/.test(r) && /--reuse/.test(r)),
+    rec.firmness_reasons.join("\n"),
+  );
+});
+
+test("the same inputs with fewer trials on one candidate is uneven too", () => {
+  const trials = [...rows("full", 60, 60, 2, 0.01), ...rows("short", 60, 60, 2, 0.02).slice(0, -1)];
+  const rec = decide("lowest-cost", trials, 0.9);
+  assert.equal(rec.firmness, "directional");
+  assert.ok(rec.firmness_reasons.some((r) => /not run on the same trials: full on 120, short on 119/.test(r)), rec.firmness_reasons.join("\n"));
+});
+
+test("candidates run on the same inputs raise no such reason", () => {
+  const rec = decide("lowest-cost", [...rows("a", 60, 60, 1, 0.01), ...rows("b", 60, 60, 1, 0.02)], 0.9);
+  assert.equal(rec.firmness, "firm", rec.firmness_reasons.join("\n"));
+});
+
+test("a candidate a gate removed is not part of the comparison: stopping it early leaves the pick firm", () => {
+  const trials = [...rows("a", 60, 60, 1, 0.01), ...rows("b", 60, 60, 1, 0.02), ...rows("stopped", 5, 0)];
+  const rec = decide("lowest-cost", trials, 0.9);
+  assert.equal(rec.chosen, "a");
+  assert.equal(rec.firmness, "firm", rec.firmness_reasons.join("\n"));
+});
+
+test("the same totals spread differently over the inputs is uneven too", () => {
+  const a = rows("a", 60, 60, 2, 0.01).filter((t) => !(t.input === "in-1" && t.trial === 1));
+  const b = rows("b", 60, 60, 2, 0.02).filter((t) => !(t.input === "in-0" && t.trial === 1));
+  const rec = decide("lowest-cost", [...a, ...b], 0.9);
+  assert.equal(rec.firmness, "directional");
+  assert.ok(rec.firmness_reasons.some((r) => /not run on the same trials: a on 119, b on 119/.test(r)), rec.firmness_reasons.join("\n"));
+});

@@ -21,7 +21,7 @@ import { applyTraceRules } from "./trace-check.js";
 import { killProcessesUnder } from "../proc.js";
 import { finishForCompletion } from "./exit-policy.js";
 import { priceFromSpec } from "../pricing.js";
-import { deliverableText, parsedUnitsFor } from "../adapters/deliverable.js";
+import { checkReads, deliverableText, noUnitsReasonFor, parsedUnitsFor } from "../adapters/deliverable.js";
 import { displayPath, taskInputPath, resolveTaskAsset } from "../paths.js";
 import { reusableRunDirs, type Workspace } from "./workspace.js";
 import type { RunEventSink } from "./events.js";
@@ -119,6 +119,8 @@ export interface GenOutput {
   refusal?: string;
   /** codegen: number of files parsed from the output. */
   parsedUnits?: number;
+  /** What zero units means for this producer (deliverable.ts). */
+  noUnitsReason?: string;
   /** agent-cli with `cli.trace`: the trace read from the work dir, and why it could not be. */
   trace?: AgentTrace;
   traceError?: string;
@@ -301,7 +303,8 @@ async function generateIn(workDir: string, params: Parameters<typeof generateOne
   const out: GenOutput = {
     ...result,
     text: deliverableText(adapter.id, result.text, result.artifacts, suite.judgeShow),
-    parsedUnits: parsedUnitsFor(adapter.id, result.artifacts, suite.check !== undefined),
+    parsedUnits: parsedUnitsFor(adapter.id, result.artifacts, checkReads(suite.check?.kind), result.printedToStdout === true),
+    noUnitsReason: noUnitsReasonFor(adapter.id, checkReads(suite.check?.kind)),
   };
   if (!suite.check) return out;
   const { runCheck, runCommandCheck } = await import("../check.js");
@@ -597,6 +600,7 @@ function recordFromRow(row: TrialRow, text: string): RunRecord {
     deploymentRef: row.deployment_ref ?? undefined,
     trialHash: row.trial_hash,
     completionState: row.completion_state,
+    ...(row.completion_reason ? { completionReason: row.completion_reason } : {}),
     truncated: row.truncated,
     finishReason: row.finish_reason ?? undefined,
     // How the artifact was produced travels with it. The image is part of the
@@ -873,7 +877,7 @@ export async function runAll(params: {
         fixtureDir: fixturePath(suite, inputSlug),
       });
       budget.add(g.costUsd + (g.retryCostUsd ?? 0));
-      const verdict = classifyCompletion({ finishReason: finishForCompletion(def, g.finishReason, suite), refusal: g.refusal, parsedUnits: g.parsedUnits });
+      const verdict = classifyCompletion({ finishReason: finishForCompletion(def, g.finishReason, suite), refusal: g.refusal, parsedUnits: g.parsedUnits, noUnitsReason: g.noUnitsReason });
       params.emit({
         type: "trial",
         step: suite.step,
@@ -881,6 +885,7 @@ export async function runAll(params: {
         input: inputSlug,
         trial,
         state: verdict.state,
+        ...(verdict.state === "success" ? {} : { reason: verdict.reason }),
         ms: g.ms,
         costUsd: g.costUsd,
         costSource: g.costSource,
@@ -912,6 +917,7 @@ export async function runAll(params: {
         deploymentRef: deploymentRef(def, g.provider),
         trialHash: task.hash,
         completionState: verdict.state,
+        ...(verdict.state === "success" ? {} : { completionReason: verdict.reason }),
         truncated: verdict.truncated,
         finishReason: g.finishReason,
         // Whether the candidate ran in a container or on this machine. The
