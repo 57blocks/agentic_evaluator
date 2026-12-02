@@ -29,7 +29,7 @@ function side(run: string, rows: DiffRow[], over: Partial<RunSide> = {}): RunSid
       execution: { trials_per_case: 1 },
       candidates: Object.fromEntries(candidates.map((c) => [c, {}])),
     },
-    recommendation: { rule_version: "select-v4", chosen: candidates[0] ?? null, firmness: "directional", eligible: candidates, filters: [] },
+    recommendation: { rule_version: "select-v5", chosen: candidates[0] ?? null, firmness: "directional", eligible: candidates, filters: [] },
     rates: candidates.map((c) => {
       const own = rows.filter((r) => r.candidate === c);
       const pass = own.filter((r) => r.task_outcome === "success").length;
@@ -180,7 +180,7 @@ test("an older run without firmness or rule version still diffs, and the rule ve
   const d = diffRuns(a, b);
 
   assert.deepEqual(d.recommendation.a, { chosen: "sonnet", firmness: null });
-  assert.deepEqual(d.setup.find((s) => s.what === "selection rule"), { what: "selection rule", a: "(unrecorded)", b: "select-v4" });
+  assert.deepEqual(d.setup.find((s) => s.what === "selection rule"), { what: "selection rule", a: "(unrecorded)", b: "select-v5" });
 });
 
 test("a workflow step reused from the earlier run is the same answer too", () => {

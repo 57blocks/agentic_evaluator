@@ -81,6 +81,8 @@ export type RunEvent =
       ms?: number;
       costUsd?: number;
       costSource?: string;
+      /** Why the trial did not complete, when it ran and did not. */
+      reason?: string;
       /** Required-check state, when the step declares one. */
       check?: string;
       /** Run directory a prior identical generation came from. */

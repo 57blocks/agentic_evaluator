@@ -519,6 +519,9 @@ see [Build a task with Claude Code](#build-a-task-with-claude-code).
 
 - `protocol_version`, `run_name`, `workflow`, `candidates`, `evaluators` and
   `execution` are required.
+- `protocol_version` must be `"0.3"`, the only value accepted. The "v0.4" in
+  the package description is the protocol whose vocabulary agenteval
+  implements; the value a spec declares has not moved with it.
 - `evaluators.judge` is required even when no judge runs: give it a model and
   `methods: []`.
 - The judge's vendor (the part before `/` in the model id) must differ from
@@ -612,6 +615,22 @@ candidates:
   never serves one variant's output to another.
 - The judge takes the same `provider_route`, `base_url`, `api_key_env` and
   `price`, and the cross-vendor rule reads the vendor from a direct route.
+  Its `price` is needed only when something calls it: with `methods: []` on
+  every step, no `judge-preference` step and no end-to-end judge, a judge on a
+  direct route may leave it out. `agenteval judge` on a recorded run asks for
+  it then.
+- The judge's `generation_settings` takes `max_tokens` and `reasoning_effort`
+  only; its sampling is the harness's. A reply may take 8000 tokens for a
+  comparison and 4000 for a grade unless `max_tokens` says otherwise (it then
+  applies to both). A reasoning model can spend the whole cap thinking and
+  return nothing: such a reply is not asked for again, since the same cap
+  would stop it again, and the failed call names the setting to raise.
+
+  ```yaml
+  judge:
+    model: google/gemini-2.5-pro
+    generation_settings: { max_tokens: 32000, reasoning_effort: low }
+  ```
 - A key is never sent where the spec did not say: `base_url` on the
   `anthropic` or `openai` route (a gateway) needs an explicit `api_key_env`,
   and a `base_url` that is sent a key must be https unless it is loopback.
@@ -764,7 +783,11 @@ Any program can compete:
 It runs in a fresh, empty work dir. `{{input}}` is replaced by the test case
 (also written to `.eval-input.txt`) and `{{workdir}}` by the work dir's path.
 The files it leaves behind are its deliverable; if it leaves none, its stdout
-is. It must exit 0: a non-zero exit is recorded as a failed attempt (with the
+is, and a `kind: command` check reads it as `output.txt`. A command on a
+checked step that leaves nothing for the check to read did not complete
+(`malformed`, with the reason): no file and nothing on stdout, or no file
+where the check reads files only (`tsc`, `findings-match`). What it wrote to
+stderr is kept in the log, never read as the answer. It must exit 0: a non-zero exit is recorded as a failed attempt (with the
 exit code as the reason), even if it left files behind. Relative paths resolve
 against the task directory. The judge reads every file it left; when that is
 a whole project, `evaluators.judge.show` (globs such as `[README.md, "src/**"]`)
@@ -772,6 +795,19 @@ narrows what the judge reads, and what the report shows, to those files. The
 check still gets every file. Use `x-harness: { producer: codegen }`. Add
 `image:` to run it in Docker (see [Safety](#safety)); `agenteval init` and the
 `custom-check` sample are working examples.
+
+`--reuse` matches a trial on the candidate's declaration, not on the code its
+command runs: fix a bug in `agents/run.sh` and the old result still comes
+back. List the files that make the command what it is under
+`cli.version_files` (task-relative, like a check's): their content is hashed
+into the trial's identity, so editing one makes every trial of that candidate
+a new one.
+
+```yaml
+    cli:
+      argv: [sh, agents/run.sh, chat, --model, deepseek-v4-pro]
+      version_files: [agents/run.sh, agents/chat.mjs]
+```
 
 agenteval cannot see what a command spends, so its cost is recorded as
 unobserved: `unobserved` in the tables, `null` per success, named in
@@ -1306,6 +1342,10 @@ Every verdict carries a confidence:
     a perfect record clears 0.95 from 73 inputs and 0.9 from 35;
   - in `highest-assurance`, the chosen candidate beats the runner-up on an
     exact sign test over inputs;
+  - the candidates that passed the gates were run on the same inputs and
+    trials. A budget stop, a halt or a cancel leaves trials unstarted one at
+    a time, so the last input can reach one candidate and not the others;
+    the reasons then say who ran what, and `--reuse` finishes the rest;
   - the mode is not `judge-preference`.
 - **directional** — otherwise: enough to look at the evidence, not to decide.
   Most small runs are directional, and `judge-preference` always is; the report

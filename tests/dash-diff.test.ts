@@ -89,7 +89,7 @@ async function tinyRun(task: string, id: string, startedAt: string, chosen: stri
   await fs.mkdir(dir, { recursive: true });
   const write = (name: string, value: unknown) => fs.writeFile(path.join(dir, name), JSON.stringify(value, null, 2));
   await write("manifest.json", { run_id: id, run_name: "demo", step: { id: "s" }, test_set: { inputs: { a: "h" } }, candidates: { m1: {}, m2: {} }, started_at: startedAt });
-  await write("recommendation.json", { rule_version: "select-v4", chosen, firmness: "directional", eligible: [chosen], filters: [], tradeoffs: [], reasons: [] });
+  await write("recommendation.json", { rule_version: "select-v5", chosen, firmness: "directional", eligible: [chosen], filters: [], tradeoffs: [], reasons: [] });
   const rate = { value: 1, numerator: 1, denominator: 1 };
   await write("summary.json", { run: id, step: "s", candidates: ["m1", "m2"].map((c) => ({ candidate: c, task_success_rate: rate })) });
   const row = (c: string) => ({ run: id, step: "s", candidate: c, input: "a", trial: 0, trial_hash: "x", completion_state: "success", task_outcome: "success", checks: {}, judge: { pairwise: null, absolute_overall: null, absolute_dimensions: null }, cost: { generation: 0, source: "none" }, tokens: { prompt: 0, completion: 0, cached: null }, ms: 1, reused_from: null });

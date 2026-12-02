@@ -21,6 +21,7 @@ import type {
   SuccessCriteria,
 } from "./canon/types.js";
 import type { ModelEndpoint } from "./providers/types.js";
+import type { EvaluatorSettings } from "./evaluator-settings.js";
 
 /** Project tier passed to the real doc agents (PM / TRD). */
 export type EvalTier = "S" | "M" | "L";
@@ -128,6 +129,8 @@ export interface Suite {
   judge: string;
   /** Where the judge is called; OpenRouter when absent. */
   judgeEndpoint?: ModelEndpoint;
+  /** `evaluators.judge.generation_settings`: the judge's token cap and reasoning effort. */
+  judgeSettings?: EvaluatorSettings;
   /**
    * Judging methods this step actually runs. Declared in the spec as
    * `evaluators.judge.methods`; both when omitted. Turning off
@@ -299,6 +302,8 @@ export interface RunRecord {
   deploymentRef?: string;
   trialHash?: string;
   completionState?: CompletionState;
+  /** Why the trial did not complete, in the classifier's words; absent on a completed trial and in older records. */
+  completionReason?: string;
   truncated?: boolean;
   costSource?: CostSource;
   /** How the candidate's command ran. agent-cli only; undefined elsewhere. */

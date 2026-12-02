@@ -46,7 +46,15 @@ test("empty completion without refusal signal is malformed", () => {
 });
 
 test("zero parsed files is malformed even though the call succeeded", () => {
-  assert.equal(classifyCompletion({ finishReason: "stop", parsedUnits: 0 }).state, "malformed");
+  const v = classifyCompletion({ finishReason: "stop", parsedUnits: 0 });
+  assert.equal(v.state, "malformed");
+  assert.equal(v.reason, "output contained no parseable units");
+});
+
+test("a producer's own words for having produced nothing replace the generic reason", () => {
+  const v = classifyCompletion({ finishReason: "stop", parsedUnits: 0, noUnitsReason: "left no files and printed nothing to stdout" });
+  assert.equal(v.state, "malformed");
+  assert.equal(v.reason, "left no files and printed nothing to stdout");
 });
 
 test("finish_reason length with parseable output is success and truncated", () => {

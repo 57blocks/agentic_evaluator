@@ -59,7 +59,8 @@ export function formatEvent(e: RunEvent): string[] {
       const cost = e.costUsd === undefined ? "" : `, ${usd(e.costUsd)} ${e.costSource ?? ""}`;
       const secs = e.ms === undefined ? "" : `${(e.ms / 1000).toFixed(1)}s`;
       const check = e.check === undefined ? "" : ` · check ${e.check}`;
-      return [`  ${e.state.padEnd(8)} ${who} (${secs}${cost})${check}`];
+      const why = e.reason ? ` — ${e.reason}` : "";
+      return [`  ${e.state.padEnd(8)} ${who} (${secs}${cost})${why}${check}`];
     }
     case "judge":
       return e.ok

@@ -107,7 +107,7 @@ export function toTrialRows(input: AdaptInput): TrialRow[] {
       criteria: input.successCriteria,
       requiredChecks: input.requiredChecks,
       completion,
-      completionReason: nonZeroExitReason(r.finishReason),
+      completionReason: r.completionReason ?? nonZeroExitReason(r.finishReason),
       checks: Object.entries(checks).map(([evaluator, c]) => ({ evaluator, version: c.version, state: c.state, reason: c.reason })),
     });
     const score = input.scores.find((s) => s.candidate === r.candidate && s.inputSlug === r.inputSlug && s.trial === r.trial);
@@ -144,6 +144,7 @@ export function toTrialRows(input: AdaptInput): TrialRow[] {
       ttft_ms: null,
       cache: null,
       finish_reason: r.finishReason ?? null,
+      ...(r.completionReason ? { completion_reason: r.completionReason } : {}),
       error: r.error ?? null,
       legacy_status: r.status,
       legacy_check_passed: r.checkPassed ?? null,

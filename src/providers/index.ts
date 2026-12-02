@@ -39,8 +39,22 @@ export function endpointOf(decl: EndpointDecl): ModelEndpoint {
   };
 }
 
-/** Why a declaration cannot be called, or null when it can. */
-export function endpointProblem(decl: EndpointDecl): string | null {
+/** A direct API reports no cost: without a price every call through it would read as free. */
+function unpricedProblem(route: ModelRoute, hasPrice: boolean): string | null {
+  return route !== "openrouter" && !hasPrice ? `provider_route ${route} needs a price (USD per million tokens), since ${route} reports no cost` : null;
+}
+
+/** Why calls to this endpoint could not be costed, or null when they can: asked where a call is about to be made. */
+export function endpointUnpriced(endpoint: ModelEndpoint): string | null {
+  return unpricedProblem(endpoint.route, endpoint.price !== undefined);
+}
+
+/**
+ * Why a declaration cannot be called, or null when it can. `priceRequired:
+ * false` is for an endpoint the spec declares and nothing calls (a judge on a
+ * workflow that judges nothing): the rest of its route is still checked.
+ */
+export function endpointProblem(decl: EndpointDecl, opts: { priceRequired?: boolean } = {}): string | null {
   const route = decl.provider_route ?? DEFAULT_ROUTE;
   if (!isModelRoute(route)) return `provider_route "${route}" is not one of ${MODEL_ROUTES.join(", ")}`;
   if (route === "openai-compatible" && !decl.base_url) return "provider_route openai-compatible needs base_url";
@@ -53,9 +67,7 @@ export function endpointProblem(decl: EndpointDecl): string | null {
   if (decl.base_url && sendsKey && !isSecureOrLocal(decl.base_url)) {
     return `base_url ${decl.base_url} must use https to be sent a key, unless it is a loopback host`;
   }
-  // A direct API reports no cost: without a price every trial would read as free.
-  if (route !== "openrouter" && !decl.price) return `provider_route ${route} needs a price (USD per million tokens), since ${route} reports no cost`;
-  return null;
+  return opts.priceRequired === false ? null : unpricedProblem(route, decl.price !== undefined);
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);

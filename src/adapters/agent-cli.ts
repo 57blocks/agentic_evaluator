@@ -340,6 +340,7 @@ export const agentCliAdapter: CandidateAdapter = {
       context.emit?.({ type: "model.response", ...base, ms, ...(skipped.length > 0 ? { skippedFiles: skipped } : {}) });
       return {
         text: ran.stdout.trim() !== "" ? ran.stdout : ran.stderr,
+        printedToStdout: ran.stdout.trim() !== "",
         log: `${ran.stdout}${ran.stderr.trim() ? `\n--- stderr ---\n${ran.stderr}` : ""}`,
         artifacts,
         promptTokens: usage.promptTokens,

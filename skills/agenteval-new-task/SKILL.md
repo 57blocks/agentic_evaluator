@@ -78,7 +78,7 @@ Source inputs from the first of these that is available and that the user is com
 3. **Hand-written by the user** — ask for five to ten. A seed, skewed toward what's salient.
 4. **Synthesized by you** — lowest fidelity; say so. Never cold: first get three to five real examples and one sentence on what makes a case *hard*, then write variations of those.
 
-**How many.** `check-task` prints the chance swing of a pass rate: about ±1/√(inputs × trials). One input × two trials swings ±71 points; ten × two ±22; twenty-five × two ±14. Fewer than 10 inputs and every result is labelled *directional*. Put that number next to the difference the user would act on, and size inputs and `trials_per_case` together.
+**How many.** `check-task` prints the chance swing of a pass rate: about ±1/√(inputs × trials). One input × two trials swings ±71 points; ten × two ±22; twenty-five × two ±14. Fewer than 6 inputs and every result is labelled *directional*, since no comparison can be significant; with more, a result is still directional until `execution.minimum_meaningful_difference` is declared and the gates hold at the low end of the interval (README, "How much to trust a result"). Put that number next to the difference the user would act on, and size inputs and `trials_per_case` together.
 
 Cover **both directions** where it applies — cases where the candidate should act and cases where it should not — so a degenerate always-act candidate cannot score perfectly.
 

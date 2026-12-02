@@ -91,6 +91,7 @@ export async function judgeDeliveries(params: {
       const judged = await judge({
         judgeModel: root.judge,
         judgeEndpoint: root.judgeEndpoint,
+        settings: root.judgeSettings,
         rubric,
         dimensions: config.dimensions,
         inputSlug: input,

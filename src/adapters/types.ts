@@ -86,6 +86,11 @@ export interface CandidateResult {
    */
   isolation?: Isolation;
   text: string;
+  /**
+   * agent-cli: whether stdout carried anything. `text` falls back to stderr
+   * when it did not, and stderr is a record, not an answer.
+   */
+  printedToStdout?: boolean;
   artifacts: ArtifactFile[];
   promptTokens: number;
   completionTokens: number;
