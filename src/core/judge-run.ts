@@ -23,6 +23,8 @@ import { directionality, ratesFor } from "../canon/rates.js";
 import type { DimensionDetail, EvaluationRow, TrialRow } from "../canon/rows.js";
 import { matchesShow } from "../canon/show.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
+import { endpointUnpriced } from "../providers/index.js";
+import { settingsForManifest } from "../evaluator-settings.js";
 import { judgePair, judgePromptTemplateSha, PAIRWISE_EVALUATOR_ID, type JudgedPair } from "../judge.js";
 import { resolveTaskAsset } from "../paths.js";
 import { writeRunReport } from "../report-v2.js";
@@ -102,6 +104,9 @@ export async function judgeRun(
   const wanted = suites.filter((s) => (opts.steps ? opts.steps.includes(s.step) : (s.judgeMethods ?? []).includes("pairwise-swap")));
   const unknown = (opts.steps ?? []).filter((id) => !suites.some((s) => s.step === id));
   if (unknown.length > 0) throw new Error(`no step ${unknown.join(", ")} in ${specPath}`);
+  // A judge the spec's own steps never call may be declared without a price; this command calls it.
+  const unpriced = wanted[0]?.judgeEndpoint ? endpointUnpriced(wanted[0].judgeEndpoint) : null;
+  if (unpriced) throw new Error(`evaluators.judge: ${unpriced}; declare it before judging a recorded run`);
   const result: JudgeRunResult = { steps: [] };
 
   for (const suite of wanted) {
@@ -144,6 +149,7 @@ export async function judgeRun(
         const j = await judge({
           judgeModel: suite.judge,
           judgeEndpoint: suite.judgeEndpoint,
+          settings: suite.judgeSettings,
           rubric,
           dimensions: dims,
           inputSlug: p.input,
@@ -229,7 +235,8 @@ export async function judgeRun(
     const methods = [...new Set([...(manifest.judge.methods ?? []), "pairwise-swap"])];
     const newManifest: RunManifest = {
       ...manifest,
-      judge: { ...manifest.judge, model: suite.judge, methods },
+      // The settings these verdicts were made under, not the ones the run started with.
+      judge: { model: suite.judge, provider_route: manifest.judge.provider_route, methods, ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}) },
       evaluators: { ...manifest.evaluators, rubric_sha256: sha256(rubric), judge_template_sha256: judgePromptTemplateSha(rubric, dims) },
     };
     const ledger = buildLedger(newTrials, evaluations, PAIRWISE_EVALUATOR_ID, ABSOLUTE_EVALUATOR_ID);

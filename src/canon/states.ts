@@ -22,6 +22,8 @@ export interface CompletionSignal {
   refusal?: string;
   /** For producers that parse structured output (codegen): how many files parsed. */
   parsedUnits?: number;
+  /** What zero units means for this producer, when "no parseable units" would not say it. */
+  noUnitsReason?: string;
 }
 
 export interface CompletionVerdict {
@@ -85,7 +87,7 @@ export function classifyCompletion(signal: CompletionSignal): CompletionVerdict 
   }
 
   if (signal.parsedUnits !== undefined && signal.parsedUnits === 0) {
-    return { state: "malformed", truncated: false, reason: "output contained no parseable units" };
+    return { state: "malformed", truncated: false, reason: signal.noUnitsReason ?? "output contained no parseable units" };
   }
 
   if ((signal.refusal && signal.refusal.trim() !== "") || REFUSAL_FINISH.has(signal.finishReason ?? "")) {

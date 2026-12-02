@@ -9,6 +9,8 @@ import { trialAdapterFields } from "../src/adapters/resolve.js";
 import { samplingOf } from "../src/adapters/types.js";
 import { preflightTask } from "../src/core/preflight.js";
 import type { CandidateDef } from "../src/canon/types.js";
+import { judgeRun } from "../src/core/judge-run.js";
+import type { judgePair } from "../src/judge.js";
 
 const CODEGEN = "tasks/codegen-w38/spec.yaml";
 const SONNET = `  - id: sonnet-5
@@ -63,6 +65,41 @@ test("the judge's route is validated and compiled into the suite", async () => {
   const suite = await loadSpec(path.join(dir, "spec.yaml"));
   assert.equal(suite.judgeEndpoint?.route, "openai");
   assert.deepEqual(suite.judgeEndpoint?.price, { input: 2, output: 10, cacheRead: 0.2 });
+});
+
+const UNPRICED_JUDGE = "    model: gpt-5.5\n    provider_route: openai";
+const NO_JUDGING = ["methods: [pairwise-swap, absolute-1-5]", "methods: []"] as const;
+
+test("a judge no step calls needs no price: nothing would be billed through it", async () => {
+  const text = (await codegenWith(SONNET, UNPRICED_JUDGE)).replace(...NO_JUDGING);
+  const suite = compileSpec(parseSpec(text, "x.yaml"), "x.yaml", "sha", TASK_ROOT);
+  assert.equal(suite.judgeEndpoint?.route, "openai");
+  assert.equal(suite.judgeEndpoint?.price, undefined);
+});
+
+test("a judge that is not called is still held to the rest of its route", async () => {
+  const text = (await codegenWith(SONNET, "    model: gpt-5.5\n    provider_route: openai-compatible")).replace(...NO_JUDGING);
+  rejects(text, /evaluators\.judge: .*needs base_url/);
+});
+
+test("a step in judge-preference calls the judge whatever methods say, so the price is needed", async () => {
+  const text = (await codegenWith(SONNET, UNPRICED_JUDGE)).replace(...NO_JUDGING).replace("operating_mode: lowest-cost", "operating_mode: judge-preference");
+  rejects(text, /evaluators\.judge: .*needs a price/);
+});
+
+test("judging a recorded run with a judge that has no price is refused before any call", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "routes-"));
+  await fs.cp(path.dirname(CODEGEN), dir, { recursive: true, filter: (src) => !src.includes(`${path.sep}runs`) });
+  await fs.writeFile(path.join(dir, "spec.yaml"), (await codegenWith(SONNET, UNPRICED_JUDGE)).replace(...NO_JUDGING));
+  await fs.mkdir(path.join(dir, "runs", "run-1"), { recursive: true });
+  const called = { n: 0 };
+  const judge = (async () => {
+    called.n += 1;
+    throw new Error("must not be reached");
+  }) as unknown as typeof judgePair;
+
+  await assert.rejects(judgeRun(path.join(dir, "spec.yaml"), "run-1", { steps: ["codegen"], judge }), /evaluators\.judge: provider_route openai needs a price/);
+  assert.equal(called.n, 0);
 });
 
 test("same-vendor judge check sees through bare direct-route model ids", async () => {

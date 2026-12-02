@@ -27,6 +27,7 @@ import { workspaceForSpec, type Workspace } from "../core/workspace.js";
 import { labelsOfItems, materializeItems, readItems } from "../core/items.js";
 import { referencesCopyFor, restoreAnswerKey } from "../core/answer-key.js";
 import type { Suite } from "../types.js";
+import type { ReasoningEffort } from "../providers/types.js";
 import { SPEC_SCHEMA } from "./schema.js";
 
 const DEFAULT_TEMPERATURE = 0.3;
@@ -109,7 +110,13 @@ export interface EvalSpec {
         trace?: TraceRules;
       }
     >;
-    judge: EndpointDecl & { model: string; rubric_file: string; methods?: string[]; show?: string[] };
+    judge: EndpointDecl & {
+      model: string;
+      rubric_file: string;
+      methods?: string[];
+      show?: string[];
+      generation_settings?: { max_tokens?: number; reasoning_effort?: ReasoningEffort };
+    };
     human?: { rubric_file: string; method?: "pairwise"; show?: string[]; dimensions?: string[] };
   };
   execution: {
@@ -225,7 +232,7 @@ function checkSemantics(spec: EvalSpec, specPath: string): void {
 
   const declaredChecks = new Set(Object.keys(spec.evaluators.required_checks ?? {}));
   const judge = spec.evaluators.judge;
-  const judgeProblem = endpointProblem(judge);
+  const judgeProblem = endpointProblem(judge, { priceRequired: judgeIsCalled(spec) });
   if (judgeProblem) throw specError(specPath, `evaluators.judge: ${judgeProblem}`);
   const judgeVendor = vendorOf(judge.model, judge.provider_route);
 
@@ -339,6 +346,32 @@ function checkE2eBlock(spec: EvalSpec, specPath: string, root: EvalStep): void {
   if (undeclared.length > 0) {
     throw specError(specPath, `workflow.e2e.final_checks ${undeclared.join(", ")} have no evaluator definition`);
   }
+}
+
+/**
+ * Whether a run of this spec calls the judge: a step with a judging method,
+ * a step picked by the judge's preference, or an end-to-end judge. A spec
+ * must declare a judge even when none of these holds, and a judge nothing
+ * calls bills nothing, so it needs no price. `agenteval judge` can still call
+ * it on a recorded run, and asks for the price there (judge-run.ts).
+ */
+function judgeIsCalled(spec: EvalSpec): boolean {
+  return (
+    spec.workflow.e2e?.judge !== undefined ||
+    spec.workflow.steps.some((s) => s.operating_mode === "judge-preference" || judgeMethodsOf(spec, s.judge).length > 0)
+  );
+}
+
+/** The judge's declared cap and effort, when it declares either. */
+function judgeSettingsOf(spec: EvalSpec): Pick<Suite, "judgeSettings"> {
+  const declared = spec.evaluators.judge.generation_settings;
+  if (!declared || (declared.max_tokens === undefined && declared.reasoning_effort === undefined)) return {};
+  return {
+    judgeSettings: {
+      ...(declared.max_tokens !== undefined ? { maxTokens: declared.max_tokens } : {}),
+      ...(declared.reasoning_effort !== undefined ? { reasoningEffort: declared.reasoning_effort } : {}),
+    },
+  };
 }
 
 const DEFAULT_CHECK_TIMEOUT_S = 120;
@@ -508,6 +541,7 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
     candidates: [...step.candidate_ids],
     judge: spec.evaluators.judge.model,
     judgeEndpoint: endpointOf(spec.evaluators.judge),
+    ...judgeSettingsOf(spec),
     judgeMethods: judgeMethodsOf(spec, step.judge),
     ...((step.judge?.show ?? spec.evaluators.judge.show)?.length ? { judgeShow: step.judge?.show ?? spec.evaluators.judge.show } : {}),
     inputs: [...inputsOf(step)],

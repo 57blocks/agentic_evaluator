@@ -66,6 +66,8 @@ export interface TrialRow {
   ttft_ms: null;
   cache: null;
   finish_reason: string | null;
+  /** Why the trial did not complete, when the classifier had more to say than the state; absent otherwise and in older rows. */
+  completion_reason?: string;
   /**
    * How the candidate's command was executed — "none" means it ran as the
    * harness process, with its user and its filesystem. Null for candidates

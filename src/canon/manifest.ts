@@ -16,6 +16,7 @@ import type { CandidateDef, EligibilityThresholds } from "./types.js";
 import { stepEligibility } from "./select.js";
 import { readLabels, type InputLabels } from "./about.js";
 import type { CheckReport } from "./headline.js";
+import { settingsForManifest } from "../evaluator-settings.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -49,7 +50,13 @@ export interface RunManifest {
   };
   candidates: Record<string, CandidateDef>;
   control_candidate: string | null;
-  judge: { model: string; provider_route: string | null; methods: string[] };
+  judge: {
+    model: string;
+    provider_route: string | null;
+    methods: string[];
+    /** Declared cap and reasoning effort; absent when the spec left the defaults, and in older manifests. */
+    generation_settings?: { max_tokens?: number; reasoning_effort?: string };
+  };
   evaluators: {
     required_checks: string[];
     check_version: string | null;
@@ -150,6 +157,7 @@ export async function buildManifest(suite: Suite, m: ManifestInputs): Promise<Ru
       model: suite.judge,
       provider_route: suite.judgeEndpoint?.route ?? "openrouter",
       methods: suite.judgeMethods ?? ["pairwise-swap", "absolute-1-5"],
+      ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
     },
     evaluators: {
       required_checks: suite.requiredChecks ?? [],

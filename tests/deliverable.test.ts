@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliverableText, parsedUnitsFor, renderArtifacts } from "../src/adapters/deliverable.js";
+import { checkReads, deliverableText, noUnitsReasonFor, parsedUnitsFor, renderArtifacts } from "../src/adapters/deliverable.js";
 
 const FILES = [{ path: "utils.ts", content: "export const a = 1;" }];
 
@@ -19,18 +19,41 @@ test("model-api and codegen text is untouched", () => {
   assert.equal(deliverableText("codegen", "```file:a.ts\nx\n```", FILES), "```file:a.ts\nx\n```");
 });
 
-test("a file-checked agent step counts files, so producing none is not a completion", () => {
-  assert.equal(parsedUnitsFor("agent-cli", [], true), 0);
-  assert.equal(parsedUnitsFor("agent-cli", FILES, true), 1);
+test("an agent that left no file and printed nothing did not complete a checked step", () => {
+  assert.equal(parsedUnitsFor("agent-cli", [], "files-or-stdout", false), 0);
+  assert.equal(parsedUnitsFor("agent-cli", FILES, "files-or-stdout", false), 1);
 });
 
-test("an agent step with no file check is not judged on file count", () => {
-  assert.equal(parsedUnitsFor("agent-cli", [], false), undefined);
+test("an agent that only printed its answer completed, where the check reads stdout", () => {
+  assert.equal(parsedUnitsFor("agent-cli", [], "files-or-stdout", true), 1);
+  assert.equal(parsedUnitsFor("agent-cli", FILES, "files-or-stdout", true), 1);
+});
+
+test("a check that reads files is not satisfied by a printed claim", () => {
+  assert.equal(parsedUnitsFor("agent-cli", [], "files", true), 0);
+  assert.equal(parsedUnitsFor("agent-cli", FILES, "files", true), 1);
+});
+
+test("only a command check reads stdout; the compiler and the findings matcher read files", () => {
+  assert.equal(checkReads("command"), "files-or-stdout");
+  assert.equal(checkReads("tsc"), "files");
+  assert.equal(checkReads("findings-match"), "files");
+  assert.equal(checkReads(undefined), "nothing");
+});
+
+test("an agent with nothing to show is told so in its own terms, not a parser's", () => {
+  assert.equal(noUnitsReasonFor("agent-cli", "files-or-stdout"), "left no files and printed nothing to stdout");
+  assert.equal(noUnitsReasonFor("agent-cli", "files"), "left no files, and this step's check reads files, not stdout");
+  assert.equal(noUnitsReasonFor("codegen", "files"), undefined);
+});
+
+test("an agent step with no check is not judged on what it left", () => {
+  assert.equal(parsedUnitsFor("agent-cli", [], "nothing", false), undefined);
 });
 
 test("codegen still counts its parsed files regardless of the step's checks", () => {
-  assert.equal(parsedUnitsFor("codegen", FILES, false), 1);
-  assert.equal(parsedUnitsFor("model-api", FILES, true), undefined);
+  assert.equal(parsedUnitsFor("codegen", FILES, "nothing", false), 1);
+  assert.equal(parsedUnitsFor("model-api", FILES, "files", false), undefined);
 });
 
 const PROJECT = [

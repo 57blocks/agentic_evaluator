@@ -8,12 +8,13 @@
 
 import { judgeStandings, type JudgeStanding } from "./judge-standings.js";
 import { judgeDiscrimination } from "./discrimination.js";
+import { unevenSampleReason } from "./like-for-like.js";
 import type { TrialRow } from "./rows.js";
 import { allTrialsPassRate, directionality, type CandidateRates, type Directionality, type Rate } from "./rates.js";
 import { clearsGate, fmtP, judgePairByInput, pairByInput, wilson, type PairedComparison } from "./stats.js";
 import type { EligibilityDecl, EligibilityThresholds, OperatingMode } from "./types.js";
 
-export const SELECT_RULE_VERSION = "select-v4" as const;
+export const SELECT_RULE_VERSION = "select-v5" as const;
 
 const MODES: readonly OperatingMode[] = [
   "lowest-cost",
@@ -735,6 +736,8 @@ export function recommend(input: RecommendInput): Recommendation {
   let firmness: RecommendationFirmness;
   let firmnessReasons: string[] = [];
   let evidence: FirmnessEvidence | null = null;
+  const uneven = unevenSampleReason(input.trials ?? [], eligible);
+  const unevenReasons = uneven === null ? [] : [uneven];
   if (chosen === null || mode === null) firmness = "needs-review";
   else if (mode === JUDGE_MODE) {
     // Capped on purpose: no deterministic check ran, so nothing here is firm.
@@ -748,6 +751,7 @@ export function recommend(input: RecommendInput): Recommendation {
         ? "judge-preference: this step declares no required check, so task success is undetermined for every candidate and this ranking rests entirely on the judge model"
         : "judge-preference: the ranking rests on the judge model, not on the required checks",
       ...input.directionality.reasons,
+      ...unevenReasons,
       ...(versus === null || (versus.significant && versus.a_better > versus.b_better)
         ? []
         : [
@@ -757,7 +761,7 @@ export function recommend(input: RecommendInput): Recommendation {
   } else {
     const judged = judgeFirmness(byId(candidates, chosen)!, runnerUp, mode, eligibility, input.trials ?? []);
     evidence = judged.evidence;
-    firmnessReasons = [...input.directionality.reasons, ...judged.reasons];
+    firmnessReasons = [...input.directionality.reasons, ...unevenReasons, ...judged.reasons];
     firmness = firmnessReasons.length > 0 ? "directional" : "firm";
   }
   reasons.push(...firmnessReasons);

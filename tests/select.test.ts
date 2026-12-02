@@ -232,7 +232,7 @@ test("prd-w38 fixture: no required checks → no recommendation", async () => {
 test("canonical report for codegen fixture names the recommendation, not pairwise champion", async () => {
   const html = renderRunReport(await loadBundle(path.join(FIXTURES, "codegen-w38")));
   assert.match(html, /sonnet-5/);
-  assert.match(html, /select-v4/);
+  assert.match(html, /select-v5/);
   assert.doesNotMatch(html, /makes no recommendation/);
 });
 
