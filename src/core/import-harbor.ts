@@ -47,7 +47,7 @@ import { scorePromptTemplateSha, ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { commandCheckVersion } from "../check.js";
 import { loadSpec } from "../spec/load-spec.js";
 import { writeRunReport } from "../report-v2.js";
-import { fixturesDir } from "../paths.js";
+import { fixturesDir, readRubric } from "../paths.js";
 import { safeName } from "./generate.js";
 import { runsRootFor } from "./workspace.js";
 import type { RunRecord } from "../types.js";
@@ -391,7 +391,7 @@ export async function importHarborJob(jobDir: string, opts: ImportOptions): Prom
   const runId = `${name}-imported-${new Date().toISOString().replace(/[:.]/g, "-")}`;
   const runDir = path.join(runsRootFor(taskDir), runId);
   await fs.mkdir(runDir, { recursive: true });
-  const rubric = await fs.readFile(path.join(taskDir, suite.rubricFile), "utf-8");
+  const rubric = await readRubric({ taskRoot: taskDir, rubricFile: suite.rubricFile });
   const manifest = await buildManifest(suite, {
     runId,
     startedAt,

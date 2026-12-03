@@ -22,7 +22,7 @@ import { recommendFromCanon, type Recommendation } from "./canon/select.js";
 import { FIRMNESS_LABEL, firmnessNote, gateRows, judgeNote, modeLabel, promptLabel } from "./report-copy.js";
 import { NO_PICK, plural, SCORECARD_PICK } from "./report-format.js";
 import {
-  candidateViews, evaluatorErrorSubject, fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, judgeFavourite,
+  candidateViews, evaluatorErrorSubject, fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, judgeFavourite, judgeLabel,
   ledgerNote, reviewGapLines, reviewSummary, sha8, stateTone, subtitleReasons, verdictFacts, verdictText,
   type CandidateView,
   type PromptComparison,
@@ -478,7 +478,7 @@ export function renderRunReport(b: RunBundle): string {
       <div><dt>Spec</dt><dd>${escapeHtml(m.spec.path ?? "—")} · sha256 ${sha8(m.spec.sha256)}</dd></div>
       <div><dt>Test set</dt><dd>${escapeHtml(m.test_set.id ?? "—")} · ${Object.keys(inputs).length} input(s)</dd></div>
       <div><dt>Trial plan</dt><dd>${plural(views.length, "candidate")} × ${plural(Object.keys(inputs).length, "input")} × ${plural(trialsPer, "trial")} = ${b.trials.length}</dd></div>
-      <div><dt>Judge</dt><dd>${escapeHtml(m.judge.model)} · rubric ${sha8(m.evaluators.rubric_sha256)}</dd></div>
+      <div><dt>Judge</dt><dd>${escapeHtml(judgeLabel(m.judge, m.evaluators.rubric_sha256))}</dd></div>
       <div><dt>Mode</dt><dd>${escapeHtml(m.execution.benchmark_mode)} · ${escapeHtml(m.execution.cache_mode)} cache</dd></div>
       <div><dt>Run time</dt><dd>${escapeHtml(m.started_at.slice(0, 16).replace("T", " "))} → ${escapeHtml((m.finished_at ?? "").slice(11, 16))}</dd></div>
       <div><dt>Operating mode</dt><dd>${rec.firmness === "scorecard" ? `not applied · ${SCORECARD_PICK}` : `${escapeHtml(modeLabel(m.operating_mode))} · ${escapeHtml(FIRMNESS_LABEL[rec.firmness])}${rec.chosen ? ` · recommend ${escapeHtml(rec.chosen)}` : ` · ${NO_PICK}${rec.closest ? ` · closest ${escapeHtml(rec.closest.candidate)}` : ""}`}`}</dd></div>

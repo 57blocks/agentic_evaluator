@@ -65,12 +65,6 @@ evaluators:
       argv: [node, checks/sum.mjs]
       version_files: [checks/sum.mjs]
       timeout_seconds: 30
-  judge:
-    # Required by the schema, never called: no method is declared.
-    model: google/gemini-3.1-pro-preview
-    provider_route: openrouter
-    rubric_file: rubrics/none.md
-    methods: []
 
 execution:
   trials_per_case: 1

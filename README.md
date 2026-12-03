@@ -493,7 +493,8 @@ spec; this section is the reference. Run `agenteval plan <task>` after every
 edit — it validates the spec and names the field it rejects.
 
 **Before you pay for a run**, run `agenteval check-task <task>`. It calls no
-model and needs no key:
+model and needs no key. `--step ID[,ID]` checks only those steps, which lets
+a chain be checked one step at a time, as `run --step` builds it:
 
 - **Inputs**: it counts them and flags empty or duplicated ones. It also
   says how far a pass rate can move by chance at that size. With 1 input × 2
@@ -522,8 +523,11 @@ see [Build a task with Claude Code](#build-a-task-with-claude-code).
 - `protocol_version` must be `"0.3"`, the only value accepted. The "v0.4" in
   the package description is the protocol whose vocabulary agenteval
   implements; the value a spec declares has not moved with it.
-- `evaluators.judge` is required even when no judge runs: give it a model and
-  `methods: []`.
+- `evaluators.judge` may be left out when the checks decide every step. A
+  spec with none runs no judging method, and is refused if a step is picked
+  by `judge-preference`, declares its own `judge` block (other than
+  `methods: []`), or `workflow.e2e.judge` is set. `agenteval judge` on its
+  runs is refused too.
 - The judge's vendor (the part before `/` in the model id) must differ from
   every candidate's, so a judge cannot favour its own vendor's output.
 - `x-harness.producer` is required, and must name the producer the steps use
@@ -1490,7 +1494,9 @@ it; the four datasets come to about 12 MB.
   going missing mid-run (a `git checkout` in the run's working tree), so run
   billed tasks from a worktree whose branch will not change. `run --reuse`
   grades an `evaluator_error` trial again even when the check is unchanged,
-  without paying for the generation.
+  without paying for the generation. When the run a trial is reused from kept
+  none of its files, they are looked for in the run that one reused it from,
+  and so on back to the run that generated it.
 - `methods: []` plus command-only candidates make a task free.
 - `agenteval models <task> --catalog-only` catches a mistyped model id for free.
 - On macOS, run billed tasks under `caffeinate -i`. If the machine sleeps, the
@@ -1534,7 +1540,7 @@ it; the four datasets come to about 12 MB.
 | `OPENROUTER_API_KEY is not set` | export it or put it in `./.env.local`; `plan` and `models --catalog-only` need no key |
 | `no spec found for "..."` | you are outside the workspace holding it — `cd` there, pass `--workspace`, or give the task's path |
 | `x-harness.producer is required` | add `x-harness: { producer: prompt, prompt_file: ... }` (or `codegen`); see [Producers](#writing-a-task) |
-| `must have required property 'judge'` | declare `evaluators.judge` even without a judge, with `methods: []` |
+| `evaluators.judge is not declared, and ...` | something in the spec asks for a judge: declare `evaluators.judge`, or take the named judging out |
 | `judge ... shares a vendor with candidate(s)` | pick a judge from a vendor none of the candidates use |
 | every candidate gated: `required-check pass rate undefined (0/0)` | the step has no required check; add one, or use [judge-only grading](#judge-only-grading) |
 | every trial `skip ... budget limit reached` | `budget_usd` is too low — it must be above 0, even for a free task |

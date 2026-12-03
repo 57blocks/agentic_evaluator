@@ -184,11 +184,13 @@ export async function generateOne(params: {
  * A model's answer is all text, and the row carries it, so a model trial whose
  * files were not kept is graded from an empty directory, as it was the first
  * time. A trial that left files and lost them cannot be graded again: it says
- * so, rather than keep a verdict from a check that no longer exists.
+ * so, rather than keep a verdict from a check that no longer exists. `kept` is
+ * where its files are (`keptFilesDir`), which may be an earlier run than the
+ * one it is reused from.
  */
 async function regradeIfChanged(
   suite: Suite,
-  reused: { record: RunRecord; dir: string },
+  reused: { record: RunRecord; dir: string; kept: string | null },
   t: { candidate: string; inputSlug: string; inputText: string; trial: number; checkWorkDir: string; leavesFiles: boolean },
 ): Promise<Partial<RunRecord> | null> {
   const check = suite.check;
@@ -198,15 +200,15 @@ async function regradeIfChanged(
   // An evaluator error is not a verdict: whatever stopped the check (a file
   // gone mid-run, a timeout under load) may be gone now, so grade again.
   if (reused.record.checkVersion === version && reused.record.checkState !== "evaluator_error") return null;
-  const kept = path.join(reused.dir, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
-  const isKept = await fs.stat(kept).then((s) => s.isDirectory(), () => false);
+  const kept = reused.kept;
+  const isKept = kept !== null;
   if (!isKept && t.leavesFiles) {
-    const output = `the check changed, and the files this trial left were not kept under ${displayPath(reused.dir)}: generate it again without --reuse`;
+    const output = `the check changed, and the files this trial left were not kept under ${displayPath(reused.dir)} or any run it was reused from: generate it again without --reuse`;
     return { checkPassed: false, checkOutput: output, checkReason: "kept files missing", checkState: "evaluator_error", checkVersion: version };
   }
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "agenteval-regrade-"));
   try {
-    if (isKept) await fs.cp(kept, scratch, { recursive: true });
+    if (kept !== null) await fs.cp(kept, scratch, { recursive: true });
     const fixture = fixturePath(suite, t.inputSlug);
     const read = await keptTrace(reused.dir, t);
     const trace = read && "trace" in read ? read.trace : undefined;
@@ -271,10 +273,55 @@ export async function reusedJudgeText(suite: Suite, fromRun: string, t: { candid
 }
 
 /** A reused trial's kept check files, copied into this run's own; nothing when there were none. */
-async function carryEvidence(fromRun: string, to: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<void> {
-  const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
-  if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return;
-  await keepEvidence(kept, to);
+async function carryEvidence(kept: string | null, to: string): Promise<void> {
+  if (kept !== null) await keepEvidence(kept, to);
+}
+
+/**
+ * Where a row's `reused_from` points, among the run directories on disk. It
+ * was written relative to the working directory of the run that wrote it
+ * (`displayPath`), which need not be this one's, so a relative path is matched
+ * by its tail.
+ */
+export function resolveReusedFrom(reusedFrom: string, dirs: readonly string[]): string | null {
+  if (path.isAbsolute(reusedFrom)) return dirs.includes(path.normalize(reusedFrom)) ? path.normalize(reusedFrom) : null;
+  const tail = path.sep + reusedFrom.split(/[\\/]+/).filter((s) => s !== "" && s !== ".").join(path.sep);
+  return dirs.find((d) => d.endsWith(tail)) ?? null;
+}
+
+/**
+ * The directory holding the files a reused trial left: under the run it is
+ * reused from or, when that run kept none, under the run that one reused it
+ * from, and so on back to the run that generated it. Runs made before files
+ * were carried forward kept them only there. The chain is the rows' own
+ * `reused_from`, never the hash alone: another run with the same hash may be
+ * another generation, with other files.
+ */
+async function keptFilesDir(
+  reusedDir: string,
+  suite: Suite,
+  hash: string,
+  t: { candidate: string; inputSlug: string; trial: number },
+  ws: Workspace,
+  timeoutMs: number,
+): Promise<string | null> {
+  const keptUnder = async (dir: string): Promise<string | null> => {
+    const kept = path.join(dir, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
+    return (await fs.stat(kept).then((s) => s.isDirectory(), () => false)) ? kept : null;
+  };
+  const here = await keptUnder(reusedDir);
+  if (here !== null) return here;
+  const dirs = (await reusableRunDirs(ws, suite.taskRoot)).flatMap(({ dir }) => [dir, path.join(dir, suite.step)]);
+  const seen = new Set([reusedDir]);
+  for (let dir = reusedDir; ; ) {
+    const row = await findTrialRow(dir, suite.step, hash, timeoutMs);
+    const earlier = row?.reused_from ? resolveReusedFrom(row.reused_from, dirs) : null;
+    if (earlier === null || seen.has(earlier)) return null;
+    const kept = await keptUnder(earlier);
+    if (kept !== null) return kept;
+    seen.add(earlier);
+    dir = earlier;
+  }
 }
 
 /** What an agent command printed, kept beside the files it left. */
@@ -842,9 +889,10 @@ export async function runAll(params: {
       const reused = await loadReusable(suite.step, task.hash, runId, params.ws, suite.taskRoot, timeoutMs);
       if (reused) {
         // A reused failure has no output to grade: it stays the failure it was.
-        const regraded = reused.record.status === "ok" ? await regradeIfChanged(suite, reused, { candidate, inputSlug, inputText, trial, checkWorkDir, leavesFiles: adapterIdOf(def, producer) !== "model-api" }) : null;
+        const kept = await keptFilesDir(reused.dir, suite, task.hash, { candidate, inputSlug, trial }, params.ws, timeoutMs);
+        const regraded = reused.record.status === "ok" ? await regradeIfChanged(suite, { ...reused, kept }, { candidate, inputSlug, inputText, trial, checkWorkDir, leavesFiles: adapterIdOf(def, producer) !== "model-api" }) : null;
         // Carry the graded files forward, so a later regrade from this run finds them.
-        if (!regraded) await carryEvidence(reused.dir, checkWorkDir, { candidate, inputSlug, trial });
+        if (!regraded) await carryEvidence(kept, checkWorkDir);
         await copyTrace(reused.dir, outDir, { candidate, inputSlug, trial });
         params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: reused.record.completionState ?? "success", reusedFrom: reused.from, ...(regraded ? { check: regraded.checkState } : {}) });
         // A regrade is evidence about the check now; a kept verdict is not.

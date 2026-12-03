@@ -43,6 +43,7 @@ import { claimBoard, type ClaimRow } from "./code-review/claims.js";
 import { costSuccessChart, gateNotesOf, type CostSuccessChart } from "./report-scatter.js";
 import type { RunAbout } from "./canon/about.js";
 import type { CandidateDef } from "./canon/types.js";
+import { NO_JUDGE } from "./types.js";
 import {
   FIRMNESS_LABEL, firmnessNote, gateRows, judgeNote, modeLabel, nameOutputs, recommendationSentence, type GateRow,
 } from "./report-copy.js";
@@ -725,7 +726,7 @@ export function buildStepReport(b: RunBundle): StepReport {
       { label: "Spec", value: `${m.spec.path ?? "—"} · sha256 ${sha8(m.spec.sha256)}` },
       { label: "Test set", value: `${m.test_set.id ?? "—"} · ${inputs} input(s)` },
       { label: "Trial plan", value: `${plural(views.length, "candidate")} × ${plural(inputs, "input")} × ${plural(m.execution.trials_per_case, "trial")} = ${b.trials.length}` },
-      { label: "Judge", value: `${m.judge.model} · rubric ${sha8(m.evaluators.rubric_sha256)}` },
+      { label: "Judge", value: judgeLabel(m.judge, m.evaluators.rubric_sha256) },
       { label: "Mode", value: `${m.execution.benchmark_mode} · ${m.execution.cache_mode} cache` },
       { label: "Run time", value: `${m.started_at.slice(0, 16).replace("T", " ")} → ${(m.finished_at ?? "").slice(11, 16)}` },
       { label: "Operating mode", value: rec.firmness === "scorecard" ? `not applied · ${SCORECARD_PICK}` : `${modeLabel(m.operating_mode)} · ${FIRMNESS_LABEL[rec.firmness]}${rec.chosen ? ` · recommend ${rec.chosen}` : ` · ${NO_PICK}${rec.closest ? ` · closest ${rec.closest.candidate}` : ""}`}` },
@@ -795,6 +796,11 @@ export function workflowVerdictTone(v: E2eValidation | null): "firm" | "needs-re
   if (v.verdict === "adopt-combination") return "firm";
   if (v.verdict === "not-validated") return "needs-review";
   return "";
+}
+
+/** The run's judge as the facts list names it; a step with none says so instead of showing a model. */
+export function judgeLabel(judge: { model: string }, rubricSha: string): string {
+  return judge.model === NO_JUDGE ? "none (this step is decided by its checks)" : `${judge.model} · rubric ${sha8(rubricSha)}`;
 }
 
 export function workflowVerdictLine(v: E2eValidation): string {

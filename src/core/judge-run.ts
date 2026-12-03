@@ -26,7 +26,8 @@ import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../cano
 import { endpointUnpriced } from "../providers/index.js";
 import { settingsForManifest } from "../evaluator-settings.js";
 import { judgePair, judgePromptTemplateSha, PAIRWISE_EVALUATOR_ID, type JudgedPair } from "../judge.js";
-import { resolveTaskAsset } from "../paths.js";
+import { readRubric } from "../paths.js";
+import { NO_JUDGE } from "../types.js";
 import { writeRunReport } from "../report-v2.js";
 import { ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { loadWorkflow } from "../spec/load-spec.js";
@@ -104,6 +105,7 @@ export async function judgeRun(
   const wanted = suites.filter((s) => (opts.steps ? opts.steps.includes(s.step) : (s.judgeMethods ?? []).includes("pairwise-swap")));
   const unknown = (opts.steps ?? []).filter((id) => !suites.some((s) => s.step === id));
   if (unknown.length > 0) throw new Error(`no step ${unknown.join(", ")} in ${specPath}`);
+  if (wanted.some((s) => s.judge === NO_JUDGE)) throw new Error("evaluators.judge is not declared; declare a judge before judging a recorded run");
   // A judge the spec's own steps never call may be declared without a price; this command calls it.
   const unpriced = wanted[0]?.judgeEndpoint ? endpointUnpriced(wanted[0].judgeEndpoint) : null;
   if (unpriced) throw new Error(`evaluators.judge: ${unpriced}; declare it before judging a recorded run`);
@@ -119,7 +121,7 @@ export async function judgeRun(
       (await fs.readFile(path.join(stepDir, "combined-from.json"), "utf-8").then((t) => JSON.parse(t) as { trials: { trial: string; from: string }[] }, () => ({ trials: [] }))).trials.map((x) => [x.trial, x.from]),
     );
     const rubricFile = suite.rubricFile;
-    const rubric = await fs.readFile(await resolveTaskAsset(suite.taskRoot, rubricFile), "utf-8");
+    const rubric = await readRubric(suite);
     const dims = suite.dimensions ?? [];
     const version = `${suite.judge}+rubric-${short(sha256(rubric))}+tpl-${short(judgePromptTemplateSha(rubric, dims))}`;
 

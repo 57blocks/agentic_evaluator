@@ -17,6 +17,7 @@
  * Workspace-rooted (there): `tasks/`, `runs/`.
  */
 
+import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +39,12 @@ export function fixturesDir(): string {
  */
 export async function resolveTaskAsset(taskRoot: string, p: string): Promise<string> {
   return resolveTaskAssetSync(taskRoot, p);
+}
+
+/** The judge's rubric; empty for a step with no judge (`rubricFile` is "" then), which has none to read. */
+export async function readRubric(suite: { taskRoot: string; rubricFile: string }): Promise<string> {
+  if (suite.rubricFile === "") return "";
+  return fs.readFile(await resolveTaskAsset(suite.taskRoot, suite.rubricFile), "utf-8");
 }
 
 /** Sync twin of `resolveTaskAsset`, for the argv resolution in `check.ts`. */

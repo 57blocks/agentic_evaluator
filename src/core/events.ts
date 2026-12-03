@@ -164,6 +164,10 @@ export type RunEvent =
       steps: Array<{ id: string; chosen: string | null }>;
       totalUsd: number;
       html: boolean;
+      /** The steps hand over to one another (`input_from`); independent when absent. */
+      chained?: boolean;
+      /** What `workflow.e2e.judge` preferred across the two chains' deliveries, when it ran. */
+      e2eJudge?: { wins: { control: number; proposed: number; tie: number }; notJudged: number };
     };
 
 /** Where events go. Synchronous and never awaited: emitting must not pace a run. */
