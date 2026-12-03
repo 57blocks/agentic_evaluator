@@ -234,6 +234,11 @@ export interface ValidationThresholds {
 
 export type ValidationVerdict = "adopt-combination" | "keep-control" | "not-validated";
 export type ValidationFirmness = "firm" | "directional" | "needs-review";
+/**
+ * Why the control is kept. `no-mmd` is not a loss: the arms were compared but
+ * the spec declared no difference that would count, so nothing was concluded.
+ */
+export type KeepControlCause = "same-as-control" | "proposed-fails-gates" | "no-mmd" | "below-mmd" | "not-better";
 
 export interface ValidationDeltas {
   metric: "cost_per_success" | "p50_ms" | "reliability";
@@ -249,6 +254,8 @@ export interface E2eValidation {
   rule_version: typeof VALIDATE_RULE_VERSION;
   verdict: ValidationVerdict;
   firmness: ValidationFirmness;
+  /** Set on keep-control; absent on records written before it existed. */
+  cause?: KeepControlCause;
   operating_mode: string | null;
   thresholds: ValidationThresholds;
   assignment: StepAssignment | null;
@@ -352,7 +359,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   ): E2eValidation => ({ ...base, verdict, firmness, deltas, reasons: [reason] });
 
   if (input.notValidatedReason) return stop("not-validated", "needs-review", input.notValidatedReason);
-  if (input.blockedReason) return stop("keep-control", "directional", input.blockedReason);
+  if (input.blockedReason) return { ...stop("keep-control", "directional", input.blockedReason), cause: "same-as-control" };
   if (!input.control) return stop("not-validated", "needs-review", "no single-model control arm was run");
   if (!input.proposed) return stop("not-validated", "needs-review", "no proposed combination arm was run");
   if (!mode) {
@@ -384,7 +391,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   }
   if (proposedFails.length > 0) {
     reasons.push(`the proposed combination fails the workflow eligibility gates: ${proposedFails.join("; ")}`);
-    return { ...base, verdict: "keep-control", firmness, deltas, reasons };
+    return { ...base, verdict: "keep-control", cause: "proposed-fails-gates", firmness, deltas, reasons };
   }
   if (controlFails.length > 0) {
     reasons.push(`the single-model control fails the workflow eligibility gates (${controlFails.join("; ")}) while the proposed combination passes them`);
@@ -410,6 +417,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
     return {
       ...base,
       verdict: adopt ? "adopt-combination" : "keep-control",
+      ...(adopt ? {} : { cause: "not-better" as const }),
       firmness: backed.firm ? firmness : "directional",
       deltas,
       reasons,
@@ -420,13 +428,13 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
     reasons.push(
       `the combination ${improvement > 0 ? "improves" : "does not improve"} ${metric} by ${improvement}, but no minimum meaningful difference was predeclared, so superiority cannot be concluded`,
     );
-    return { ...base, verdict: "keep-control", firmness: "directional", deltas, reasons };
+    return { ...base, verdict: "keep-control", cause: "no-mmd", firmness: "directional", deltas, reasons };
   }
   if (improvement < input.mmd) {
     reasons.push(
       `the improvement in ${metric} versus the control is ${improvement}, below the declared minimum meaningful difference ${input.mmd}`,
     );
-    return { ...base, verdict: "keep-control", firmness, deltas, reasons };
+    return { ...base, verdict: "keep-control", cause: "below-mmd", firmness, deltas, reasons };
   }
   reasons.push(
     `the combination improves ${metric} by ${improvement} versus the control, at or above the declared minimum meaningful difference ${input.mmd}`,
