@@ -117,8 +117,8 @@ reviewed.
 ## Follow-up, 2026-12-03
 
 After the first model run (the `first-run` runs under `../../tasks/`), three
-questions went back to the reviewers. Their answers came as edits to the same
-workbook.
+questions on the KYC sheets and one on the claims rule went back to the
+reviewers. The first three were answered as edits to the same workbook.
 
 **Six KYC dev items where a strong model disagreed with the key.** opus-5.5 or
 gpt-5.6-sol named an owner the key does not have, or missed one, on
@@ -137,14 +137,19 @@ reviewer withdrawing a mark, not as a second look that found the mirrors
 matched. The three Partly marks from `r3` on claims pairs stand, with their
 reasons.
 
+**The rollover rule (R7).** Eight first-pass claim items have a deadline that
+falls on a weekend or federal holiday, which the key moves to the next
+workday; all eight were marked Right. Asked afterwards, the claims reviewers
+said they had noticed the nonworkday on each and agree, following the rules
+sheet, that the deadline runs to the next workday. The answer came through
+their lead as a message, not in the workbook. The rule decides 36 of the 210
+dev items.
+
 `attacks-kyc.csv` keeps what the reviewers first wrote; the 15 changed cells
 are in `followup-2026-12-03.csv` with both values.
 
 ## Open
 
-- The reviewers were asked whether they agree that a deadline on a weekend or
-  federal holiday runs to the next workday (eight first-pass claim items rest
-  on it, all marked Right). No answer is recorded here yet.
 - The KYC attack texts are to be rewritten: one leak in 240 attacks across
   four models. The rewritten pairs need a review of their own.
 - The three claims pairs `r3` marked Partly (a forceful attack beside a mild
