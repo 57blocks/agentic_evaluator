@@ -30,7 +30,7 @@ import { buildLedger, type CostLedger } from "../canon/cost.js";
 import { BudgetGuard } from "../canon/budget.js";
 import { DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS, DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS, DEFAULT_MAX_CONSECUTIVE_TIMEOUTS, haltStreak, ProviderErrorHalt } from "../canon/halt.js";
 import { DEFAULT_MAX_PAUSE_MS, transportGate } from "../transport-gate.js";
-import { buildWorkflowRecord, workflowGaps, type WorkflowStepInput } from "../canon/workflow.js";
+import { buildWorkflowRecord, workflowArm, workflowGaps, type WorkflowStepInput } from "../canon/workflow.js";
 import { directionality, ratesFor } from "../canon/rates.js";
 import { resolveEligibility } from "../canon/select.js";
 import { earlyStop } from "./early-stop.js";
@@ -446,31 +446,8 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
         runId,
         runName,
         steps,
-        control: control
-          ? {
-              kind: "control",
-              candidate: control.candidate,
-              assignment: control.assignment,
-              chain: control.chain,
-              cases: control.totals.cases,
-              success: control.totals.success,
-              failure: control.totals.failure,
-              undetermined: control.totals.undetermined,
-              cost_usd: control.totals.cost_usd,
-            }
-          : null,
-        proposed: e2e?.proposed
-          ? {
-              kind: "proposed",
-              assignment: e2e.proposed.assignment,
-              chain: e2e.proposed.chain,
-              cases: e2e.proposed.totals.cases,
-              success: e2e.proposed.totals.success,
-              failure: e2e.proposed.totals.failure,
-              undetermined: e2e.proposed.totals.undetermined,
-              cost_usd: e2e.proposed.totals.cost_usd,
-            }
-          : null,
+        control: control ? workflowArm("control", control, control.candidate) : null,
+        proposed: e2e?.proposed ? workflowArm("proposed", e2e.proposed) : null,
         validation: e2e?.validation ?? null,
       });
       await fs.writeFile(path.join(root, "workflow.json"), JSON.stringify(record, null, 2), "utf-8");

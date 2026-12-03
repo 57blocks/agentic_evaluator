@@ -84,7 +84,24 @@ function renderArms(record: WorkflowRecord): string {
       <tbody>${armRow(record.e2e_control ?? null, "control")}${armRow(record.e2e_proposed ?? null, "proposed")}</tbody>
     </table></div>
     ${delta}
+    ${renderFinalChecks(record)}
   </section>`;
+}
+
+/** What graded each chain's end product, case by case; nothing for a record that kept none. */
+function renderFinalChecks(record: WorkflowRecord): string {
+  const rows = ([["control", record.e2e_control], ["proposed", record.e2e_proposed]] as const).flatMap(([label, arm]) =>
+    (arm?.final_checks ?? []).map(
+      (k) =>
+        `<tr><td class="cand">${label}</td><td>${escapeHtml(k.input)} · t${k.trial}</td><td>${escapeHtml(k.evaluator)} <span class="hint">${escapeHtml(k.step)}</span></td><td>${escapeHtml(k.state)}</td><td class="num">${k.score === undefined ? "—" : `${Math.round(k.score * 100)}%`}</td><td>${escapeHtml(k.evidence ?? k.reason ?? "—")}</td></tr>`,
+    ),
+  );
+  if (rows.length === 0) return "";
+  return `<div class="table-wrap"><table>
+      <thead><tr><th>Arm</th><th>Case</th><th>Graded by</th><th>Result</th><th class="num">Score</th><th>Evidence</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table></div>
+    <p class="note">The last graded step of each case: the chain's end product, or the step a case stopped at.</p>`;
 }
 
 const FIRMNESS_PILL: Record<string, string> = { firm: "pass", directional: "warn", "needs-review": "miss", scorecard: "warn" };

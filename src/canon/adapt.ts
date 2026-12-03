@@ -67,6 +67,15 @@ export interface AdaptInput {
 
 const EVIDENCE_CHARS = 600;
 
+/** What a check said beyond pass or fail, as every record keeps it. */
+export function checkDetail(r: { checkOutput?: string; checkReason?: string; checkScore?: number }): { evidence?: string; reason?: string; score?: number } {
+  return {
+    ...(r.checkOutput ? { evidence: r.checkOutput.slice(0, EVIDENCE_CHARS) } : {}),
+    ...(r.checkReason ? { reason: r.checkReason } : {}),
+    ...(r.checkScore !== undefined ? { score: r.checkScore } : {}),
+  };
+}
+
 /** The legacy pairwise path judges only the first ok output per (candidate, input). */
 function representativeTrial(records: readonly RunRecord[], candidate: string, input: string): number | null {
   const hit = records.find((r) => r.candidate === candidate && r.inputSlug === input && r.status === "ok" && r.text.trim() !== "");
@@ -79,9 +88,7 @@ function checkCells(input: AdaptInput, r: RunRecord): Record<string, CheckCell> 
     [input.checkId]: {
       state: r.checkState,
       version: r.checkVersion ?? input.versions.check ?? "unknown",
-      evidence: r.checkOutput ? r.checkOutput.slice(0, EVIDENCE_CHARS) : undefined,
-      ...(r.checkReason ? { reason: r.checkReason } : {}),
-      ...(r.checkScore !== undefined ? { score: r.checkScore } : {}),
+      ...checkDetail(r),
       ...(r.checkMeasures !== undefined ? { measures: r.checkMeasures } : {}),
       ...(r.checkParts !== undefined ? { parts: r.checkParts } : {}),
     },

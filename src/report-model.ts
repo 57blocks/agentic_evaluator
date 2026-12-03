@@ -799,8 +799,31 @@ export function workflowVerdictTone(v: E2eValidation | null): "firm" | "needs-re
 
 export function workflowVerdictLine(v: E2eValidation): string {
   if (v.verdict === "adopt-combination") return "The proposed combination passed end-to-end validation and can be adopted.";
-  if (v.verdict === "keep-control") return "The proposed combination did not beat the single-model control by the declared minimum meaningful difference, so the control is kept.";
-  return "This run is not enough to conclude on the combination.";
+  if (v.verdict !== "keep-control") return "This run is not enough to conclude on the combination.";
+  switch (v.cause) {
+    case "same-as-control":
+      return "Every step's pick is the control candidate, so there was no second chain to compare and the control stands.";
+    case "proposed-fails-gates":
+      return "Run end to end, the proposed combination fails the workflow's eligibility gates, so the control is kept.";
+    case "no-mmd":
+      return `The end-to-end comparison could not conclude: the spec declares no minimum meaningful difference (execution.minimum_meaningful_difference), so no measured gap counts as better${measuredGap(v)}. The control is kept by default; each step's pick still stands as that step's own result.`;
+    case "below-mmd":
+      return "The proposed combination did not beat the single-model control by the declared minimum meaningful difference, so the control is kept.";
+    case "not-better":
+      return "Run end to end, the proposed combination was not more reliable than the control, so the control is kept.";
+    default:
+      // A record written before the cause was kept: its own reason is the only true account.
+      return v.reasons?.[0] ? `The control is kept: ${v.reasons[0]}.` : "The control is kept.";
+  }
+}
+
+/** The measured difference a no-MMD verdict could not weigh, in the metric's own unit. */
+function measuredGap(v: E2eValidation): string {
+  const d = v.deltas;
+  if (!d || d.proposed === null || d.control === null) return "";
+  const show = (n: number): string => (d.metric === "cost_per_success" ? `$${n.toFixed(2)}` : d.metric === "p50_ms" ? `${Math.round(n / 1000)}s` : n.toFixed(2));
+  const unit = d.metric === "cost_per_success" ? " per successful workflow" : d.metric === "p50_ms" ? " median time" : " reliability";
+  return ` (measured: combination ${show(d.proposed)}, control ${show(d.control)}${unit})`;
 }
 
 /** Said when there is no §8 verdict, which depends on whether steps were chained. */

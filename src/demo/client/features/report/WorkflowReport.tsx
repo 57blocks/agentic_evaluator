@@ -63,6 +63,39 @@ function Chain({ report }: { report: Model }) {
   );
 }
 
+/** What graded each chain's end product, case by case; nothing for a record that kept none. */
+function FinalChecks({ record }: { record: Model["record"] }) {
+  const rows = ([["Control arm", record.e2e_control], ["Recommended combination", record.e2e_proposed]] as const).flatMap(([label, arm]) =>
+    (arm?.final_checks ?? []).map((check) => ({ label, check })),
+  );
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Arm</TableHead><TableHead>Case</TableHead><TableHead>Graded by</TableHead><TableHead>Result</TableHead>
+            <TableHead className="text-right">Score</TableHead><TableHead>Evidence</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(({ label, check: k }) => (
+            <TableRow key={`${label}/${k.input}/${k.trial}/${k.evaluator}`}>
+              <TableCell className="font-medium">{label}</TableCell>
+              <TableCell>{k.input} · t{k.trial}</TableCell>
+              <TableCell>{k.evaluator} <span className="text-muted-foreground">({k.step})</span></TableCell>
+              <TableCell>{k.state}</TableCell>
+              <TableCell className="text-right font-mono">{k.score === undefined ? "—" : `${Math.round(k.score * 100)}%`}</TableCell>
+              <TableCell className="text-muted-foreground">{k.evidence ?? k.reason ?? "—"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Note>The last graded step of each case: the chain's end product, or the step a case stopped at.</Note>
+    </>
+  );
+}
+
 function ArmRow({ arm, label }: { arm: WorkflowArm | null; label: string }) {
   if (arm === null) {
     return <TableRow><TableCell>{label}</TableCell><TableCell colSpan={5} className="text-muted-foreground">Not run</TableCell></TableRow>;
@@ -107,6 +140,7 @@ function Arms({ report }: { report: Model }) {
       ) : (
         <Note>This verdict did not use a metric difference.</Note>
       )}
+      <FinalChecks record={record} />
     </Section>
   );
 }

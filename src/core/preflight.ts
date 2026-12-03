@@ -345,11 +345,31 @@ async function preflightStep(suite: Suite, opts: { keep?: boolean }): Promise<Fi
 async function e2eFindings(suites: readonly Suite[], opts: { keep?: boolean }): Promise<Finding[] | null> {
   const chain = e2eChain(suites);
   const last = chain?.[chain.length - 1];
-  if (!chain || !last?.e2eFinalCheck) return null;
+  if (!chain) return null;
+  const verdict = e2eVerdictFindings(chain);
+  if (!last?.e2eFinalCheck) return verdict.length > 0 ? verdict : null;
   const root = chain[0]!;
   const probe: Suite = { ...root, step: "e2e", check: last.e2eFinalCheck, requiredChecks: [last.e2eFinalCheck.id] };
   const inputs = await Promise.all(e2eRootInputs(root).map(async (slug) => ({ slug, text: await readInput(slug, root.taskRoot).catch(() => "") })));
-  return probeCheck(probe, inputs, opts);
+  return [...verdict, ...(await probeCheck(probe, inputs, opts))];
+}
+
+/**
+ * A cost or speed comparison of the two arms concludes only against a declared
+ * difference (canon/e2e.ts); without one the second arm is paid for and the
+ * verdict is keep-control whatever it measures. Said before the money is spent.
+ */
+export function e2eVerdictFindings(chain: readonly Suite[]): Finding[] {
+  const root = chain[0];
+  if (!root?.controlCandidate || (root.mmd ?? null) !== null) return [];
+  const modes = new Set(chain.map((s) => s.operatingMode));
+  const mode = modes.size === 1 ? chain[0]!.operatingMode : undefined;
+  if (mode !== "lowest-cost" && mode !== "fastest-within-cost-ceiling") return [];
+  return [{
+    severity: "warning",
+    code: "e2e.no-mmd",
+    message: `the end-to-end comparison cannot conclude: operating mode ${mode} compares the two chains on ${mode === "lowest-cost" ? "cost" : "time"}, and no execution.minimum_meaningful_difference is declared, so the verdict will be keep-control however large the measured difference; declare one to let the combination be adopted`,
+  }];
 }
 
 export async function preflightTask(specPath: string, opts: { keep?: boolean } = {}): Promise<PreflightReport> {

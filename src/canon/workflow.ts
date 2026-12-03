@@ -12,8 +12,8 @@
  */
 
 import type { CostLedger } from "./cost.js";
-import type { E2eValidation, StepAssignment } from "./e2e.js";
-import type { CostSource } from "./types.js";
+import type { E2eCase, E2eValidation, StepAssignment } from "./e2e.js";
+import type { CostSource, EvaluationState } from "./types.js";
 import { mergeCostSource } from "./usage.js";
 
 export interface WorkflowStepInput {
@@ -54,6 +54,59 @@ export interface WorkflowArm {
   failure: number;
   undetermined: number;
   cost_usd: number;
+  /** What graded each case's end product; absent on records written before it existed. */
+  final_checks?: WorkflowArmCheck[];
+}
+
+/** One case's last graded step: the chain's end product, or the step the case stopped at. */
+export interface WorkflowArmCheck {
+  input: string;
+  trial: number;
+  step: string;
+  evaluator: string;
+  state: EvaluationState;
+  score?: number;
+  evidence?: string;
+  reason?: string;
+}
+
+interface ArmSource {
+  assignment: StepAssignment;
+  chain: string[];
+  cases: readonly E2eCase[];
+  totals: { cases: number; success: number; failure: number; undetermined: number; cost_usd: number };
+}
+
+function finalChecks(cases: readonly E2eCase[]): WorkflowArmCheck[] {
+  return cases.flatMap((c) => {
+    const last = c.steps[c.steps.length - 1];
+    return (last?.checks ?? []).map((k) => ({
+      input: c.input,
+      trial: c.trial,
+      step: last!.id,
+      evaluator: k.evaluator,
+      state: k.state,
+      ...(k.score !== undefined ? { score: k.score } : {}),
+      ...(k.evidence ? { evidence: k.evidence } : {}),
+      ...(k.reason ? { reason: k.reason } : {}),
+    }));
+  });
+}
+
+/** An arm's file, as the workflow record carries it. */
+export function workflowArm(kind: WorkflowArm["kind"], arm: ArmSource, candidate?: string): WorkflowArm {
+  return {
+    kind,
+    ...(candidate ? { candidate } : {}),
+    assignment: arm.assignment,
+    chain: arm.chain,
+    cases: arm.totals.cases,
+    success: arm.totals.success,
+    failure: arm.totals.failure,
+    undetermined: arm.totals.undetermined,
+    cost_usd: arm.totals.cost_usd,
+    final_checks: finalChecks(arm.cases),
+  };
 }
 
 /**
