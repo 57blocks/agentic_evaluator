@@ -122,8 +122,13 @@ export function formatEvent(e: RunEvent): string[] {
       return [`✔ e2e validation: ${e.verdict} (${e.firmness}) — ${e.reason}`];
     case "run.done": {
       const picks = e.steps.map((s) => `${s.id}:${s.chosen ?? "none"}`).join(", ");
+      const j = e.e2eJudge;
+      // The judge informs and the arms' rates decide, so its count is said beside the verdict, never as it.
+      const judged = j
+        ? ` · end-to-end judge: combination ${j.wins.proposed}, control ${j.wins.control}, tie ${j.wins.tie}${j.notJudged > 0 ? `, ${j.notJudged} not judged` : ""} (informs, does not decide)`
+        : "";
       return [
-        `✔ ${e.dir}/ — ${e.steps.length} independent steps · ${picks} · total ${usd(e.totalUsd)}${e.html ? ", report.html" : ""}`,
+        `✔ ${e.dir}/ — ${e.steps.length} ${e.chained ? "chained" : "independent"} steps · ${picks}${judged} · total ${usd(e.totalUsd)}${e.html ? ", report.html" : ""}`,
       ];
     }
   }

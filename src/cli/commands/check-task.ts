@@ -7,7 +7,7 @@
 import { preflightTask, type Finding } from "../../core/preflight.js";
 import { displayPath } from "../../paths.js";
 import { EXIT, type ExitCode } from "../exit-codes.js";
-import { rejectUnknown, type ParsedArgs } from "../args.js";
+import { rejectUnknown, stringFlag, type ParsedArgs } from "../args.js";
 import type { Io } from "../io.js";
 import { resolveTask } from "./run.js";
 
@@ -23,6 +23,8 @@ export const CHECK_TASK_HELP = `agenteval check-task <task> [options]
     candidates  a declared script that does not exist; a command running
                 without an image, where it can read the answer key
 
+  --step ID[,ID]      check only these steps (the end-to-end probe of a chain
+                      is then left out)
   --json              print the findings as JSON
   --keep              keep the probe work dirs (in a temp dir, printed) to inspect
   --workspace DIR     workspace to resolve <task> under
@@ -32,9 +34,11 @@ export const CHECK_TASK_HELP = `agenteval check-task <task> [options]
 const MARK: Record<Finding["severity"], string> = { blocking: "✖", warning: "⚠", ok: "✔" };
 
 export async function cmdCheckTask(args: ParsedArgs, io: Io): Promise<ExitCode> {
-  rejectUnknown(args.flags, ["json", "keep", "workspace"]);
+  rejectUnknown(args.flags, ["json", "keep", "workspace", "step"]);
   const spec = await resolveTask(args);
-  const report = await preflightTask(spec, { keep: args.flags.keep === true });
+  const step = stringFlag(args.flags, "step");
+  const steps = step?.split(",").map((s) => s.trim()).filter(Boolean);
+  const report = await preflightTask(spec, { keep: args.flags.keep === true, ...(steps ? { steps } : {}) });
 
   if (args.flags.json) {
     io.out(`${JSON.stringify(report, null, 2)}\n`);

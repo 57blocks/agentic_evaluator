@@ -26,7 +26,7 @@ import type { CheckConfig, JudgeMethod } from "../types.js";
 import { workspaceForSpec, type Workspace } from "../core/workspace.js";
 import { labelsOfItems, materializeItems, readItems } from "../core/items.js";
 import { referencesCopyFor, restoreAnswerKey } from "../core/answer-key.js";
-import type { Suite } from "../types.js";
+import { NO_JUDGE, type Suite } from "../types.js";
 import type { ReasoningEffort } from "../providers/types.js";
 import { SPEC_SCHEMA } from "./schema.js";
 
@@ -110,7 +110,8 @@ export interface EvalSpec {
         trace?: TraceRules;
       }
     >;
-    judge: EndpointDecl & {
+    /** Absent when no step is judged: the checks decide. */
+    judge?: EndpointDecl & {
       model: string;
       rubric_file: string;
       methods?: string[];
@@ -195,7 +196,7 @@ function stepOverrides(step: EvalStep, spec: EvalSpec): {
   return {
     producer: step.producer ?? harness.producer,
     promptFile: step.prompt_file ?? harness.prompt_file,
-    rubricFile: step.judge?.rubric_file ?? step.rubric_file ?? spec.evaluators.judge.rubric_file,
+    rubricFile: step.judge?.rubric_file ?? step.rubric_file ?? spec.evaluators.judge?.rubric_file ?? "",
   };
 }
 
@@ -232,9 +233,11 @@ function checkSemantics(spec: EvalSpec, specPath: string): void {
 
   const declaredChecks = new Set(Object.keys(spec.evaluators.required_checks ?? {}));
   const judge = spec.evaluators.judge;
-  const judgeProblem = endpointProblem(judge, { priceRequired: judgeIsCalled(spec) });
+  const wantsJudge = judge ? null : judgeWantedBy(spec);
+  if (wantsJudge) throw specError(specPath, `evaluators.judge is not declared, and ${wantsJudge}: declare a judge, or take the judging out`);
+  const judgeProblem = judge ? endpointProblem(judge, { priceRequired: judgeIsCalled(spec) }) : null;
   if (judgeProblem) throw specError(specPath, `evaluators.judge: ${judgeProblem}`);
-  const judgeVendor = vendorOf(judge.model, judge.provider_route);
+  const judgeVendor = judge ? vendorOf(judge.model, judge.provider_route) : null;
 
   for (const step of steps) {
     const missing = step.candidate_ids.filter((id) => !byId.has(id));
@@ -266,12 +269,12 @@ function checkSemantics(spec: EvalSpec, specPath: string): void {
 
     const sameVendor = step.candidate_ids.filter((id) => {
       const c = byId.get(id)!;
-      return c.model !== undefined && vendorOf(c.model, c.provider_route) === judgeVendor;
+      return judgeVendor !== null && c.model !== undefined && vendorOf(c.model, c.provider_route) === judgeVendor;
     });
     if (sameVendor.length > 0 && !harness.allow_same_vendor_judge) {
       throw specError(
         specPath,
-        `step "${step.id}" judge ${spec.evaluators.judge.model} shares a vendor with candidate(s) ${sameVendor.join(", ")}; ` +
+        `step "${step.id}" judge ${judge?.model} shares a vendor with candidate(s) ${sameVendor.join(", ")}; ` +
           `the protocol requires a cross-vendor judge (set x-harness.allow_same_vendor_judge to override deliberately)`,
       );
     }
@@ -362,9 +365,23 @@ function judgeIsCalled(spec: EvalSpec): boolean {
   );
 }
 
+/**
+ * What in a spec with no `evaluators.judge` still asks for one, or null. A
+ * step's own `judge` block counts unless it says `methods: []`: its rubric
+ * and dimensions are for a judge to read.
+ */
+function judgeWantedBy(spec: EvalSpec): string | null {
+  if (spec.workflow.e2e?.judge !== undefined) return "workflow.e2e.judge compares the two chains with one";
+  for (const s of spec.workflow.steps) {
+    if (s.operating_mode === "judge-preference") return `step "${s.id}" is picked by judge-preference`;
+    if (s.judge !== undefined && !(Array.isArray(s.judge.methods) && s.judge.methods.length === 0)) return `step "${s.id}" declares its own judging`;
+  }
+  return null;
+}
+
 /** The judge's declared cap and effort, when it declares either. */
 function judgeSettingsOf(spec: EvalSpec): Pick<Suite, "judgeSettings"> {
-  const declared = spec.evaluators.judge.generation_settings;
+  const declared = spec.evaluators.judge?.generation_settings;
   if (!declared || (declared.max_tokens === undefined && declared.reasoning_effort === undefined)) return {};
   return {
     judgeSettings: {
@@ -389,6 +406,8 @@ const ALL_JUDGE_METHODS: JudgeMethod[] = ["pairwise-swap", "absolute-1-5"];
  * way to declare a check-only step.
  */
 function judgeMethodsOf(spec: EvalSpec, own?: StepJudge): JudgeMethod[] {
+  // No judge declared: there is nobody to run either method.
+  if (!spec.evaluators.judge) return [];
   const declared = own?.methods ?? spec.evaluators.judge.methods;
   if (!declared) return [...ALL_JUDGE_METHODS];
   return ALL_JUDGE_METHODS.filter((m) => declared.includes(m));
@@ -539,11 +558,11 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
     promptFile,
     rubricFile,
     candidates: [...step.candidate_ids],
-    judge: spec.evaluators.judge.model,
-    judgeEndpoint: endpointOf(spec.evaluators.judge),
+    judge: spec.evaluators.judge?.model ?? NO_JUDGE,
+    ...(spec.evaluators.judge ? { judgeEndpoint: endpointOf(spec.evaluators.judge) } : {}),
     ...judgeSettingsOf(spec),
     judgeMethods: judgeMethodsOf(spec, step.judge),
-    ...((step.judge?.show ?? spec.evaluators.judge.show)?.length ? { judgeShow: step.judge?.show ?? spec.evaluators.judge.show } : {}),
+    ...((step.judge?.show ?? spec.evaluators.judge?.show)?.length ? { judgeShow: step.judge?.show ?? spec.evaluators.judge?.show } : {}),
     inputs: [...inputsOf(step)],
     trials: spec.execution.trials_per_case,
     temperature: harness.default_temperature ?? DEFAULT_TEMPERATURE,

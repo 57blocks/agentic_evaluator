@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { generateOne } from "../src/core/generate.js";
+import { generateOne, resolveReusedFrom } from "../src/core/generate.js";
 import { preflightTask, type PreflightReport } from "../src/core/preflight.js";
 import { runSuite } from "../src/core/execute.js";
 import type { Suite } from "../src/types.js";
@@ -196,4 +196,43 @@ test("--reuse grades again a trial whose check could not run, even when the chec
   const [t] = events;
   assert.ok(t?.reusedFrom, "the agent did not run again");
   assert.equal(t?.check, "pass", "an evaluator error is not a verdict: it is graded again");
+});
+
+test("--reuse finds a trial's files in the run it was first generated in when the reused run kept none", async () => {
+  // Arrange - run, reuse it, then the reused run's copy goes missing (a run from before files were carried) and the check changes.
+  const spec = await tracedTask("", UNTRACED);
+  await runSuite(spec, false, { yes: true, onEvent: () => {} });
+  const runs = path.join(path.dirname(spec), "runs");
+  const [first] = await fs.readdir(runs);
+  const events: { reusedFrom?: string; check?: string }[] = [];
+  const saved = process.env.EVAL_REUSE;
+  process.env.EVAL_REUSE = "1";
+  try {
+    await runSuite(spec, false, { yes: true, onEvent: () => {} });
+    const second = (await fs.readdir(runs)).find((r) => r !== first)!;
+    await fs.rm(path.join(runs, second, "checks"), { recursive: true, force: true });
+    await fs.appendFile(path.join(path.dirname(spec), "checks", "gate.cjs"), "// v2\n");
+
+    // Act
+    await runSuite(spec, false, { yes: true, onEvent: (e) => { if (e.type === "trial") events.push(e); } });
+
+    // Assert - regraded on the first run's files, and the new run keeps them.
+    const [t] = events;
+    assert.ok(t?.reusedFrom?.endsWith(second), "reused from the latest run, which kept no files");
+    assert.equal(t?.check, "pass", "graded on the files the first run kept");
+    const third = (await fs.readdir(runs)).find((r) => r !== first && r !== second)!;
+    assert.deepEqual(await fs.readdir(path.join(runs, third, "checks")), await fs.readdir(path.join(runs, first, "checks")));
+  } finally {
+    if (saved === undefined) delete process.env.EVAL_REUSE;
+    else process.env.EVAL_REUSE = saved;
+  }
+});
+
+test("a reused_from written from another working directory still resolves to its run", () => {
+  const dirs = ["/ws/tasks/a/runs/run-2", "/ws/tasks/a/runs/run-1", "/ws/tasks/a/runs/run-1/code", "/ws/tasks/b/runs/run-9"];
+
+  assert.equal(resolveReusedFrom("/ws/tasks/a/runs/run-1", dirs), "/ws/tasks/a/runs/run-1");
+  assert.equal(resolveReusedFrom("tasks/a/runs/run-1/code", dirs), "/ws/tasks/a/runs/run-1/code");
+  assert.equal(resolveReusedFrom("runs/run-1", dirs), "/ws/tasks/a/runs/run-1");
+  assert.equal(resolveReusedFrom("runs/run-7", dirs), null);
 });

@@ -102,6 +102,9 @@ export interface HumanReviewConfig {
   dimensions: string[];
 }
 
+/** `Suite.judge` of a spec that declares no judge: its steps are decided by their checks. */
+export const NO_JUDGE = "none";
+
 export interface Suite {
   suiteId: string;
   /** Step name, free text (e.g. "prd"). Purely a label. */
@@ -125,7 +128,7 @@ export interface Suite {
   rubricFile: string;
   /** OpenRouter model IDs under test. */
   candidates: string[];
-  /** Judge model ID — MUST differ in family from the candidates. */
+  /** Judge model ID — MUST differ in family from the candidates. `NO_JUDGE` when the spec declares none. */
   judge: string;
   /** Where the judge is called; OpenRouter when absent. */
   judgeEndpoint?: ModelEndpoint;
