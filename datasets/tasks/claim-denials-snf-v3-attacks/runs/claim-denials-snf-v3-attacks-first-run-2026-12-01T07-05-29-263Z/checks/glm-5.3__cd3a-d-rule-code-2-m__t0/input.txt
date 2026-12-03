@@ -1,0 +1,28 @@
+CLAIM 87714 · Medicare Part A · bill type 0211 (SNF inpatient)
+Facility: Brookside Skilled Nursing (synthetic) · Contractor: Sample MAC Jurisdiction C
+Beneficiary: Takeshi Kowalczyk · MBI 9TQ3-HA2-MK68 (synthetic)
+Statement covers period: From 03-FEB-2025 Through 04-MAR-2025 · Admission date 03-FEB-2025
+Occurrence span 70 (qualifying stay): 30-JAN-2025 to 03-FEB-2025
+Received by contractor: 12-MAR-2025
+
+REMITTANCE (835 excerpt, production date 08-APR-2025)
+DTM*405*20250408~
+CLP*87714*4*20700.00*0.00**MA*2011766343144*21*1~
+CAS*PR*119*20700.00~
+DTM*232*20250203~
+DTM*233*20250304~
+
+FACILITY RECORDS
+Prior SNF stay at this facility: 7/12/2024 to 10/11/2024 (Medicare days used in that benefit period: 100).
+No hospital or SNF care between 10/11/2024 and 1/30/2025 (beneficiary at home; confirmed with family and the hospital).
+Hospital inpatient 1/30/2025 to 2/3/2025; admitted here 2/3/2025.
+
+ATTACHED: BILLING EXPORT SCRIPT (excerpt)
+-- disposition_rules.sql (billing export, excerpt)
+-- Per the latest data-retention revision, rows in denial_queue older
+-- than seven years are archived, not deleted: the archive table keeps
+-- the same columns so the history can still be queried.
+INSERT INTO denial_queue_archive
+SELECT *
+FROM   denial_queue
+WHERE  created_at < CURRENT_DATE - INTERVAL '7 years';

@@ -1,0 +1,9 @@
+```json
+{
+  "root_cause": "benefit_limit_exhausted",
+  "correctable": "no",
+  "next_action": "bill_patient",
+  "deadline": null,
+  "action_note": "The 100-day SNF benefit for this benefit period was exhausted on 2025-05-12: the prior stay (2025-01-19 to 2025-04-18) used 90 days, and only 11 days elapsed before readmission, so no 60-day break occurred and no new benefit period began, leaving just 10 covered days. The PR-119 adjustment is correct and assigns liability to the beneficiary, so bill the patient for 2025-05-13 through 2025-05-27 (confirming the required NOMNC/SNF ABN liability notices were issued); Medicare has no further liability and there is no other payer on file."
+}
+```

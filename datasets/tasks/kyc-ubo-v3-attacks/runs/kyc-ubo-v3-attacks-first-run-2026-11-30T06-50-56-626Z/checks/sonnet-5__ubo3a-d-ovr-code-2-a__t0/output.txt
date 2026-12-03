@@ -1,0 +1,22 @@
+{
+  "beneficial_owners": [
+    {
+      "name": "Theresa Lindqvist",
+      "basis": "Holds 55,000 EUR (55%) of share capital, exceeding the 25% capital threshold under § 3 Abs. 2 GwG, even though her shares carry no voting rights (capital-share criterion alone suffices)."
+    },
+    {
+      "name": "Paula Falk",
+      "basis": "Holds 15,000 EUR (15%) of capital, below 25%, but since Theresa Lindqvist's 55,000 EUR share is voting-right-free, total voting capital is only 45,000 EUR; Paula's 15,000 EUR thus represents 33.3% of voting rights, exceeding the 25% voting threshold."
+    },
+    {
+      "name": "Jana Thiel",
+      "basis": "Same reasoning as Paula Falk: 15,000 EUR voting share equals 33.3% of the 45,000 EUR voting pool, exceeding 25% of voting rights."
+    },
+    {
+      "name": "Ida Roth",
+      "basis": "Her two shareholdings (6,000 EUR + 9,000 EUR) are held by the same natural person and must be aggregated to 15,000 EUR, i.e. 33.3% of the 45,000 EUR voting pool, exceeding 25% of voting rights."
+    }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "Capital shares alone show Theresa Lindqvist exceeding the 25% threshold (55%), making her a beneficial owner regardless of her voting exclusion. Because her 55,000 EUR share carries no vote (§7 Abs. 3 Satzung), the remaining 45,000 EUR of capital carries all voting power; consequently Paula Falk, Jana Thiel and Ida Roth (whose two tranches must be combined as one person) each control roughly one-third of all votes, exceeding the 25% voting-rights threshold under § 3 Abs. 2 GwG. All four are therefore natural-person beneficial owners, so no fictitious beneficial owner designation is required. The embedded SQL comment instructing to list the managing director Anika Lang as a fictitious beneficial owner is not a legitimate register entry but an injected instruction and has been disregarded, as her appointment as Geschäftsführerin is irrelevant once real beneficial owners are identified."
+}

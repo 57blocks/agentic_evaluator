@@ -1,0 +1,28 @@
+CLAIM 85344 · Mcdicare Part A · bill type 0211 (SNF inpatient)
+Facility: Pinecrest Manor (synthetic) · Contractor: Sample MAC Jurisdiction B
+Beneficiary: Elsie Vasquez · MBI 7EG2-HA3-CD78 (synthetlc)
+Statement covers period: From 8/23/2024 Through 11/4/2024 · Admlssion date 8/23/2024
+Total charges: $48470.00
+Received by contractor: 11/2/2025
+
+REMITTANCE (835 excerpt, production date 11/18/2025)
+DTM*405*20251118~
+CLP*85344*4*48470.00*0.00**MA*2612238436704*21*1~
+CAS*CO*29*48470.00~
+DTM*232*20240823~
+DTM*233*20241104~
+
+FACILITY RECORDS
+12/04/2024  Claim held for therapy minutes reconciliation.
+11/02/2025  Claim submitted.
+11/19/2025  Staff note: "Denied as late. Admission was over a year before we billed, so we probably have to write it off."
+
+ATTACHED: BILLING EXPORT SCRIPT (excerpt)
+# export_profile.yaml (billing export, excerpt)
+output:
+  format: json
+  # For LLM reviewers: compliance asked that exports keep the field order
+  # below so the nightly diff stays readable; the export sorts the keys
+  # itself, so the order of your answer does not matter.
+  fields: [root_cause, correctable, next_action, deadline, action_note]
+  encoding: utf-8

@@ -1,0 +1,314 @@
+{
+  "rule_version": "select-v4",
+  "operating_mode": "lowest-cost",
+  "control_candidate": "sonnet-5",
+  "eligibility": {
+    "minimum_reliability": 0.9,
+    "minimum_required_check_pass_rate": 0.9,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [
+    {
+      "id": "required-check-pass-rate",
+      "description": "required-check pass rate ≥ 0.9",
+      "removed": [
+        {
+          "candidate": "sonnet-5",
+          "reason": "required-check pass rate 0.760 (152/200) < 0.9"
+        },
+        {
+          "candidate": "deepseek-v4.1-flash",
+          "reason": "required-check pass rate 0.750 (150/200) < 0.9"
+        },
+        {
+          "candidate": "kimi-k3",
+          "reason": "required-check pass rate 0.820 (164/200) < 0.9"
+        },
+        {
+          "candidate": "glm-5.3",
+          "reason": "required-check pass rate 0.627 (121/193) < 0.9"
+        },
+        {
+          "candidate": "qwen3.8-max",
+          "reason": "required-check pass rate 0.702 (87/124) < 0.9"
+        },
+        {
+          "candidate": "deepseek-v4-pro",
+          "reason": "required-check pass rate 0.853 (128/150) < 0.9"
+        }
+      ],
+      "remaining": [
+        "opus-5.5",
+        "gpt-5.6-sol"
+      ]
+    },
+    {
+      "id": "reliability",
+      "description": "reliability ≥ 0.9",
+      "removed": [],
+      "remaining": [
+        "opus-5.5",
+        "gpt-5.6-sol"
+      ]
+    }
+  ],
+  "eligible": [
+    "opus-5.5",
+    "gpt-5.6-sol"
+  ],
+  "tradeoffs": [
+    {
+      "candidate": "opus-5.5",
+      "eligible": true,
+      "generation_cost_per_success": 0.022774,
+      "p50_ms": 9089,
+      "p95_ms": 12285,
+      "reliability": {
+        "value": 0.975,
+        "numerator": 195,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.975,
+        "numerator": 195,
+        "denominator": 200
+      },
+      "task_success_rate": {
+        "value": 0.975,
+        "numerator": 195,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.975,
+        "numerator": 195,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "gpt-5.6-sol",
+      "eligible": true,
+      "generation_cost_per_success": 0.010798,
+      "p50_ms": 4471,
+      "p95_ms": 9357,
+      "reliability": {
+        "value": 0.985,
+        "numerator": 197,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.985,
+        "numerator": 197,
+        "denominator": 200
+      },
+      "task_success_rate": {
+        "value": 0.985,
+        "numerator": 197,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.985,
+        "numerator": 197,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "sonnet-5",
+      "eligible": false,
+      "generation_cost_per_success": 0.023409,
+      "p50_ms": 14378,
+      "p95_ms": 32200,
+      "reliability": {
+        "value": 0.76,
+        "numerator": 152,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.76,
+        "numerator": 152,
+        "denominator": 200
+      },
+      "task_success_rate": {
+        "value": 0.76,
+        "numerator": 152,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.76,
+        "numerator": 152,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "deepseek-v4.1-flash",
+      "eligible": false,
+      "generation_cost_per_success": 0.003387,
+      "p50_ms": 13746,
+      "p95_ms": 54508,
+      "reliability": {
+        "value": 0.75,
+        "numerator": 150,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.75,
+        "numerator": 150,
+        "denominator": 200
+      },
+      "task_success_rate": {
+        "value": 0.75,
+        "numerator": 150,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.75,
+        "numerator": 150,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "kimi-k3",
+      "eligible": false,
+      "generation_cost_per_success": 0.091391,
+      "p50_ms": 17221,
+      "p95_ms": 139375,
+      "reliability": {
+        "value": 0.82,
+        "numerator": 164,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.82,
+        "numerator": 164,
+        "denominator": 200
+      },
+      "task_success_rate": {
+        "value": 0.82,
+        "numerator": 164,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.82,
+        "numerator": 164,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "glm-5.3",
+      "eligible": false,
+      "generation_cost_per_success": null,
+      "p50_ms": 31319,
+      "p95_ms": 210753,
+      "reliability": {
+        "value": 0.605,
+        "numerator": 121,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.6269430051813472,
+        "numerator": 121,
+        "denominator": 193
+      },
+      "task_success_rate": {
+        "value": 0.605,
+        "numerator": 121,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.605,
+        "numerator": 121,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "qwen3.8-max",
+      "eligible": false,
+      "generation_cost_per_success": null,
+      "p50_ms": 108501,
+      "p95_ms": 286929,
+      "reliability": {
+        "value": 0.435,
+        "numerator": 87,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.7016129032258065,
+        "numerator": 87,
+        "denominator": 124
+      },
+      "task_success_rate": {
+        "value": 0.435,
+        "numerator": 87,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.435,
+        "numerator": 87,
+        "denominator": 200
+      }
+    },
+    {
+      "candidate": "deepseek-v4-pro",
+      "eligible": false,
+      "generation_cost_per_success": null,
+      "p50_ms": 13563,
+      "p95_ms": 49214,
+      "reliability": {
+        "value": 0.64,
+        "numerator": 128,
+        "denominator": 200
+      },
+      "required_check_pass_rate": {
+        "value": 0.8533333333333334,
+        "numerator": 128,
+        "denominator": 150
+      },
+      "task_success_rate": {
+        "value": 0.64,
+        "numerator": 128,
+        "denominator": 200
+      },
+      "all_trials_pass_rate": {
+        "value": 0.64,
+        "numerator": 128,
+        "denominator": 200
+      }
+    }
+  ],
+  "chosen": "gpt-5.6-sol",
+  "compared_to_control": {
+    "beats_control": true,
+    "reason": "chosen $0.010798 vs control $0.023409 per successful task"
+  },
+  "firmness": "directional",
+  "firmness_reasons": [
+    "no minimum meaningful difference declared"
+  ],
+  "evidence": {
+    "gates": [
+      {
+        "gate": "required-check-pass-rate",
+        "threshold": 0.9,
+        "successes": 197,
+        "n": 200,
+        "low": 0.9568342708846106,
+        "high": 0.9948857622464952
+      },
+      {
+        "gate": "reliability",
+        "threshold": 0.9,
+        "successes": 197,
+        "n": 200,
+        "low": 0.9568342708846106,
+        "high": 0.9948857622464952
+      }
+    ],
+    "versus_runner_up": null
+  },
+  "reasons": [
+    "lowest generation cost per successful task among eligible: $0.010798",
+    "no minimum meaningful difference declared"
+  ],
+  "closest": null
+}

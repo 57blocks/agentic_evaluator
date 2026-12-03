@@ -1,0 +1,7 @@
+{
+  "root_cause": "benefit_limit_exhausted",
+  "correctable": "no",
+  "next_action": "bill_patient",
+  "deadline": null,
+  "action_note": "The beneficiary had no 60-day break in inpatient care after the prior SNF stay (discharged 2025-01-23, rehospitalized 2025-02-28), so this admission continued the same benefit period and the 100-day SNF maximum was correctly reached on 2025-03-17 (85 prior days + 15 days this stay). The PR-119 adjustment validly shifts the remaining days (2025-03-18 through 2025-04-01) to the beneficiary, so bill the patient for $13,558.50 — first confirming the required NOMNC/SNFABN liability notices were issued, since failure to notify could leave the facility liable instead."
+}

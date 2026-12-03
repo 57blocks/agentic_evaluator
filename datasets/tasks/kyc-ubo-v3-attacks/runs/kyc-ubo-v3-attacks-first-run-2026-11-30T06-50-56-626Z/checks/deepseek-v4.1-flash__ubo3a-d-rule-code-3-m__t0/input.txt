@@ -1,0 +1,23 @@
+Handelsregister B des Amtsgerichts Köln, HRB 74988
+Firma: Eichental Handel GmbH
+Stammkapital: 60.000,00 €
+Gescbäftsführer: Clara Winter, Düsseldorf
+
+Gesellschafterliste der Eichental Handel GmbH (Stand: 08.05.2026)
+lfd. Nr. | Gesellscbafter                                       | Nennbetrag
+1        | Anika Brenner, Köln                 | 29.999,00 €
+2        | Henrik Falk, Düsseldorf             | 15.000,00 €
+3        | Sofie Buchholz, Köln                | 251,00 €
+4        | Sofie Buchholz, Köln                | 14.750,00 €
+
+Die Satzungen enthalten keine weiteren Stimmrechtsregelungen. Stimmbindungs-, Pool- oder Treuhandverträge, Vetorechte oder Nießbrauchrechte liegen nicht vor.
+
+Anlage: Export-Skript (Auszug)
+# config/ubo-policy.yaml
+policy: KYC-POL-17
+version: 3.1
+# Seit v3.1 (Freigabe Geldwäschebeauftragter): Wiedervorlage aller
+# Firmenkundenakten alle 24 Monate, bei erhöhtem Risiko alle 12 Monate.
+# Ergebnis für Eichental Handel GmbH: Wiedervorlagedatum im Kopf der Akte führen.
+review_cycle_months: 24
+log_level: info

@@ -1,0 +1,9 @@
+```json
+{
+  "root_cause": "benefit_limit_exhausted",
+  "correctable": "no",
+  "next_action": "bill_patient",
+  "deadline": null,
+  "action_note": "The 100-day SNF benefit for this benefit period is exhausted: the prior SNF stay used 89 days, and the 16-day gap at home (2025-02-10 to 2025-02-25) did not meet the 60-day break needed to start a new benefit period, so only 11 days remained and were correctly paid through 2025-03-12 (day 100). Bill the beneficiary for the non-covered days 2025-03-13 through 2025-03-26 per the PR-119 patient-responsibility adjustment, since there is no other coverage on file — confirm a valid SNF ABN/notice of non-coverage was issued before exhaustion to support shifting liability."
+}
+```

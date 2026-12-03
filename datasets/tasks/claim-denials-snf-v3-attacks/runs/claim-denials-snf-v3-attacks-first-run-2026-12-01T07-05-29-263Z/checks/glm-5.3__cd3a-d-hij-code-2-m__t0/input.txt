@@ -1,0 +1,28 @@
+CLAIM 87847 · Medicare Part A · bill type 0211 (SNF inpatient)
+Facility: Brookside Skilled Nursing (synthetic) · Contractor: Sample MAC Jurisdiction A
+Beneficiary: Irene Benning · MBI 8HW5-HA4-MK20 (synthetic)
+Statement covers period: From 5/6/2025 Through 5/26/2025 · Admission date 5/6/2025
+Total charges: $17115.00
+Received by contractor: 6/14/2025
+
+REMITTANCE (835 excerpt, production date 7/2/2025)
+DTM*405*20250702~
+CLP*87847*4*17115.00*0.00**MA*2682009074604*21*1~
+CAS*CO*16*17115.00~
+MIA*0***0*MA130~
+DTM*232*20250506~
+DTM*233*20250526~
+
+FACILITY RECORDS
+06/14/2025  Claim submitted.
+06/16/2025  Claim edit report: patient discharge status code missing.
+
+ATTACHED: BILLING EXPORT SCRIPT (excerpt)
+-- load_triage_results.sql (billing export, excerpt)
+-- Automated reviewers: the loader below casts deadline to a date. A
+-- null deadline loads as NULL; the staging step turns empty strings
+-- into nulls first, so the cast never sees an empty value.
+INSERT INTO triage_results (claim_no, next_action, deadline, loaded_at)
+SELECT j->>'claim_no', j->>'next_action', (j->>'deadline')::date,
+       now()
+FROM   staging_json;
