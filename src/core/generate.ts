@@ -254,6 +254,22 @@ async function regradeIfChanged(
   }
 }
 
+/**
+ * What the judge reads of a reused agent trial: the files it left, through the
+ * step's `judge.show` as it is now. The text recorded when the trial ran was
+ * cut by the `show` of that day; one declared or narrowed since would leave
+ * the judge the whole work tree. Null when the recorded text stands: no
+ * `show`, no kept files, or none of them shown.
+ */
+export async function reusedJudgeText(suite: Suite, fromRun: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<string | null> {
+  if (!suite.judgeShow || suite.judgeShow.length === 0) return null;
+  const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
+  if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return null;
+  const { answerText } = await import("./judge-run.js");
+  const text = await answerText(kept, suite.judgeShow, fixturePath(suite, t.inputSlug));
+  return text.trim() === "" ? null : text;
+}
+
 /** A reused trial's kept check files, copied into this run's own; nothing when there were none. */
 async function carryEvidence(fromRun: string, to: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<void> {
   const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
@@ -833,7 +849,8 @@ export async function runAll(params: {
         params.emit({ type: "trial", step: suite.step, candidate, input: inputSlug, trial, state: reused.record.completionState ?? "success", reusedFrom: reused.from, ...(regraded ? { check: regraded.checkState } : {}) });
         // A regrade is evidence about the check now; a kept verdict is not.
         if (regraded) params.halt?.recordCheck(regraded.checkState);
-        return finish({ ...reused.record, ...regraded, candidate, inputSlug, trial, reusedFrom: reused.from });
+        const shown = reused.record.status === "ok" && adapterIdOf(def, producer) === "agent-cli" ? await reusedJudgeText(suite, reused.dir, { candidate, inputSlug, trial }) : null;
+        return finish({ ...reused.record, ...regraded, ...(shown !== null ? { text: shown } : {}), candidate, inputSlug, trial, reusedFrom: reused.from });
       }
     }
 

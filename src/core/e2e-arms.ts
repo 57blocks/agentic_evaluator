@@ -31,6 +31,7 @@ import {
 } from "../e2e-control.js";
 import { TSC_CHECK_ID } from "../check.js";
 import { openTrace } from "../canon/trace.js";
+import { checkDetail } from "../canon/adapt.js";
 import { classifyCompletion } from "../canon/states.js";
 import { defOf, errorRecord, generateOne, noteEvidenceIncomplete, readInput, safeName } from "./generate.js";
 import { loadPromptTemplate } from "./execute.js";
@@ -139,7 +140,7 @@ async function openArmRunner(params: {
       const checks =
         g.checkState === undefined
           ? []
-          : [{ evaluator: step.check?.id ?? TSC_CHECK_ID, version: g.checkVersion ?? "unknown", state: g.checkState }];
+          : [{ evaluator: step.check?.id ?? TSC_CHECK_ID, version: g.checkVersion ?? "unknown", state: g.checkState, ...checkDetail(g) }];
       budget?.add(g.costUsd + (g.retryCostUsd ?? 0));
       halt?.record(verdict.state, { candidate });
       halt?.recordCheck(g.checkState);
