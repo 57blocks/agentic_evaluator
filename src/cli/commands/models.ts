@@ -21,7 +21,7 @@ import { findWorkspace, resolveSpecPath, workspaceAt } from "../../core/workspac
 import { EXIT, type ExitCode } from "../exit-codes.js";
 import { rejectUnknown, stringFlag, UsageError, type ParsedArgs } from "../args.js";
 import type { Io } from "../io.js";
-import type { Suite } from "../../types.js";
+import { NO_JUDGE, type Suite } from "../../types.js";
 
 export const MODELS_HELP = `agenteval models <task> [options]
 
@@ -78,7 +78,7 @@ function modelsToCheck(suites: readonly Suite[]): Map<string, string> {
       const direct = def.adapter !== "agent-cli" && endpointOf(def).route !== "openrouter";
       if (def.model && !direct) models.set(def.model, `candidate ${id}`);
     }
-    if ((suite.judgeEndpoint?.route ?? "openrouter") === "openrouter") models.set(suite.judge, "judge");
+    if (suite.judge !== NO_JUDGE && (suite.judgeEndpoint?.route ?? "openrouter") === "openrouter") models.set(suite.judge, "judge");
   }
   return models;
 }

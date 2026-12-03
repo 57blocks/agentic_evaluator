@@ -63,7 +63,7 @@ evaluators:
       version_files: [checks/release-notes.mjs]
       timeout_seconds: 30
   judge:
-    # Required by the schema, never called: no method is declared. Add
+    # Never called: no method is declared (the block could be left out). Add
     # `methods: [pairwise-swap]` to have a model compare the two (billed).
     model: google/gemini-3.1-pro-preview
     provider_route: openrouter

@@ -73,7 +73,7 @@ evaluators:
       kind: tsc
       scaffold_dir: scaffold
   judge:
-    # Required by the schema, never called: no method is declared.
+    # Never called: no method is declared (the block could be left out).
     model: google/gemini-3.1-pro-preview
     provider_route: openrouter
     rubric_file: rubrics/codegen.md

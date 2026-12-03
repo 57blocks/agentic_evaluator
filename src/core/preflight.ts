@@ -372,23 +372,34 @@ export function e2eVerdictFindings(chain: readonly Suite[]): Finding[] {
   }];
 }
 
-export async function preflightTask(specPath: string, opts: { keep?: boolean } = {}): Promise<PreflightReport> {
+/**
+ * `steps` checks only those steps, as `run --step` runs only those: a chain's
+ * later step can be checked before the earlier ones have anything to hand it.
+ * The end-to-end probe is of the whole chain, so it is left out then.
+ */
+export async function preflightTask(specPath: string, opts: { keep?: boolean; steps?: readonly string[] } = {}): Promise<PreflightReport> {
   // A run that was killed outright leaves references/ (and an items file)
   // unreadable (answer-key.ts); put them back before the spec reads them.
   const recovered = await restoreAnswerKeyOf(specPath);
-  const suites = await loadWorkflow(specPath);
+  const all = await loadWorkflow(specPath);
+  const nameOf = (s: Suite): string => s.stepId ?? s.step;
+  // An empty list would check nothing and report no findings, which reads as a pass.
+  if (opts.steps && opts.steps.length === 0) throw new Error(`--step names no step (steps: ${all.map(nameOf).join(", ")})`);
+  const unknown = (opts.steps ?? []).filter((id) => !all.some((s) => nameOf(s) === id));
+  if (unknown.length > 0) throw new Error(`no step ${unknown.join(", ")} in ${specPath} (steps: ${all.map(nameOf).join(", ")})`);
+  const suites = opts.steps ? all.filter((s) => opts.steps!.includes(nameOf(s))) : all;
   const steps: PreflightReport["steps"] = [];
-  for (const suite of suites) steps.push({ step: suite.stepId ?? suite.step, findings: await preflightStep(suite, opts) });
-  const e2e = await e2eFindings(suites, opts);
+  for (const suite of suites) steps.push({ step: nameOf(suite), findings: await preflightStep(suite, opts) });
+  const e2e = opts.steps ? null : await e2eFindings(suites, opts);
   if (e2e) steps.push({ step: "e2e", findings: e2e });
   if (recovered) {
     steps[0]!.findings.unshift({ severity: "warning", code: "references.restored", message: "the answer key (references/, or the items file) was left unreadable by an interrupted run; made readable again" });
   }
-  const all = steps.flatMap((s) => s.findings);
+  const found = steps.flatMap((s) => s.findings);
   return {
     spec: specPath,
     steps,
-    blocking: all.filter((f) => f.severity === "blocking").length,
-    warnings: all.filter((f) => f.severity === "warning").length,
+    blocking: found.filter((f) => f.severity === "blocking").length,
+    warnings: found.filter((f) => f.severity === "warning").length,
   };
 }

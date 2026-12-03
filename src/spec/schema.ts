@@ -244,7 +244,6 @@ export const SPEC_SCHEMA = {
     evaluators: {
       type: "object",
       additionalProperties: false,
-      required: ["judge"],
       properties: {
         required_checks: {
           type: "object",

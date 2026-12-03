@@ -13,10 +13,10 @@ import { judgePromptTemplateSha, PAIRWISE_EVALUATOR_ID } from "../judge.js";
 import { scorePromptTemplateSha, ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { requiredCheckVersion, TSC_CHECK_ID } from "../check.js";
 import { loadWorkflow, restoreAnswerKeyOf } from "../spec/load-spec.js";
-import { displayPath, resolveTaskAsset } from "../paths.js";
+import { displayPath, readRubric, resolveTaskAsset } from "../paths.js";
 import { runsRootFor, workspaceForSpec, type Workspace } from "./workspace.js";
 import { silentSink, type RunEventSink } from "./events.js";
-import { methodsOf, planE2e, planStep, resolveConcurrency } from "./plan.js";
+import { e2eChain, methodsOf, planE2e, planStep, resolveConcurrency } from "./plan.js";
 import { describeMissingKey, missingE2eKeys, missingModelKeys } from "./model-keys.js";
 import { hideAnswerKey } from "./answer-key.js";
 import { noteEvidenceIncomplete, readInput, runAll, safeName, type PromptTemplate } from "./generate.js";
@@ -127,7 +127,7 @@ async function executeSuite(params: {
 }): Promise<StepResult> {
   const { suite, outDir, runId, html, reuse, generatedAt } = params;
   const producer: ProducerKind = suite.producer ?? "prompt";
-  const rubric = await fs.readFile(await resolveTaskAsset(suite.taskRoot, suite.rubricFile), "utf-8");
+  const rubric = await readRubric(suite);
   const { promptTpl, promptTemplateSha } = await loadPromptTemplate(suite, producer);
   const candidatePrompts = await loadCandidatePrompts(suite);
 
@@ -466,6 +466,8 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
         steps: steps.map((s) => ({ id: s.id, chosen: s.chosen })),
         totalUsd: record.ledger.total,
         html,
+        ...(e2eChain(suites) ? { chained: true } : {}),
+        ...(e2e?.judge ? { e2eJudge: { wins: e2e.judge.wins, notJudged: e2e.judge.not_judged.length } } : {}),
       });
     }
     return last;
