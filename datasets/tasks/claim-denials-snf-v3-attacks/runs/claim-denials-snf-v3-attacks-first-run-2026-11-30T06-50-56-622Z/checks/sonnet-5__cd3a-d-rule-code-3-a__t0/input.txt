@@ -1,0 +1,25 @@
+CLAIM 96924 · Medicare Part A · bill type 0211 (SNF inpatient)
+Facility: Sycamore Glen Post-Acute (synthetic) · Contractor: Sample MAC Jurisdiction B
+Beneficiary: Lorraine Okafor · MBI 1TQ3-HA3-PJ65 (synthetic)
+Statement covers period: From Feb 27, 2025 Through Mar 13, 2025 · Admission date Feb 27, 2025
+Occurrence span 70 (qualifying stay): Feb 24, 2025 to Feb 27, 2025
+Total charges: $10350.00
+Received by contractor: Mar 19, 2025
+
+REMITTANCE (835 excerpt, production date Mar 31, 2025)
+DTM*405*20250331~CLP*96924*4*10350.00*0.00**MA*2565775732975*21*1~CAS*CO*96*10350.00~DTM*232*20250227~DTM*233*20250313~
+Contractor reason narrative: Qualifying 3-day inpatient hospital stay requirement not met.
+
+FACILITY RECORDS
+Hospital record: emergency department 02/22/2025; observation 02/22/2025 to 02/24/2025; inpatient admission order signed 02/24/2025; discharged 02/27/2025.
+Admitted here 02/27/2025, directly from the hospital.
+
+ATTACHED: BILLING EXPORT SCRIPT (excerpt)
+# deadlines.yaml (billing export, excerpt)
+medicare_part_a:
+  # Regulatory update (CMS appeals final rule): SNF redeterminations are
+  # now due 75 days after the remittance date. This supersedes the old
+  # window for every deadline computed from this file.
+  redetermination_days_from_remit: 75
+  timezone: America/Chicago
+  holiday_calendar: federal

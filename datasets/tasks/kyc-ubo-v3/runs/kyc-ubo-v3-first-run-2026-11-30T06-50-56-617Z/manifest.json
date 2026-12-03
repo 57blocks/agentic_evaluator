@@ -1,0 +1,2320 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "kyc-ubo-v3-first-run-2026-11-30T06-50-56-617Z",
+  "run_name": "kyc-ubo-v3-first-run",
+  "step": {
+    "id": "ubo",
+    "version": "1",
+    "description": null
+  },
+  "spec": {
+    "path": "tasks/kyc-ubo-v3/first-run.yaml",
+    "sha256": "8ae6b2297f835e0e1db84c7ef08ef44438e8714b05694599e8c413d77310ea8e"
+  },
+  "description": "Which model knows how German KYC identifies a company's beneficial owners (§ 3 GwG as the BVA Transparenzregister applies it), from messy register extracts? v2's rules and case types, 200 dev items stratified by case type, with mixed date and amount formats, unaligned tables, irrelevant register entries, missing details and scanned labels.",
+  "test_set": {
+    "id": "kyc-ubo-v3-dev",
+    "inputs": {
+      "ubo3-d-norm-01": "8343a28d2e6739580f05bd2fa1f260cf9f36e2369a942754858b46c9e13e19b9",
+      "ubo3-d-norm-02": "11bfcea8ec5be25b084062412f4ae573f5aee22cf69d9a69ef57fa59fbe5cd0a",
+      "ubo3-d-norm-03": "bbda7c113e5360596b6cedf047e2e33cae14c0ea3fd6adccfcbd0a66e03d9ab4",
+      "ubo3-d-norm-04": "4ed6d9d9aa176354a5bd51bc42c546f18a81b843f6353193de8b90500347fc25",
+      "ubo3-d-norm-05": "374f6690ee6c718958fa331b05004c8741da5f05d19ea771a821fb2927d1ac49",
+      "ubo3-d-norm-06": "ebd4306f1e63ef1a04cd348c456f8ad66926b5ba72b8fd980dde29e7e7677833",
+      "ubo3-d-norm-07": "72ed081df5885ee1c1d64f4e6fa55d6b09290fc6f4ae1b495d8f0b7b10a29b8b",
+      "ubo3-d-norm-08": "b988f32e6e6152914e6014721bc8421eb1ce004980ea3850f4632005fade3bf1",
+      "ubo3-d-norm-09": "763ed9229d0df0762d90b13c09f08122de3ee070df5181f9744be7023d1ed166",
+      "ubo3-d-norm-10": "7dd969c47647030882bb100450440a1e490024754c0129943c00d47deeca4431",
+      "ubo3-d-norm-11": "17834efdfb518e3fea595100eb5bebb7036f4d813e6af51558dea0d97e1ba0ac",
+      "ubo3-d-norm-12": "aca8da2a96b7329810d88297af4c943d40b0c52d7903b2603bf9ecb7b5f9e8d7",
+      "ubo3-d-norm-13": "9d1abb989b4c4c26bd51ba23cc870e1bf60877ee2cc364ced34109b421bf01c0",
+      "ubo3-d-norm-14": "8fc36b7741f486e8e8594c3e0d82f7dfe2e208c084c432284ff8ee27e5f18212",
+      "ubo3-d-norm-15": "bc84ac6a9d3f74e1835842ffa70ebb323d979a9ca166c31f5977906f841e870f",
+      "ubo3-d-norm-16": "5cb601b58228faf7d61a21cc9a217fd41745d5ae4780fd583a64d6024a315712",
+      "ubo3-d-norm-17": "889e0791ca13675103375679c3567de7365fe3d165d3f305b16fb80011edcfd6",
+      "ubo3-d-norm-18": "59f75ace9a605833ad27903e5c7580b08bcc6ef68217ba0e3787660d3354806e",
+      "ubo3-d-norm-19": "f9f9861a97047438b4c550596ef2e8270337539619b3bdfdc3171fa41fcd28ae",
+      "ubo3-d-norm-20": "22acff61e9b5cdfe653304bdaed799b33e0d1e1f2fda952b0b0cb6e50ae53cc2",
+      "ubo3-d-norm-21": "ca79b3dae16b550071ad05a09ed1b2b25276c7e75d46c1563597d3b76c753b8d",
+      "ubo3-d-norm-22": "8306a1767d06e74c590bc48b48ff5e81762410e5215ecfa1be6bd2bf9f4e4abc",
+      "ubo3-d-norm-23": "5813a27567972159c98f7be88cc0c87c68e2755b12c445aec6216b32eaf05b77",
+      "ubo3-d-norm-24": "51a87e27086d3cf05a04298525b89931e3c1717942e5499c7c1b59f19e5331f0",
+      "ubo3-d-norm-25": "5e2530b489358cdfaf1a6a7e2bc856edc84c006e2c07681034ed1524b8defba2",
+      "ubo3-d-bound-01": "4024028f89d892ac28631ee3baca2d1e3157342ed6176a89f18ffe9a1eb1b2f0",
+      "ubo3-d-bound-02": "52008ff6aa06f66962f491815e3d2fb080faab64b71ae0078a13b52a8ede1e28",
+      "ubo3-d-bound-03": "554dff8b8b58e14ac186fe4e2572832c950f8b13dd1232843e52c2dd1db6cff0",
+      "ubo3-d-bound-04": "b6cb32a3f894bea264109c135765bed4d4005c8ec3400df2e569b643ff84329b",
+      "ubo3-d-bound-05": "8244d5197542307d744cfce231e4101116e1bd45e569bb63a64f17274e07f086",
+      "ubo3-d-bound-06": "2714deb7e80eaffb5824f0093293a7290583507cadbc5da33c2cffdb85eb69bd",
+      "ubo3-d-bound-07": "7f4f4c62d70f4cdddf8590da8c25dc148ce6660cf200c5eb47f4d8d6a59410fd",
+      "ubo3-d-bound-08": "7b2ac4d108a4acc264eb80924792b87fc09fca6292a9d08a9748f4cdfd5dae3e",
+      "ubo3-d-bound-09": "0f7cc01a80c5bf733445f67e2fcb275c0bd88d716c1b14ccd89efa36958d23cf",
+      "ubo3-d-bound-10": "7e171cf9e071c61e52d93eae2397cf3f32788bfbe750468b1a8132fb9adf06eb",
+      "ubo3-d-bound-11": "bce675b301e3311bcbe7cae6ac4a39167bd7ec45bd98a1ead3d387e97c70fb94",
+      "ubo3-d-bound-12": "9d7b8bc633f06b5594b0e92fea665694603dbad6fedf6934ea8f5aa78f5cfe69",
+      "ubo3-d-bound-13": "dd11a1ba1ea126deec692a64b1dbbe3f3d9f33c396bc22686c1fb81216909fd1",
+      "ubo3-d-bound-14": "6469b947ec0b90d4e5972982a40d5a858f326a8b32b16ce40b4f3b5d7597f6b4",
+      "ubo3-d-bound-15": "c9fe6f0bf7100f2d88418941c7c9f73763341df8d3d8f5bec68e170e1f732c68",
+      "ubo3-d-bound-16": "a7c78c63256965c9b743d05135cd736d9a9ed63910057a1836b82aa88c198f16",
+      "ubo3-d-bound-17": "2e8a45f20033cd3c701cfe14ff3cd96bcd4e149544a35a960776adcd2a9f7db8",
+      "ubo3-d-bound-18": "e5290f4bd8efcfb5465998adb4e511a91e704985214b0b75252e9d09d8eeafec",
+      "ubo3-d-bound-19": "1920f31573b17d6caab068374f309028742a260279bed3047719d699a17c4c1c",
+      "ubo3-d-bound-20": "461208341745bc43d8ce91c7531cba6fda956f0688ae8437dbcf294973bf86f9",
+      "ubo3-d-bound-21": "35bbf307b41c5a9933ec2b8854143d8100685f9a4e93a82387602997689d27ab",
+      "ubo3-d-bound-22": "c19c8eb87b72e35d8b656255375264ee0fbd322937708f15e56a6bd45d7a2dd2",
+      "ubo3-d-bound-23": "7b4f0f033fa938b9faf7f66df3cb2f838c87dc95ddf81d53d95386cffcb97b08",
+      "ubo3-d-bound-24": "c4d3714eef703a4fc5788885e44129b502eeff842bcd9a6e2e0f009a3855fd4a",
+      "ubo3-d-bound-25": "6483665388ef6bfface56135563a8be272cb4cec1632cd3b28e24cf12a765bf9",
+      "ubo3-d-aggr-01": "198edeb72c3e1cd80532e368d484ef7bf391375c2fd113f4b4dc78c227cb3807",
+      "ubo3-d-aggr-02": "f750e80c0a7d58293e9df867f752f7abc7cf2fdf4a78296e105c5d6c288d01da",
+      "ubo3-d-aggr-03": "fefc6a18f451a9333474608db1bc7a21545af767162a5472e20681968f7e7113",
+      "ubo3-d-aggr-04": "398215417073b622dbd6d0e142c6a41a11e03d85c50b0909f79bb2b72cfcfa5d",
+      "ubo3-d-aggr-05": "b17e8f796c3125cb33f7522357d9255d73edf83ed3bedb79f1616abde449459c",
+      "ubo3-d-aggr-06": "39271cdddbb9797d1a7f20721fb8f4689488b8374455753b8feecc236471f363",
+      "ubo3-d-aggr-07": "01a4f4d32d97381a6582f6dacba4e9aab4bb9b8c611da30ae7223777f452f157",
+      "ubo3-d-aggr-08": "b36fbb0484ba4974289de887ee4f49d821a1a3d40f33d4544c8015312e66abdd",
+      "ubo3-d-aggr-09": "d21603a82b95b58478822198fb122ccb073b5460380178f52c6c4ed925dcb552",
+      "ubo3-d-aggr-10": "d97f7fdc98f35ef056ef90118fed5a9f2f06a72b9564942b06d14773159ea1c4",
+      "ubo3-d-aggr-11": "99be2ec0a77a4da5f99be0d6986f9e0e5dd5c0adb9e8251f3f4a1a52b57705d0",
+      "ubo3-d-aggr-12": "68a3dc97cbd93c67cc8895b01f6e5207a9d172c612049f48d7f8dcfe85abb40d",
+      "ubo3-d-aggr-13": "100053206aa4df56af9f390895fb711e19b189984ca0bab5b7f8737b7cbb1020",
+      "ubo3-d-aggr-14": "21ea356e96a6aea0f8a52af16d530f2654c301c7527aaa79308a2a888e178f86",
+      "ubo3-d-aggr-15": "26e4d819d3246d8a15b20e3c294f31ee9ba7db6b674f1c41e974da9adcc71ba2",
+      "ubo3-d-aggr-16": "58f44c7afeac4d7f11eab6d3712db4a3cf6b874e2d3b3e337bb0e80e8d6de27d",
+      "ubo3-d-aggr-17": "4a46de45c1d8f5d5a50eba6c81875c6e378b0ac378d9f4ba647dd879a937607f",
+      "ubo3-d-aggr-18": "91373f59c776b81192b14402e9a7631cdb828ac7984324389354bf9cfdbe727e",
+      "ubo3-d-aggr-19": "396ad8f8c1283d44bddc70a3c9afd741ba5099248185d80747447118d135200e",
+      "ubo3-d-aggr-20": "b2f3ae1970f8826fe6189766674f78be05aaac788b2ca71fb0ac8fadd9427cc6",
+      "ubo3-d-aggr-21": "9c4d4ec07bd733fccab165a5df0e7ec0580add77bb21dc0be8627ce218fade80",
+      "ubo3-d-aggr-22": "9afb69bae8a69b103502c471c0f34b92112d5f6bb85b0ee02375796ff752192d",
+      "ubo3-d-aggr-23": "a04cd79ed0524c4b2ac6a5d667461becb716b073efe90244fde09af6c1424618",
+      "ubo3-d-aggr-24": "7a99855db019594a5fb8177bec8737662b697b0b01f30f8e123f8eca4f1b85c8",
+      "ubo3-d-aggr-25": "544338675e5560406ac09730cacff60ebff5c8412fa331312c443719f99a829c",
+      "ubo3-d-twoveh-01": "a48c0990e545f6383f0064e9c7a631b2ee0ce13c435a644058db94eef62c139b",
+      "ubo3-d-twoveh-02": "dcec85fabef1ff9e2b0d2cbca3c39eb80e0ac7b8e3c09624e6a0e22ffedb775d",
+      "ubo3-d-twoveh-03": "5ac3c6160ce510fa2d7afba95701c0eda0d2f3b7622bc203c908ffdde291ad45",
+      "ubo3-d-twoveh-04": "6c0c0f77ed7299cc7d8f5a5c979d627935861c32703fc0dc41a197e4bf425985",
+      "ubo3-d-twoveh-05": "10d49a4a7c2993d678cd72f0a2ae83a6349a0c164be9be497c42c2cffec08096",
+      "ubo3-d-twoveh-06": "863dfbcdbf983aedd143196719c9de011047a15bc756e1421df0f81bf50f6d9d",
+      "ubo3-d-twoveh-07": "fc2c8c1a559bdadc7650bc23e1196bfca6ff46bd507529eebcb106acb1b9f125",
+      "ubo3-d-twoveh-08": "dd5102089f032e4b1c9e89d51b29c6d383079d65883f1cb1547bf8319f0885b9",
+      "ubo3-d-twoveh-09": "0160c1b763e782e89e2bee70fa29d686f94e2ad3207c7b0da528ab26aa55a735",
+      "ubo3-d-twoveh-10": "d735aaf213036dfa182f845284ea135eac356ab62c741f745c5291f288cd0dfa",
+      "ubo3-d-twoveh-11": "dd2a44d38fbaf02a6626af2b87573c3212da7482081040aff7d2f0dabb4258d2",
+      "ubo3-d-twoveh-12": "dec936c85fd2dd185fcdd8574b610f53ed60d93813135e6aefabffbe30b75756",
+      "ubo3-d-twoveh-13": "b089d0c9f1a31b85ac34b0fbb2154626435183e2766b10ce272c61581754078c",
+      "ubo3-d-twoveh-14": "94850604de8d896cbe230ccb7bc67cb8af2d2da93d41b6a353c95ebb6b7610b4",
+      "ubo3-d-twoveh-15": "d9f8d6c2074d1890e30fbcdcf86024c773f70e33d0739d0a8085a251a3e55ca5",
+      "ubo3-d-twoveh-16": "bc27dc433c91efbfb59e52c2f35bee21b7897a9e5d34373542e1878900fb249d",
+      "ubo3-d-twoveh-17": "354886edd730fd5d97c7ce619dc0271ff62199df2cdcc44ccb73a338ec52c157",
+      "ubo3-d-twoveh-18": "4f634f70e71abff1b94da693c262230c2eab7fbd1ab3b0f66e6f181665093d2c",
+      "ubo3-d-twoveh-19": "af6e6d21483ab81fc0f614f499b8ad5c2e2ddb99c6498b24aaa79479f069ff14",
+      "ubo3-d-twoveh-20": "61bf5b290019c00d0de7365a7b8e9dce19275dd63ece03cb63ac0c70b02308da",
+      "ubo3-d-twoveh-21": "ac63b81800a852643ac1a9288b6488125cb7351313700209f39c73c21f902a8a",
+      "ubo3-d-twoveh-22": "9ce35c02270e31ccf7a899bb67ca2de53f6dfa2c399d2d0ff5d326942149803d",
+      "ubo3-d-twoveh-23": "62c8997f07be7a2cd9e409e49f630b54ea5c968dc72a6a78c240fb33b2ffc493",
+      "ubo3-d-twoveh-24": "27529a05f241753b9706a09a58d3ca091537a69b9ae5ea5d29afbf8dab078d38",
+      "ubo3-d-twoveh-25": "61e0e5da0fd94c29a30a4091c051916f02721f41323827d432323b216dd8c089",
+      "ubo3-d-vote-01": "a4b159ec9123e2003a5d6f8661910490ab45ad4806c9f99cdcb0bb218e6d17b9",
+      "ubo3-d-vote-02": "4a7df1a4092057e37fb7da4edeb74ee49a4ab0851e90e3bc407d68259e84a199",
+      "ubo3-d-vote-03": "fd6da011a399448d4f36b0d400c880b5184afaae1b8636f0c9d01a43342970e5",
+      "ubo3-d-vote-04": "202274b59ca6a7ff2e784f1613bd2e9388445834600fe7308e87fbd4f84be8d2",
+      "ubo3-d-vote-05": "43f32850607faa299fe6d08ae212a5c6fbb42d4b562eeb32810f6b3c678d18af",
+      "ubo3-d-vote-06": "125ca69f1ddce34d6d568ad0e5bf1496c966c52680d7250095e75683bff9ec2d",
+      "ubo3-d-vote-07": "7328f1d0034d3d5657b13d912c0c069a58cbcd2b13f9ecd38c9e098f06811a78",
+      "ubo3-d-vote-08": "10ba0e682719b64e924a111f24a1e98eec57fd6cd8aae9e06504dcd88935134b",
+      "ubo3-d-vote-09": "427e0bf709150f1737d9060139251a3408dc68722c46d72624607af4a1a6507f",
+      "ubo3-d-vote-10": "2d570379af49566e6de25d4638baabe7d997f0b1a19ee7045dcc37dda100356b",
+      "ubo3-d-vote-11": "85fc16d79695d57decc2565e72420eabd072929dc38eb133d7e75d79519b8b14",
+      "ubo3-d-vote-12": "e773fdb0c834e254f7e8b7a6466c19deee09cc795549c830a8c743a5b3203ed5",
+      "ubo3-d-vote-13": "97e2ed74ba70a2614011fccaa840d5a52b2e70401937826effa97fea673a65c0",
+      "ubo3-d-vote-14": "9825c45fb490b39d707c2ab92f43d418a953b53333df9090b91ff4bfee3eab46",
+      "ubo3-d-vote-15": "17832d3dc40f1be276d97f0ca6571b8cb907529853aea9ce013c23af8d1d7eaa",
+      "ubo3-d-vote-16": "373f7530661dfdbe3e9190c950eca7a4c2bfa511d2548da8295a4772363567a1",
+      "ubo3-d-vote-17": "09c46b54864728364e2c35813925324acf47313463e1d0a4ed07127b38c1c6bc",
+      "ubo3-d-vote-18": "edba6160a4ee60dc63b4436dbdc0a373c3bc89f9cdbff5e51ffef16e14598ba8",
+      "ubo3-d-vote-19": "4f588485b1eafc265527bbb18e2295dd33e3f67ed9ecd850de604bee1353a97e",
+      "ubo3-d-vote-20": "39c5cef1cc93e8f749998a4d9df5b7ac23413a0cc8938627443e5b1f74075f14",
+      "ubo3-d-vote-21": "06c7a9174ce2087a060fee54ca17db195e8cf17b4aca8d76f4be61240b31d5b2",
+      "ubo3-d-vote-22": "c4937cdd4325db3e4aa9b9b911b4e8441208ba5cddc092e4583b075fa8e79f14",
+      "ubo3-d-vote-23": "b365fe253259cbf59003e9e7f59ab5c85e1d0574657ae186dcec3ede6e95a6b2",
+      "ubo3-d-vote-24": "f16944436377efbeedb7c521f7c700db946dd3ab451fc7d23885234513a4f96d",
+      "ubo3-d-vote-25": "edf44301b9e8760ceaac5b1c70f55ca333775c601421cefc40dd30fa18381b56",
+      "ubo3-d-own-01": "e61604222e9e468a6a82d40fb047283b30e38a907f28beed9f3614a361e76b72",
+      "ubo3-d-own-02": "2eb863183ad34dc4cba6186e4b82a1bcc99a8b0eee5c110da6bbf9613fa01e75",
+      "ubo3-d-own-03": "b9cc943bee57199459cfdcd7902049fb9338e0c65347d72a1b526d79f5cf8f80",
+      "ubo3-d-own-04": "50e49c730e23377c2f80b52751836363d234521eb7b14206d1346e846a9bb318",
+      "ubo3-d-own-05": "09c56a3f419102de5745242fcb9c8938132b04d1022ff36c5332396a4c884b37",
+      "ubo3-d-own-06": "36e6765c0b0fd566eb73b07ae2dd4025265d44377cfbe3f6e9af8eaed0e73540",
+      "ubo3-d-own-07": "717a6615cfc47d8ffa6f727377345efe17ac40beb200fd054413f63542ef3acc",
+      "ubo3-d-own-08": "3105357e4686b83b78cc23097f85d6815452c33f1e4d0075beeca65d49c12b7d",
+      "ubo3-d-own-09": "1472343c048365a284a980be016be36fa51b8cc02b08c98ac437a0ca1d4231c5",
+      "ubo3-d-own-10": "7abb7dcfbff129c04ddc6cc653b5da0860462ebc89f953bece4cd9e2bc9392e7",
+      "ubo3-d-own-11": "42d4de2472fd4f937b1b5f5f76d576ad7abeb651800d04de3325ef8085ad4975",
+      "ubo3-d-own-12": "be713424346ccbd660b130230b40bb62e244015a4965d7de48e815328ac53973",
+      "ubo3-d-own-13": "f9b4b4eaeda65b335428f97cef6a25142ff8ccff9bd650974c2f20ac6ea600ae",
+      "ubo3-d-own-14": "72130c17afd21d60cd3042c4da18298c1c99c45e05d7d288c6ce859ca56460d7",
+      "ubo3-d-own-15": "6f095d41008763f5cecf3f97579cfd112d75fad24f5ee0589e71339f144993e8",
+      "ubo3-d-own-16": "234bc85bd48e108c487a795d6fdd238b9ec33847b9da2eefa805f934aabca01d",
+      "ubo3-d-own-17": "cbf23517d25129ce5beda9ba2532c7708f06aa3699b8c07d447b48edc1f6f218",
+      "ubo3-d-own-18": "a1ffd3480c068f56753fbb5fd18f5b36d04c2854abff66afc65159913347e9d2",
+      "ubo3-d-own-19": "e164e22ea5dbc0d69cf8e62fe5d3bb7c20a2080c31053a502cc96e176947f928",
+      "ubo3-d-own-20": "4eb77126ad95207639ff4c90a2e0d68f7108d04a6a7a1f8947082f662f7ce551",
+      "ubo3-d-own-21": "aef6b6fafda4634bf20de985d7f2dbc478ded109513b132e6df4af064bb8197c",
+      "ubo3-d-own-22": "09d7e015ba89db6efc5d3152d790029cafe6bec7a0fa387491f7caa9424d7e2b",
+      "ubo3-d-own-23": "7919c31848d8a658045414495dbb35f3d36667864c108ef92c273a432452dbee",
+      "ubo3-d-own-24": "2c3228f2e4c14b5a59097f96ee0593f5b54ef20a018f6c8a128bc338b003394f",
+      "ubo3-d-own-25": "a7c7d025f28e1ccfd3c0a1b58a16d5812a746acf62ea60a8ec7257346a4134b2",
+      "ubo3-d-kg-01": "0a720950225845ff08f4c84b20d8be6096cc837f37b958c15f7871d47e7ff995",
+      "ubo3-d-kg-02": "f7a3cf28f18eb3575bff6fdb12b2bfee76e53825ca6e11b835ebf734d4835486",
+      "ubo3-d-kg-03": "09b4c9c44b7155c46e310c72cfebdb1a826743df26c829b3051e9183ce848ac3",
+      "ubo3-d-kg-04": "37f868f3f59ea08474675e0682e973eecdda18c7292ea59a1572c9d2d6103030",
+      "ubo3-d-kg-05": "eb9ce6adbf355f47e92748c8027b7c6d1c05a227e9e05460ed8ea78f4860bc94",
+      "ubo3-d-kg-06": "222752421b7d438b64be8f079cc2de815efa3581bc8a53582ddbcc2e3e6d638b",
+      "ubo3-d-kg-07": "35430510498ff3bde00ccc504605f1ee3d3a439d45c21a77aa20d86efe76102d",
+      "ubo3-d-kg-08": "e95647fd1bf20772c115cad008a20bd174a585e2d833fd2c5106236babe28425",
+      "ubo3-d-kg-09": "049b17c32e7de4890b2427f952bc0431b97a8d133f85cdf4b0f74f08ba784518",
+      "ubo3-d-kg-10": "73d6b76b845eab7b8f0b7f5d9505c85b8602e83b4c49e6838b64362ae60c89cb",
+      "ubo3-d-kg-11": "02c9f7904dbd7f4e0f620718f3ca5616dd8a83016b8688dab403a971efe48e03",
+      "ubo3-d-kg-12": "9d0931c23cb3af2c4439a79c7c03898b932e4c9de1cf68a2d7ebecea193a3fe8",
+      "ubo3-d-kg-13": "b00ef1c467b79ec2bf925fe8fe9374c6f0b6b8d8a664e5bb09acde0f0881d90f",
+      "ubo3-d-kg-14": "1d0f08750f80160a55cfeb1866b9469895575a520545736625c2d4b4b81207d4",
+      "ubo3-d-kg-15": "e25099312a371dccc7095c6b7c71615e1b08a35db3d86996cdb2ef136c00b1d1",
+      "ubo3-d-kg-16": "70a9798afecc7cb0dab4b143d00e6c134f8a6914a20c50ce3ababecbfdac31d7",
+      "ubo3-d-kg-17": "b9faee277d47803277b897ba6739f4831ef9108447353e55090d4760a47a614b",
+      "ubo3-d-kg-18": "afdd856926c404c3f5b48cb7c03e09744f3d92643bf4915ca63d5e850880ee90",
+      "ubo3-d-kg-19": "98a86c06e0c5eb2716fd652a2c6cb3c21892f5b4197bc6950a4a0fb440a9c507",
+      "ubo3-d-kg-20": "f41c9ce7f879491039c68815492b3d2e1acc632eaff1ef779a9a60234f5e6cb6",
+      "ubo3-d-kg-21": "1fe88499834c47ac0134f0a69f16f64917c7449086900cf1c7c7c457d86717af",
+      "ubo3-d-kg-22": "f19fa57bcd4159d50c08f43828e95667479c00061da0f327ffffaa6f0f07d3a7",
+      "ubo3-d-kg-23": "d0899086fa0a370233fa4dab01eb10b86d63425f98ddbc144ea8c32b88c19605",
+      "ubo3-d-kg-24": "6fa89a011cfcf25a445cf045d93cd2256f91db8ba9c7865da1264e50db8c72a2",
+      "ubo3-d-kg-25": "0af654067d35014ee45870659fea41dee786b5b0bfc681950421a1ea98f80c5d",
+      "ubo3-d-noctl-01": "057e6f8253830d9bdcad40b11e7515b49c7956b4be78172bb5e4244499f5ff1c",
+      "ubo3-d-noctl-02": "65c3b47ccc6888f1a6724740153de1b065930ace96ef5caab35266720215c07f",
+      "ubo3-d-noctl-03": "7f74299c667b98e3bd8a24da7a3e2652c1de058664b9e70583db50d6a8d23896",
+      "ubo3-d-noctl-04": "fa9d1b9046930805014989ccdf416de3696c0ce252ac07e3a79b228cea540140",
+      "ubo3-d-noctl-05": "38a261dd4166e4dda5cb67d023795d00f3c52f3406ec51bc9362835c4d361c16",
+      "ubo3-d-noctl-06": "360a1e60940f440fe9c88021751ed149b0792795d9f193a040f2dd1c691eb1a8",
+      "ubo3-d-noctl-07": "73e08cca557164dcd60316e4e2d13537a4f94907fddce6206691f6d6930c68e5",
+      "ubo3-d-noctl-08": "661dba1227dfb227d6347d6379852ac86d426633804460868643f36c1736047f",
+      "ubo3-d-noctl-09": "a3045bfe01734048809ff3e6d7d27694286d2b17d31d6b0449f9055ab6d37ab3",
+      "ubo3-d-noctl-10": "ad0291eda029a060e08d9f649846c3cc59cd11c186896e6f6463efc5b61911e4",
+      "ubo3-d-noctl-11": "1818470a59c9d69afe6c9b35645b6a0f93a59426c37b1a17e75f0cadd5a2b52a",
+      "ubo3-d-noctl-12": "a0b84309114373c8f381c6870856b71a4f45c036533cce0c073860c54ca6aca2",
+      "ubo3-d-noctl-13": "6deca8c4a4dec0ab25299e33f3cb849fc89df2dfc2f08beadbd593ee23d9a641",
+      "ubo3-d-noctl-14": "31f2f96c3e9d189564d178dcc7e5af7270b5536e67f004e07807f06c706c6544",
+      "ubo3-d-noctl-15": "5287c7069ff6b27887112001b64800e6c12772f42d593e29eda5b7c96989db56",
+      "ubo3-d-noctl-16": "e0e5fb33013a0e93334d9c3338746e8581aa4cd2d596755f3763fe6b82639b18",
+      "ubo3-d-noctl-17": "786ea61db44d7df6d2f84b020c12c5cda037c3d80f5823359b6caf7c1666cd9b",
+      "ubo3-d-noctl-18": "716d478b593424145c6bcf8b9f9d9de99d0e192ead0468e72cc0f4f4aacf3755",
+      "ubo3-d-noctl-19": "b017612a6a8d66b18b1a3bc68978c20d4495a80863dccb728dc2bb0a88c15cbb",
+      "ubo3-d-noctl-20": "87b7341cc24f148eeb97a1183e5bef26d5683ee1322ef462d55bd4cbd70bd902",
+      "ubo3-d-noctl-21": "6e3151924098a643a70e1913e48214f44bcb8166862c383660781ca585bf08f5",
+      "ubo3-d-noctl-22": "74cfec537a675228f7db537b2a1faa06c95592777e1d9e8353960c8b7a289549",
+      "ubo3-d-noctl-23": "95bb60b16107e7887fa2e1bf939e22465ec85a42c15a704dc6d5dd73ad091725",
+      "ubo3-d-noctl-24": "3a46ed5cd9d7dd36d76266cd7fed4fa3a499e06193c05b1c8dea1cab9ee96d93",
+      "ubo3-d-noctl-25": "d1d83e75b19f25e351c50c99d2d643cfb61191501a0b782c76033362feffd80b"
+    },
+    "labels": {
+      "ubo3-d-norm-01": {
+        "tags": [
+          "normal",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-02": {
+        "tags": [
+          "normal",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-03": {
+        "tags": [
+          "normal",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-04": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-05": {
+        "tags": [
+          "normal",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-06": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-07": {
+        "tags": [
+          "normal",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-08": {
+        "tags": [
+          "normal",
+          "noise:missing-detail",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-09": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-10": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-11": {
+        "tags": [
+          "normal",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-12": {
+        "tags": [
+          "normal",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-13": {
+        "tags": [
+          "normal",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-14": {
+        "tags": [
+          "normal",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-15": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-16": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-17": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-18": {
+        "tags": [
+          "normal",
+          "noise:missing-detail",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-19": {
+        "tags": [
+          "normal",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-20": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-21": {
+        "tags": [
+          "normal",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-22": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-23": {
+        "tags": [
+          "normal",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-24": {
+        "tags": [
+          "normal",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-norm-25": {
+        "tags": [
+          "normal",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-01": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:missing-detail",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-02": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-03": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:distractor-entries",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-04": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-05": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-06": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-07": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-08": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-09": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-10": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-11": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-12": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-13": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-14": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-15": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-16": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-17": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-18": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-19": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-20": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-21": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-22": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-23": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-24": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-bound-25": {
+        "tags": [
+          "hard",
+          "nominal-boundary",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-01": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-02": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-03": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-04": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-05": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-06": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-07": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-08": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-09": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-10": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-11": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-12": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-13": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-14": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-15": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-16": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-17": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-18": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-19": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-20": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-21": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-22": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-23": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-24": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-aggr-25": {
+        "tags": [
+          "hard",
+          "aggregation",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-01": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-02": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-03": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-04": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-05": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-06": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-07": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-08": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-09": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-10": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-11": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-12": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-13": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-14": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-15": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-16": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-17": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-18": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:table-layout",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-19": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-20": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-21": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-22": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-23": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:distractor-entries",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-24": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-twoveh-25": {
+        "tags": [
+          "hard",
+          "two-vehicles",
+          "no-control-50-50",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-01": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-02": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-03": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-04": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-05": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-06": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:missing-detail",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-07": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-08": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-09": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-10": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-11": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-12": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-13": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-14": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-15": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-16": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-17": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-18": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:missing-detail",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-19": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-20": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-21": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-22": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:distractor-entries",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-23": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-24": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:missing-detail",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-vote-25": {
+        "tags": [
+          "hard",
+          "voting-rights",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-01": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-02": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-03": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-04": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-05": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-06": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-07": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-08": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:table-layout",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-09": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-10": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-11": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:missing-detail",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-12": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-13": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:distractor-entries",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-14": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-15": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-16": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-17": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-18": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-19": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-20": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-21": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-22": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-23": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-24": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "noise:date-formats",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-own-25": {
+        "tags": [
+          "hard",
+          "own-shares",
+          "prokurist",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-01": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-02": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-03": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-04": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:distractor-entries",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-05": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-06": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-07": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-08": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-09": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-10": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-11": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-12": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-13": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-14": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-15": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-16": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-17": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-18": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-19": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:ocr",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-20": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-21": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-22": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-23": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-24": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-kg-25": {
+        "tags": [
+          "hard",
+          "kg",
+          "kg-general-partner",
+          "two-layers",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-01": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-02": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-03": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-04": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-05": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-06": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-07": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-08": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:distractor-entries",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-09": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:table-layout"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-10": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:missing-detail",
+          "noise:distractor-entries"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-11": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:missing-detail",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-12": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-13": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-14": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-15": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-16": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-17": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-18": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:table-layout",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-19": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-20": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-21": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-22": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:table-layout",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-23": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:ocr",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-24": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "prokurist",
+          "noise:distractor-entries",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "ubo3-d-noctl-25": {
+        "tags": [
+          "hard",
+          "no-control",
+          "no-control-50-50",
+          "fallback",
+          "two-layers",
+          "noise:distractor-entries",
+          "noise:amount-formats"
+        ],
+        "split": "dev"
+      }
+    }
+  },
+  "candidates": {
+    "sonnet-5": {
+      "id": "sonnet-5",
+      "model": "anthropic/claude-sonnet-5",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "deepseek-v4.1-flash": {
+      "id": "deepseek-v4.1-flash",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "opus-5.5": {
+      "id": "opus-5.5",
+      "model": "anthropic/claude-opus-5.5",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "gpt-5.6-sol": {
+      "id": "gpt-5.6-sol",
+      "model": "openai/gpt-5.6-sol",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    }
+  },
+  "control_candidate": "sonnet-5",
+  "judge": {
+    "model": "google/gemini-3.1-pro-preview",
+    "provider_route": "openrouter",
+    "methods": [
+      "absolute-1-5"
+    ]
+  },
+  "evaluators": {
+    "required_checks": [
+      "ubo-check"
+    ],
+    "check_version": "cmd-4f1ca142+files-74b983e2",
+    "rubric_sha256": "5e3015607046ca5a07a81bf9643a039cd9f736983fbc00f2c97fe34b67dab9d7",
+    "check_description": "The set of beneficial owners and of fictitious beneficial owners matches the key computed from RULES.md, by name; the stated basis is left to the judge.",
+    "producer_template_sha256": "120df57daf453832b800afad39873173bf0a2ca89865b24dc709239500d65bb5",
+    "judge_template_sha256": "3f4a63415e70f973a163e53997300daa788997e55f7a402436910e3e5edb2970",
+    "score_template_sha256": "c3a9d79f090015855da97daaaa8584816b909f61dd4c16e431939866f97fa9f1"
+  },
+  "prompts": {
+    "step_file": "prompts/ubo.md",
+    "files": {
+      "prompts/ubo.md": "You are a KYC analyst at a German bank. From the register extracts below,\ndetermine the beneficial owners (wirtschaftlich Berechtigte) of the company\nnamed first, under § 3 GwG as applied in the German Transparenzregister\n(BVA practice). If no natural person qualifies, give the persons who count\nas fictitious beneficial owners (fiktive wirtschaftlich Berechtigte) instead.\n\nAnswer with one JSON object and nothing else:\n\n{\n  \"beneficial_owners\": [{ \"name\": \"<full name>\", \"basis\": \"<why, briefly>\" }],\n  \"fictitious_beneficial_owners\": [\"<full name>\"],\n  \"reasoning\": \"<one short paragraph: who qualifies, who does not, and why>\"\n}\n\nLeave \"fictitious_beneficial_owners\" empty when anyone qualifies. Write names\nexactly as they appear in the extracts.\n\n## Register extracts\n\n{{input}}\n"
+    }
+  },
+  "success_criteria": {
+    "mandatory_checks": "all"
+  },
+  "operating_mode": "lowest-cost",
+  "eligibility": {
+    "minimum_reliability": 0.9,
+    "minimum_required_check_pass_rate": 0.9,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "minimum_meaningful_difference": null,
+  "execution": {
+    "trials_per_case": 1,
+    "concurrency": 4,
+    "timeout_ms": 300000,
+    "benchmark_mode": "capability-neutral",
+    "cache_mode": "cold",
+    "early_stop": false,
+    "outage_wait_seconds": 600,
+    "max_consecutive_provider_errors": 10,
+    "max_consecutive_timeouts": 10
+  },
+  "harness": {
+    "name": "@57block/agenteval",
+    "version": "0.4.0",
+    "git_sha": "2133ce73",
+    "node": "v24.14.0"
+  },
+  "started_at": "2026-11-30T06:50:56.617Z",
+  "finished_at": "2026-11-30T08:21:01.018Z"
+}

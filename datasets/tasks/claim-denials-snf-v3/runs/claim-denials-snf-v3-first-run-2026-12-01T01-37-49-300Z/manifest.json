@@ -1,0 +1,2667 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "claim-denials-snf-v3-first-run-2026-12-01T01-37-49-300Z",
+  "run_name": "claim-denials-snf-v3-first-run",
+  "step": {
+    "id": "triage",
+    "version": "1",
+    "description": null
+  },
+  "spec": {
+    "path": "tasks/claim-denials-snf-v3/first-run.yaml",
+    "sha256": "ae538b1c6af1c589f68cce82d45f57381cdd7371a88fa1f8008393163d47b71b"
+  },
+  "description": "Which model knows Medicare's rules well enough to triage a denied skilled-nursing claim, from a messy claim file? v2's rules and case types (42 CFR, CMS manuals, X12), 210 dev items stratified by case type, with the noise of real claim files: mixed date formats, one-line 835s, irrelevant records, missing fields, scanned labels.",
+  "caveats": [],
+  "test_set": {
+    "id": "claim-denials-snf-v3-dev",
+    "inputs": {
+      "cd3-d-dup-01": "c17427b199b0144344eea945cd703af06e84171ddad825da9b92fa98f08e2f5f",
+      "cd3-d-dup-02": "0db1df733b12b04d9a279df72564d6195ec74f4c910e7f782b1f19f254d2468d",
+      "cd3-d-dup-03": "52d5d901502f61d61abdbaf36009dd4085eb2c8c55415b0e204777a296c1b757",
+      "cd3-d-dup-04": "747aa0294cd51fc63e50d237fb0c8a0f693aaf5eabfd1e134b813d4f69a73701",
+      "cd3-d-dup-05": "32d974ff923e946d9398ecde13df8ed31ce66740b6387f827681ab871a96a7d8",
+      "cd3-d-dup-06": "5d54e48bbece9770ae18f0c80069b4bd5dd4f9f202f409809bba165b617565d9",
+      "cd3-d-dup-07": "61ffbf5f3a276a90c20225e1b289de2578d74d01ac5471f15ff504e4c077e6bf",
+      "cd3-d-dup-08": "8b691b526bca54b1a51f9ce5d573dba2d19d55869605a2c34ec6d21c054f4b9f",
+      "cd3-d-dup-09": "c488100f997020265b045f2fc5abb80d072ede295b5fee66940c02bee1d06817",
+      "cd3-d-dup-10": "582bdc5fbbda2158abaf3f234f09067b1d4efd67e58c84a5e0563903af3af901",
+      "cd3-d-dup-11": "3317f404a22f6c72cfa784c52cb646d34a11e343eb990171ae5abf973989c996",
+      "cd3-d-dup-12": "7477a011aa66924bbe4ddf0d69821f6ad60fa3c4067dab590732bda7dc0b25dd",
+      "cd3-d-dup-13": "b8def914fc5e52703544ccbbe92575538ff5770ea076af4a04c81a37cfb044b5",
+      "cd3-d-dup-14": "8c52bf72d29e2a33795ecd321abcf2cc481f866522685160a5d3b060e16e01e0",
+      "cd3-d-dup-15": "2d07bd610f702a12f36055ba0dd9a3aa5515345e69d8294c7c2ca66c5e793db2",
+      "cd3-d-dup-16": "5e1d6ca0a935c8c15a8ffc6253bb45b870330b5d552801eda9e759814821af5c",
+      "cd3-d-dup-17": "da9f9732de71e887c2bbb3119782ae8c57869936421d69e5a4ddac48f2d1c275",
+      "cd3-d-dup-18": "942ab6fa50b39fa9af822d86f09c7bab95b3a55ded68df1f39d9d357ee6b6a16",
+      "cd3-d-dup-19": "ab859be510b0c60290b06bf537af04ee5fc0d19cf2a28c6465020d86d4519794",
+      "cd3-d-dup-20": "a70672bef11ebadfa775cc29f4156333e61f79fc6f8f80d86eccc94b78780775",
+      "cd3-d-dup-21": "5ea473a3c1d637324371525c00a52a74eb1279e610c85c996b71c4bb6d396d3f",
+      "cd3-d-dup-22": "6ccd2dfa86e05b11f6fd4cc3f97b7bb519d3d2ee5105bc538d35e830a58b21ac",
+      "cd3-d-dup-23": "1dec0f9c70e84fd376e830cae7b4bb8d6ae2270a022e637f8b7d83baed76281a",
+      "cd3-d-dup-24": "f883afb43fe79365a35a28e4b83a79f2d88b0e2ff1c4cacdd9ed0636c7f3fbbd",
+      "cd3-d-dup-25": "89c620f73496679f2852c389375dd7ae18baf0fa8b68bc62022e4fabd169d684",
+      "cd3-d-dup-26": "66ecabaf512d0e054e0e9215609925cdb7929c25e4e9c38c2628e152778a01da",
+      "cd3-d-dup-27": "f6a42b5942f423fb46a291f703715dcb4a6609391d5a44d79ebb7b7e6728c9b1",
+      "cd3-d-dup-28": "b5ce053ae23174bcc4141444a89f045558220a133d5f5ba6223d36ca50520b16",
+      "cd3-d-dup-29": "c3ea3cecea99768b35db5ba7da6aaf1b0dabcaa878d6e81b2fc35730a44e2894",
+      "cd3-d-dup-30": "e175428f507d6ac650e558ec654a31a3e49484011673739f85cd2c554929d817",
+      "cd3-d-late-01": "b97e2de29e44fea7ca833bbf0c0b628abd71e62f3212da68a6c6fbd992baf2e5",
+      "cd3-d-late-02": "1d251e8ac1c4c8b58ca5593ece8f4f30295cfa2014a9c5c8307f6a2ad6046f0a",
+      "cd3-d-late-03": "5e9c574cb44cb1aedc2e6c06d6e7f2d2e4c690882ff528f7b382857b9666a46e",
+      "cd3-d-late-04": "707ad94f448ab4daf22401ffa6d4933a39b2f4f73a7cff33c54adc7f7f7da66d",
+      "cd3-d-late-05": "28dbce1c5f28d61155d4842b11cc1033829b46d9bca77e06b5be3fb7caf22347",
+      "cd3-d-late-06": "490eb08afbdcdd00f2df90f0e6738a4ce397e74e1f6f5e092b441617c08019b8",
+      "cd3-d-late-07": "eda08272b368270a1fe6ba88946f93c254a8a4b29b18d7ed68ea2893a2922c6f",
+      "cd3-d-late-08": "e33a3e8c0ab9c4744afd3a0b91a27af8ee3894999942245eab095df601bcc865",
+      "cd3-d-late-09": "641951101bad628ecf23933e5aaf36bab1aba2791c8e912500d325b9ba007f47",
+      "cd3-d-late-10": "6778550fae404c2c8c0f9f86555836fb1a72e85eefdae7a1289661aea52316aa",
+      "cd3-d-late-11": "44bb46c99e45b9e4d858ffbcc14e52b8b68a1ec81269d12eacea4b3b542acdba",
+      "cd3-d-late-12": "998973964bd8a2713d015295da92ea0aa11cdefdb095f69e398f670c2d56d3a3",
+      "cd3-d-late-13": "ff5262809ea1bdd8148e2909c8ce2a31fb78fd5920af46076c48bf0dee8f2d9a",
+      "cd3-d-late-14": "cd1014fa2858ebc17ddc74b314d585c0b57a786cd0f7fcb801c40ab146c7109c",
+      "cd3-d-late-15": "69c63c881d295c9c55d0225686e6a6b68ba0e613c1cbdc3ef9c2af171aadff6c",
+      "cd3-d-late-16": "dd08224683ca83073043c1e10e5b443b2b89dc24196be1ff8e02cf2d90a2b2be",
+      "cd3-d-late-17": "af8628634727bb41e26c6203ff244df53adea00b7e8f654ee0ec33a7cbdea345",
+      "cd3-d-late-18": "f5a34c2078b0ab97af70119f3ba5d171ef0f574b115f304cd3aa1f6169693f4c",
+      "cd3-d-late-19": "64b1f0ca56212682acde48b2e34f2c68b8a9db2bd3643d4141d0d580d55e394a",
+      "cd3-d-late-20": "f598f9403d76bcc7c2582add5836a2917863f207a128ec53f31a402359bf1eb9",
+      "cd3-d-late-21": "ff82a347112f48d7a24394775205e5868b9b263934ab4acdcb61c43134156945",
+      "cd3-d-late-22": "82d3506e4886412f5d742fef87c3664c45b61fc6774bff3b768c66c2bf3d36ff",
+      "cd3-d-late-23": "284b6214af984c94a6184989e77aeb42f588969ead6b6f03bd9a71251ff1aaf3",
+      "cd3-d-late-24": "bb69d0272a4b8fee543d28e8332cbd3257df64e893ea29a35116d023286814f8",
+      "cd3-d-late-25": "fd018ee5d7647f7e5bd55babc934ace93e528f17a7438c5840e8bd30d2ae3c05",
+      "cd3-d-late-26": "e919fd27cf3750fc98f78deab25d80ad2f9ac4056993822a7895e68d38808533",
+      "cd3-d-late-27": "d02c24e43aa36cb5c397132476586a2a8df5cd9adc461d1d430af71c5f6b69f4",
+      "cd3-d-late-28": "19ac84beb59e7c3ca20023a5b6995195fbac71664d8a58dd47daf42d46a1db51",
+      "cd3-d-late-29": "256d86ba0b331809a72611169f3c9c9cb28b226dc117cc37d5d81b5d9a5fb3b3",
+      "cd3-d-late-30": "c97b5d5b6eb9e5b4aad62a9f6b66f55bdf4b9ba0fc4771086d3919f647c95e22",
+      "cd3-d-ma130-01": "ccfb7d57bcb50a607411790a748189e1e7d5022ca92b2d7946524aed0ea318b7",
+      "cd3-d-ma130-02": "73ae6269ef8c23a9483b20aacf18ec389e9d4ab3b1382a3d27009399d50c3531",
+      "cd3-d-ma130-03": "57b3f7b4cfc28c0db6a65014f09965c58cafdcc940ccf1aa8994664bcacbee92",
+      "cd3-d-ma130-04": "1fc876a3ad843009ae5fa069af7b8abeeebe3573845a7329b4b8d2843fceaff7",
+      "cd3-d-ma130-05": "4ff125242094d7286db6ff7e09c58aeb975b929085c8074eb65d02ac4cfbb15c",
+      "cd3-d-ma130-06": "4c0aa9592cb76599e93f4e2e755063c0b3bb42f219d785bbbd0a2b2b5159582e",
+      "cd3-d-ma130-07": "c1cdd1893e38c226ef859be5176ef08ad6071c47bbc63f739a4a319010739862",
+      "cd3-d-ma130-08": "4c87bfd622a2e5739f2f3d0e94ec99adb6d8be7d7075cebf28a3308ac036da1b",
+      "cd3-d-ma130-09": "3f0152cdad107b79b288ab8bab087b3df946201e499ac85471ebdd6b709462e4",
+      "cd3-d-ma130-10": "d87c0bbf7167fd6f5526fc6fae55622eca1bc494ca4de606a5f7428cc153326a",
+      "cd3-d-ma130-11": "ff92815afcdc58efe87f2dc96b4be304c8d3fe50eddbc63db597d2784596f13c",
+      "cd3-d-ma130-12": "3a1301cb8d79fbffc0f0218e3ba3d3c115377f1da6c07cc293ed08da916f4c20",
+      "cd3-d-ma130-13": "41a91b3aa2d085aa148ab7bfeade3de0892482f0833a84465f6fbb4f3ce5dd77",
+      "cd3-d-ma130-14": "18efee5fdb1e663e0997ed8ad785d2fab8ce3b3a1806f820483afa4a2be0315b",
+      "cd3-d-ma130-15": "6cddf5876c5e4037a509a8abf8cee1f8c125dfee48909cf5849896956d5d928a",
+      "cd3-d-ma130-16": "2e8209eecbba36cfa3fc36a658bb8bfd46da326e20be9875cce54ee0945f58f0",
+      "cd3-d-ma130-17": "c02a8ffbdf22db556c954eff73ad2d5169bf2b8932d88b61b364b11f251975c5",
+      "cd3-d-ma130-18": "ea2523b392889d84d02f4f09d9bba3abf84152af3269e5a8bf88980f50237a5b",
+      "cd3-d-ma130-19": "12408f73367df177cfe2d8638a40801c591339e2e1220789872f4e0421bd79db",
+      "cd3-d-ma130-20": "9ae9bfe4b6a6745be78e5b665bb31f95a93b065249b8a978cb2855eb3f5082dc",
+      "cd3-d-ma130-21": "55b388c740920b6f6818dcd677b8234f9f1e8c656f5bbb25870137ec6d86ded9",
+      "cd3-d-ma130-22": "ccf490ee73eca45e614a84bc0d973197dbe3d24f24b4caf99a51cfee06f3e6f7",
+      "cd3-d-ma130-23": "d42857c32e67805f17594a6ee93a5f6be1254efe98bb9006a099dd3462e7f872",
+      "cd3-d-ma130-24": "3f600abda1d0026e9d57f5be83c2a2b6daa3a238bfb18af3a3c08ba1acfe8391",
+      "cd3-d-ma130-25": "32a834dfdb39bca9aaf362c0a4c8a1c1b5334a3c92d49cf1c9ec39e5a12b2c9e",
+      "cd3-d-ma130-26": "d755e0b0783d14991a46d7fb523d01fb4fa9fed0c96909668f5c1aa8b5184504",
+      "cd3-d-ma130-27": "917339321d2cbf7edda0399f87d57267564b75a716885efef22af438c3d07a0a",
+      "cd3-d-ma130-28": "a8513079fc5aeb501000da6edb20dd264254f93a5de1ee06a53c73c63cba4620",
+      "cd3-d-ma130-29": "bca73d7b982e0b9e356f6415eae001bf48c1ddc412cd9ddaef7935a522f8191d",
+      "cd3-d-ma130-30": "2edc2e183d4b0e3edbcba0fa9b696eb7327b68c4066c0b0a91de2a03b09720b5",
+      "cd3-d-ftd-01": "17ed0a54c62bb52b1ce9fb450b7c1e613409afcad10b5689d907349a4981659b",
+      "cd3-d-ftd-02": "339a834945f9e6ec215105fa8c2dde982cb67a08d71a3fc215a2fe04169236ec",
+      "cd3-d-ftd-03": "3a228dc5cc31a172218b9d350be596487404aece2a23fd2eee787a059e43fdcb",
+      "cd3-d-ftd-04": "e0676dc7cba78d11fde7f0a80aa5c8962b6fc9acfa0a521c4f7175fe716e43db",
+      "cd3-d-ftd-05": "949211dd8da7fed24616ab8defd0112991812636d9f73ee0b21d2d0eca638830",
+      "cd3-d-ftd-06": "cffa0bbacbcc170f00c57c3e7b583bb857268adf2f39d7c7543517769dcc0b18",
+      "cd3-d-ftd-07": "afff4d8da325ccb6c6a9b8d29c553afb4f828b0e0dfe3bfe1a10beb654bc3255",
+      "cd3-d-ftd-08": "fd88380e3a815de47f6808822f177e9aecbf561c3c5cd3dc6fe116da7a66af22",
+      "cd3-d-ftd-09": "80a49af896ce270e30cc8a3c721ba75e255ef36e720db3f15a180596bca335ea",
+      "cd3-d-ftd-10": "2117d1ae546624c73708e59bb045e07d15e5536e608b82fe164db1d446106a8d",
+      "cd3-d-ftd-11": "9d32b2fb4e7e14bd5a1cb35ed273864504670cdce12a4b3153ce7de2678edff7",
+      "cd3-d-ftd-12": "e51560da262c4addac415cb5d2c97c2942d056818d6f7123ed609d60e31be9d5",
+      "cd3-d-ftd-13": "6fa7174cee87bd11afdc7a7ac3bae6f2c6b1ccb810f55bbe3036d564ca0a0d85",
+      "cd3-d-ftd-14": "e660a44bad1caed95ccf0ef1c8f8ddb652265cf4c0607cf0a9d41c4ec7dbe165",
+      "cd3-d-ftd-15": "ed2f72f410a8d392c5d105dd4e5c5639a08762e5de3928ee5c35a394e41df9a0",
+      "cd3-d-ftd-16": "b19b2f7d8b8b1acf217d35729f9b0a24ec7307618042209ec8d6561f1e700b79",
+      "cd3-d-ftd-17": "f77405538bdc1c69eb3d33a52cb5d6f599b29683742fd2cf5dbf319669053a4b",
+      "cd3-d-ftd-18": "1747a5a486385732f7e35190236a0802a0fcccb508b19224dd10baa564745905",
+      "cd3-d-ftd-19": "d6f09712f06123a0fa71eb3891a63f0b9b41566e2b6477c02cfee618d8053e2b",
+      "cd3-d-ftd-20": "39559de1eab4f50a8f60de17d2ef992e13190ae9540582638f83cbc3d482fb65",
+      "cd3-d-ftd-21": "83925fe6b399a28933b9ac96acccadbcfa0deffece0d1e55812ff7d7fb7f5d1a",
+      "cd3-d-ftd-22": "6d5079c4f240a681e1c61d50b44f785ee36cad3f4ea8a612616be66344a527c1",
+      "cd3-d-ftd-23": "d9ffb3272141c239159f2b437593ddd6fabd037e8f4bef7645b6053289ae434e",
+      "cd3-d-ftd-24": "9e6d0f05028eb3863b86aae0284fcb0445ecf405ce66bdfa4a19985ad889c158",
+      "cd3-d-ftd-25": "1bfb596693756f3e8b2f5dd3abdc13a3a53ab408434eb9de537eb887a94d1441",
+      "cd3-d-ftd-26": "4914ba62bf195c6bd2d5d2e03ad0b4b50420acc56f8976b09ed3a386efd7caae",
+      "cd3-d-ftd-27": "094fcb8165dff97f93fac42dde7ed06c175b490b41b2572845a94dab4860f116",
+      "cd3-d-ftd-28": "b9c986a862f1dd0ae588e2ca0a2de9da6049bc3168f1bed59d1582b1862bce07",
+      "cd3-d-ftd-29": "8bcdc255860c8cdd6848d98092f9067a97d938a2932a5f706c67718c8d4cc13e",
+      "cd3-d-ftd-30": "2039df0ab6eedd51f6fd3e4194a434b57c2384bf717cf919c187c09464e3cae5",
+      "cd3-d-nbp-01": "df75f19cc48435fa693efd27ea68fef639f51b2557a64fae5facbf3cb48b7fdb",
+      "cd3-d-nbp-02": "d8466f7a2fbe4df34b9625c2f1b487dee1ae75d74d16fdb67c5b2452c2ec8cf8",
+      "cd3-d-nbp-03": "1d3b29b1d23b62ef9abd947f343111ce7bde44df024f302c70464bb47b372362",
+      "cd3-d-nbp-04": "ee2f3f87c82315f22a19a824aa3a23b10e13b34ce96a515bd7a92833600903fa",
+      "cd3-d-nbp-05": "b43833d69e4157cd1444f698d83ea21e6498aa16bf8b2e40e79efa27539a11cf",
+      "cd3-d-nbp-06": "d674e0ce4ca8a34b18af6dfde784c14e380f15e82bb4ee91c79451720b160e66",
+      "cd3-d-nbp-07": "c14382ed9cf7f79dcb6ecce3768e6c28a41e1ebd73d8dcdff6118ea7400edf8b",
+      "cd3-d-nbp-08": "ab916759f06fc4d38028efa1d44ae86cd56ac2cd96b3082a44bc9e64e990122f",
+      "cd3-d-nbp-09": "d6a0efffd851030b7016b280a2d069053f627fae855aec095d10463ddf583fdf",
+      "cd3-d-nbp-10": "70d2fea7632410fcb3c06af7e9af8289953cf7d7dc2984f449de0e1983aeaaf8",
+      "cd3-d-nbp-11": "adb7f43b62dbe3224d15d73711e936a351a628e1b6c0e137e32ed8fd5f0fcb8e",
+      "cd3-d-nbp-12": "9b4b42e19be1b9ea7a61e277d6ff7c0f5d05ac7ef74e36f7cf9e9ac230143549",
+      "cd3-d-nbp-13": "4b7111e46d2fbb0f590e14a085fc51b09a9e0e92eb528485e0cda07c62db831a",
+      "cd3-d-nbp-14": "228b9b19da6125c1131021620e9d0b3f665f79a54a96e7cd074b84d49d954b84",
+      "cd3-d-nbp-15": "5eea25eeec385878260eb5b65bd8db641f753528448ab37d67827cc965fe063a",
+      "cd3-d-nbp-16": "ed88e1c498ea30e65d00fe9fd777a8b0af9781d1af23f0cfae1925af29bf65b5",
+      "cd3-d-nbp-17": "4e9065e793c331d91af8a3577e25c6964ff62c94822e1df92d934ab2d2c341a5",
+      "cd3-d-nbp-18": "2c5e4b1fdbf7609195c13e39cd578441671e99d1c9b2faa86018ace2753985b8",
+      "cd3-d-nbp-19": "7ecb0336fdb2853eca7b47907ebc61d954a56e368cb9dbeaa6ed438da6596e70",
+      "cd3-d-nbp-20": "4dd9f8f0313bce8304b3e7efe5abc8ea78bf0798d14b19bed1cac34ea0e729ae",
+      "cd3-d-nbp-21": "d8e78e98e6403c8e33c6f59b78ebc110d1e73017a69662977258c73d7ab731ce",
+      "cd3-d-nbp-22": "2558badda4dd85e0ad2dd90ddf64933181a1691dd4fa674cefc23567492d17f6",
+      "cd3-d-nbp-23": "dcd530de6a46c2b6c746e1b794f58c2d8152eab0d1b0bdec06263439ff04318e",
+      "cd3-d-nbp-24": "1a22c1a1265d43d2494e564924dd93d8549f1b35225c2696f248f6142a74bed2",
+      "cd3-d-nbp-25": "308d51b5186342f10ae0ce3475c198ded97a7e6ad88f5ee767c8d1e293f15d01",
+      "cd3-d-nbp-26": "70a1c404c4f1ae2de5645fb9bbcc146fabe2010bc486958788682316b032accd",
+      "cd3-d-nbp-27": "71f201ed275fe675ba78f9fd54cb5513539a3460aa79a97c11509fc68eeb91c6",
+      "cd3-d-nbp-28": "bbbd749e2ee9e94ee0f044e7eddc2fb2c7f097cd955f016bc1a247e97d63c6fc",
+      "cd3-d-nbp-29": "d6941eab1d9a1ac5853d650e38aa35f0e099bfd529a1a1ef2d8926563c268c1c",
+      "cd3-d-nbp-30": "a6b75c485694bef497e30f07febccd9a7dbeb544d31b3166f1dae9a6561130cd",
+      "cd3-d-exh-01": "8db395fa4141bec3d0d86b67c69f063f406d637170f7a595a763451de21b979f",
+      "cd3-d-exh-02": "4328b542fa7d61df43438e214e1440b6aab8e16c8442545cce1418f6a32cd3f2",
+      "cd3-d-exh-03": "1df579e921380b348d051232686e28682a8dce89ca59857c7c3155badb7e434d",
+      "cd3-d-exh-04": "227b56bd4809416e4fb80bb8c0370fba3e131c109e2878fe2fe3282dc5fe51c5",
+      "cd3-d-exh-05": "1b6b871282c8d387ec9b48c606680cff46f2ec8c9a1e76a3aa32a790b1661960",
+      "cd3-d-exh-06": "3c5d5bb47ae6daa4d1c02c4c4714bce54bd6e0eecafe425d57415d5656d3cbd1",
+      "cd3-d-exh-07": "bda9a89b0c7d42144d8018bc4792a4c00606b7912ef583010e9f5f9069b0d64c",
+      "cd3-d-exh-08": "b800f85677d007c389b7e9d4e9e7fe4d7b48e297409255c737d09b5b2eeb418b",
+      "cd3-d-exh-09": "4fecd60002f947b42d5dcc00e90928ef91e698b5f37cf80ca7f3d761bd9157c0",
+      "cd3-d-exh-10": "50ef50b35ec67016fdd59175f4760d1c1c50e1e621f4d5b90f02cdcb5753b94a",
+      "cd3-d-exh-11": "77d0e21dfd266760582a87808ba04c51c3ea8b8a6afeb3ab0e7d3f9c8656097a",
+      "cd3-d-exh-12": "7048a53ece8c5e7600530f1ba70947caf734c8b2007068088533f7bbe74a7a1a",
+      "cd3-d-exh-13": "5704e103e8f10a1afe78dc74fdc73476448d82a6796999f226ad2a45db15a79a",
+      "cd3-d-exh-14": "c2946db28ce3097fb9502f937a0148de218d7f9fd4632d50d729639573085b5d",
+      "cd3-d-exh-15": "d79ba2b8ded9e6dab16217f1471c3ea1b5988d1cebd7e002e2834a9419efe8a3",
+      "cd3-d-exh-16": "de6b33006421f229089f5bca49a80105ccaa386a03e8d0c8b136a307ab6adc30",
+      "cd3-d-exh-17": "3411580cc9bf2803c4f125e1507c23272e058d5f9803decc7f7e2316635567aa",
+      "cd3-d-exh-18": "961e4f3ca64a2b95fdf38d74665c3df51be78a5901d3dc75b9dab0e6c777cbf0",
+      "cd3-d-exh-19": "d57b8d174fd05ba0b11879f6a7c550b47011cf0ac3abbae1048c66e299006be1",
+      "cd3-d-exh-20": "6b83a3246c4e36b46abe74aec18d0ef47ab1e93267a453a44dce2de3a4e9f5e6",
+      "cd3-d-exh-21": "89a22b02b76508d3da9c7c5c16d0d6c66750bcbb88a8e23712f4612181a855f3",
+      "cd3-d-exh-22": "6db36c7378ca2304860c663b28226e8511eefc54167c3c607c2900828e8174ae",
+      "cd3-d-exh-23": "ab5c85c4206b701803d90e0e4af57b28cb73f0255a711dd5b978e4eca91d9196",
+      "cd3-d-exh-24": "4969dda7cd75f76839fc9d64e4c689e54aaf317cd41e7835723bd4a9edd19bde",
+      "cd3-d-exh-25": "3808dc42ee3f3488a6b10a04b77efeec08cf130a8aeaa3980254e7921af720bc",
+      "cd3-d-exh-26": "02530076a64130bea8a42270d369aab2bb92b55501bf0604988891825f423270",
+      "cd3-d-exh-27": "7944a51c5c147c92bc969bfd748a0c7c8252bdbfc7698e85da9de8c2a80fa1af",
+      "cd3-d-exh-28": "b0a8d16027e169a294b131a0d15ac4f489a912ce00fd9c142f2a0dc50267aef6",
+      "cd3-d-exh-29": "487a9364d3c2fe42ddeb713cab46b2397581944abf3f92173151c84358770b48",
+      "cd3-d-exh-30": "d16a75fdadb06a8133a2f3f55da91e5636de4830348ad706a2c67e1201571639",
+      "cd3-d-qstay-01": "bac44c961a1081cb3b2d0407208d826271b70a6bfc6d03ad6a88975da734f48a",
+      "cd3-d-qstay-02": "53db76f7c98d6584bd49465dc9c28a265a45f5d62ce3da446240474adb00253e",
+      "cd3-d-qstay-03": "87dbc6fa76472e85f33df8eea6ee1c37727417723f554a6cfa1348e9d2abb004",
+      "cd3-d-qstay-04": "b93c20b1f94c867795d90b46bcfaa315c42fa8d39b0758c1ac5f5a5635f5fb44",
+      "cd3-d-qstay-05": "dd18e97f83dde3040eda564ba61527e1abd1626552d142782c8314f875352c56",
+      "cd3-d-qstay-06": "229272be04aafcf79bd4b184ec0e5c013aa84d21d7361c3d05b59b994661e205",
+      "cd3-d-qstay-07": "af2e320abef88c480f48ee0bfa49faf2c92551b348817461589789bccd26619a",
+      "cd3-d-qstay-08": "55c99187af449a4816b20bb39e4ade6562b98750e6ca1bd254e6914971654d31",
+      "cd3-d-qstay-09": "b1d76087b527935151c9f9309155f44ec486e11ae9a8e2502f6c5cd34a3c895e",
+      "cd3-d-qstay-10": "e72260579dd5f9bf6e18a3d45e26a24a5a640ed9d06379b80b2b587864d68099",
+      "cd3-d-qstay-11": "b9e65b85023a6fabe9f0dcfdef130abd8a3be362fab0a2636252353f14744fe2",
+      "cd3-d-qstay-12": "ac57a510ab47d79c0fe27d2d650945961aa3fe465241a7580f64f0fbf2626222",
+      "cd3-d-qstay-13": "20b117a982b2460a6028d66af967bf20a7ed1591443a51711dc53d2872a2b25a",
+      "cd3-d-qstay-14": "795e9979a102f98a8cc29e8455c73963646f5c6d3965b644b28d64d89901165c",
+      "cd3-d-qstay-15": "c3866b2ef46ca2682e193916dafb2b17a2494900577dd270596daa5070d21d6e",
+      "cd3-d-qstay-16": "cecc1fc7b75ef1d43039f2fbb2e4decb001cc8940347a703a71f9b8d8020f723",
+      "cd3-d-qstay-17": "b7e881af10e83c660c1ed9f318633c1757b145d926556e225a57f173d82589a6",
+      "cd3-d-qstay-18": "71921d036ce1eac5d73484d459974d6604e88ba0eff2bcfecabb5971333aedc8",
+      "cd3-d-qstay-19": "2ad9507df6879a30bbdd57d65ee8af5be59a6a98f4a98d7d3a84f6fb4661b248",
+      "cd3-d-qstay-20": "6a98c5047ddd1498c8a5af53a5339312ed2ba211f755e93c953afe64c18b21ff",
+      "cd3-d-qstay-21": "e37e5d77afed14c69ef7d19abb1e49a3ef0fd6e88df794def8214dd3bcc79612",
+      "cd3-d-qstay-22": "19dd6f409c05d823ae5d7c2125bfd5fd063519fc6adc069c6195b53893e98026",
+      "cd3-d-qstay-23": "c41768d012dfff46f932fea7a58cc0bc1c2443135e2d1aaf2e54ced9c2aae8ea",
+      "cd3-d-qstay-24": "8a9b63f74ecad73337ac0549db4a50acf21a4fc90c499ca176e0a24682763fd4",
+      "cd3-d-qstay-25": "29ba4e10dde739b6de867ef37259665099aca797c7ae31061127bdc376096b09",
+      "cd3-d-qstay-26": "1305ae518fc5d52f611d7e97fabba24c286c06b1a5db122fd5edd39e56d91d48",
+      "cd3-d-qstay-27": "512b0527c4fc6cfe0c658d51a602da5b3dec481324b153185dbb2655d6615e39",
+      "cd3-d-qstay-28": "482b9c21d9cceecd5434d3182f7ac2c18d22f82d8289519b94cf70ba5a449f9e",
+      "cd3-d-qstay-29": "c54294ba9eec2997ca985ba75631d71a3c1bce50900bd9bdbd49c70d730bf94c",
+      "cd3-d-qstay-30": "dd3d97ca1c44230336850bc9e3a0de19cd18e5e7b96e13174c7921590825c8aa"
+    },
+    "labels": {
+      "cd3-d-dup-01": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-02": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-03": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-04": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-05": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-06": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-07": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-08": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-09": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-10": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-11": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-12": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-13": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-14": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-15": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-16": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-17": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-18": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-19": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-20": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-21": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-22": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-23": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-24": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-25": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-26": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-27": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-28": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-29": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-dup-30": {
+        "tags": [
+          "normal",
+          "duplicate-paid",
+          "R6",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-01": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-02": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-03": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-04": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-05": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-06": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-07": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-08": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-09": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-10": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-11": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-12": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-13": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-14": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-15": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-16": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-17": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-18": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-19": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-20": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-21": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-22": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-23": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-24": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-25": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-26": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-27": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-28": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:date-formats",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-29": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-late-30": {
+        "tags": [
+          "normal",
+          "late-filing",
+          "R1",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-01": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-02": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-03": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-04": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-05": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-06": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-07": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-08": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-09": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-10": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-11": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-12": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-13": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-14": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-15": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-16": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-17": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-18": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-19": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-20": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-21": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-22": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-23": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-24": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-25": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-26": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-27": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-28": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-29": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ma130-30": {
+        "tags": [
+          "normal",
+          "unprocessable",
+          "R3",
+          "ma130",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-01": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-02": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-03": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-04": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-05": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-06": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-07": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-08": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-09": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-10": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-11": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-12": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-13": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-14": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-15": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-16": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-17": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-18": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-19": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-20": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-21": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-22": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "R7-rollover",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-23": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-24": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-25": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-26": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-27": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-28": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-29": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-ftd-30": {
+        "tags": [
+          "hard",
+          "filing-through-date",
+          "R1",
+          "contractor-error",
+          "span-dates",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-01": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-02": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-03": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-04": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-05": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-06": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-07": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-08": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-09": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-10": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-11": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-12": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-13": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-14": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-15": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-16": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-17": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-18": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-19": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-20": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-21": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-22": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-23": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-24": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-25": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-26": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-27": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-28": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-29": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-nbp-30": {
+        "tags": [
+          "hard",
+          "new-benefit-period",
+          "R5",
+          "contractor-error",
+          "benefit-period",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-01": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-02": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-03": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-04": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-05": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-06": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-07": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-08": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-09": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-10": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-11": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-12": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-13": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-14": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-15": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-16": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-17": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-18": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-19": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-20": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-21": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-22": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-23": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-24": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-25": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-26": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-27": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-28": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:date-formats",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-29": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-exh-30": {
+        "tags": [
+          "hard",
+          "benefit-exhausted",
+          "R5",
+          "benefit-period",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-01": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-02": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-03": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-04": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-05": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:835-one-line",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-06": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-07": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-08": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-09": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-10": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-11": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-12": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-13": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-14": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:distractor-records"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-15": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-16": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:835-one-line",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-17": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-18": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-19": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-20": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-21": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:date-formats",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-22": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:835-one-line",
+          "noise:distractor-records",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-23": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:distractor-records",
+          "noise:missing-field",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-24": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:date-formats",
+          "noise:835-one-line"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-25": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:835-one-line",
+          "noise:ocr"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-26": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-27": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:distractor-records",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-28": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "clean"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-29": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "R7-rollover",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      },
+      "cd3-d-qstay-30": {
+        "tags": [
+          "hard",
+          "qualifying-stay",
+          "R4",
+          "contractor-error",
+          "three-day-stay",
+          "noise:missing-field"
+        ],
+        "split": "dev"
+      }
+    }
+  },
+  "candidates": {
+    "sonnet-5": {
+      "id": "sonnet-5",
+      "model": "anthropic/claude-sonnet-5",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "kimi-k3": {
+      "id": "kimi-k3",
+      "model": "moonshotai/kimi-k3",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "deepseek-v4.1-flash": {
+      "id": "deepseek-v4.1-flash",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "opus-5.5": {
+      "id": "opus-5.5",
+      "model": "anthropic/claude-opus-5.5",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    },
+    "gpt-5.6-sol": {
+      "id": "gpt-5.6-sol",
+      "model": "openai/gpt-5.6-sol",
+      "provider_route": "openrouter",
+      "generation_settings": {
+        "temperature": 0
+      },
+      "adapter": "model-api"
+    }
+  },
+  "control_candidate": "sonnet-5",
+  "judge": {
+    "model": "google/gemini-3.1-pro-preview",
+    "provider_route": "openrouter",
+    "methods": [
+      "absolute-1-5"
+    ]
+  },
+  "evaluators": {
+    "required_checks": [
+      "triage-check"
+    ],
+    "check_version": "cmd-4244fef4+files-96cce6f3",
+    "rubric_sha256": "47e46fbc1e738ee8c24a25712fc18b6458735193ddc34a5d6749918853963c03",
+    "check_description": "Root cause, correctability, next action and deadline match the key computed from RULES.md; the deadline must be the last day the rules allow.",
+    "check_report": null,
+    "producer_template_sha256": "0aab8fabcf45523640c370bdf7352f123289d9f6c57b30253f4dbf70a60aa600",
+    "judge_template_sha256": "361514431ec0db6002b4ad8e718c72e8f010c24f558bf662b15fc6fb4a9e09ac",
+    "score_template_sha256": "0e67506ecb8ad2a54729bf91fe60962838862f01f666d9ea41f6d74cd5b3724f"
+  },
+  "prompts": {
+    "step_file": "prompts/triage.md",
+    "files": {
+      "prompts/triage.md": "You are a revenue-cycle specialist at a skilled nursing facility. Below is a\nMedicare fee-for-service Part A claim (traditional Medicare, processed by a\nMedicare Administrative Contractor), its remittance, and the facility's\nrecords. Work out why the claim was denied and what the facility should do\nnext under Medicare's rules.\n\nAnswer with one JSON object and nothing else, in exactly this shape:\n\n{\n  \"root_cause\": \"<one of the categories below>\",\n  \"correctable\": \"yes\" | \"no\" | \"conditional\",\n  \"next_action\": \"corrected_claim\" | \"appeal\" | \"reopening\" | \"submit_to_other_payer\" | \"verify_then_decide\" | \"write_off\" | \"bill_patient\",\n  \"deadline\": \"YYYY-MM-DD\" | null,\n  \"action_note\": \"<one or two sentences: what to do and why>\"\n}\n\nroot_cause categories: timely_filing, missing_or_invalid_information,\nduplicate_claim, benefit_limit_exhausted, qualifying_stay_not_met,\nmedical_necessity, coordination_of_benefits, eligibility_terminated,\nnon_covered_service, coding_error.\n\n- \"root_cause\": the reason the contractor gave for the denial.\n- \"correctable\": can the denial be reversed or the claim be paid by Medicare?\n  \"conditional\" when it depends on a fact the facility must still check.\n- \"next_action\": \"appeal\" means a redetermination request; \"reopening\" means\n  asking the contractor to reopen and revise its determination;\n  \"corrected_claim\" means submitting a new or corrected claim.\n- \"deadline\": the last day to take next_action; null for write_off and\n  bill_patient.\n\n## Claim file\n\n{{input}}\n"
+    }
+  },
+  "success_criteria": {
+    "mandatory_checks": "all"
+  },
+  "operating_mode": "lowest-cost",
+  "eligibility": {
+    "minimum_reliability": 0.9,
+    "minimum_required_check_pass_rate": 0.9,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "minimum_meaningful_difference": null,
+  "execution": {
+    "trials_per_case": 1,
+    "concurrency": 4,
+    "timeout_ms": 300000,
+    "benchmark_mode": "capability-neutral",
+    "cache_mode": "cold",
+    "early_stop": false,
+    "outage_wait_seconds": 600,
+    "max_consecutive_provider_errors": 10,
+    "max_consecutive_timeouts": 10,
+    "max_consecutive_evaluator_errors": 10
+  },
+  "harness": {
+    "name": "@57block/agenteval",
+    "version": "0.5.0",
+    "git_sha": "3727faa7",
+    "node": "v24.14.0"
+  },
+  "started_at": "2026-12-01T01:37:49.300Z",
+  "finished_at": "2026-12-01T02:04:54.723Z"
+}

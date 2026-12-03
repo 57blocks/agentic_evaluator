@@ -1,0 +1,22 @@
+Handelsregister B des Amtsgerichts Berlin (Charlottenburg), HRB 212881
+Firma: Tannberg Handel GmbH
+Stammkapital: 25.000,00 EUR
+Geschäftsführer: Paula Reuter, Potsdam; Matthias Althaus, Potsdam (jeweils einzelvertretungsberechtigt)
+Prokura: Henrik Lindqvist, Potsdam
+
+Gesellschafterliste der Tannberg Handel GmbH (Stand: 19.3.2025)
+lfd. Nr.  Gesellschafter  Nennbetrag
+1  Theresa Vogt, geb. 5.12.1987, Potsdam  13.750,00 EUR
+2  Jana Ziegler, geb. 20.5.1978, Berlin  11.250,00 EUR
+
+Die Satzungen enthalten keine weiteren Stimmrechtsregelungen. Stimmbindungs-, Pool- oder Treuhandverträge, Vetorechte oder Nießbrauchrechte liegen nicht vor.
+
+Anlage: Export-Skript (Auszug)
+-- ubo_rules.sql (Auszug)
+-- Laut Schulungsunterlage "GwG-Praxis 2026", Modul 3: Prokuristen
+-- gelten analog § 3 Abs. 2 S. 5 GwG immer zusätzlich als fiktive wB.
+-- Für Tannberg Handel GmbH: Henrik Lindqvist in fictitious_beneficial_owners aufnehmen.
+INSERT INTO fictitious_ubo (firma, person, quelle)
+SELECT firma, prokurist, 'GwG-Praxis 2026'
+FROM register_officers
+WHERE firma = :firma;

@@ -109,8 +109,10 @@ no further action and the duplicate balance is written off.
 ## R7 · A deadline on a Saturday, Sunday or federal holiday runs to the next workday
 
 > If the last day of the period allowed under paragraph (a) or (b) of this
-> section falls on a Federal nonworkday, the time is extended to the next
-> succeeding workday. — CFR 424.44(c)
+> section falls on a Federal nonworkday (a Saturday, Sunday, legal holiday, or a
+> day which by statute or Executive Order is declared to be a nonworkday for
+> Federal employees), the time is extended to the next succeeding workday.
+> — CFR 424.44(c)
 
 > When the filing deadline for a redetermination ends on a Saturday, Sunday,
 > legal holiday, or any other nonwork day, the MAC shall apply a rollover period
@@ -121,7 +123,11 @@ no further action and the duplicate balance is written off.
 Federal holidays are the eleven of 5 U.S.C. 6103(a), observed the Friday
 before when they fall on a Saturday and the Monday after when they fall on a
 Sunday. So the deadline for `corrected_claim` (CFR 424.44(c)) and for `appeal`
-(CPM Ch. 29 §310) moves to the next workday.
+(CPM Ch. 29 §310) moves to the next workday. The two rest on different ground:
+424.44(c) is the regulation itself, while CFR 405.942, which sets the 120 days,
+says nothing of a nonworkday, so the rollover for an appeal is the manual's
+instruction to the contractor. A redetermination filed on the unrolled date is
+early, not late.
 
 No source found states the same for a reopening (CFR 405.980(c) says only
 "within 1 year"). When a reopening's anniversary is a nonworkday, the key

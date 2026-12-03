@@ -1,0 +1,79 @@
+{
+  "rule_version": "select-v4",
+  "operating_mode": "lowest-cost",
+  "control_candidate": "sonnet-5",
+  "eligibility": {
+    "minimum_reliability": 0.9,
+    "minimum_required_check_pass_rate": 0.9,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [
+    {
+      "id": "required-check-pass-rate",
+      "description": "required-check pass rate ≥ 0.9",
+      "removed": [
+        {
+          "candidate": "kimi-k3",
+          "reason": "required-check pass rate 0.840 (157/187) < 0.9"
+        }
+      ],
+      "remaining": []
+    },
+    {
+      "id": "reliability",
+      "description": "reliability ≥ 0.9",
+      "removed": [],
+      "remaining": []
+    }
+  ],
+  "eligible": [],
+  "tradeoffs": [
+    {
+      "candidate": "kimi-k3",
+      "eligible": false,
+      "generation_cost_per_success": 0.092321,
+      "p50_ms": 18420,
+      "p95_ms": 144441,
+      "reliability": {
+        "value": 0.839572192513369,
+        "numerator": 157,
+        "denominator": 187
+      },
+      "required_check_pass_rate": {
+        "value": 0.839572192513369,
+        "numerator": 157,
+        "denominator": 187
+      },
+      "task_success_rate": {
+        "value": 0.839572192513369,
+        "numerator": 157,
+        "denominator": 187
+      },
+      "all_trials_pass_rate": {
+        "value": 0.839572192513369,
+        "numerator": 157,
+        "denominator": 187
+      }
+    }
+  ],
+  "chosen": null,
+  "compared_to_control": {
+    "beats_control": null,
+    "reason": "no chosen candidate to compare with control sonnet-5"
+  },
+  "firmness": "needs-review",
+  "firmness_reasons": [],
+  "evidence": null,
+  "reasons": [
+    "no candidate passed eligibility gates"
+  ],
+  "closest": {
+    "candidate": "kimi-k3",
+    "reason": "no candidate passed the gates; the closest is kimi-k3, with required-check pass rate 0.840 (157/187) and reliability 0.840 (157/187)",
+    "gated_by": [
+      "required-check pass rate 0.840 (157/187) < 0.9"
+    ]
+  }
+}
