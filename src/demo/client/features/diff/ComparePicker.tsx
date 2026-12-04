@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { RunView } from "../../../catalog.js";
 import { navigate } from "@/app/routes";
 import { runStamp } from "@/lib/format";
+import { defaultComparison } from "@/lib/runs";
 import { Button } from "@/components/ui/button";
 
 function RunSelect({ label, runs, value, onChange }: { label: string; runs: readonly RunView[]; value: string; onChange: (id: string) => void }) {
@@ -24,10 +25,11 @@ function RunSelect({ label, runs, value, onChange }: { label: string; runs: read
   );
 }
 
-/** `runs` newest first, as the task lists them; the default compares the newest with the one before it. */
+/** `runs` newest first, as the task lists them; the default compares the latest result with the one before it. */
 export function ComparePicker({ runs }: { runs: readonly RunView[] }) {
-  const [before, setBefore] = useState(runs[1]?.id ?? "");
-  const [after, setAfter] = useState(runs[0]?.id ?? "");
+  const first = defaultComparison(runs);
+  const [before, setBefore] = useState(first.before);
+  const [after, setAfter] = useState(first.after);
   if (runs.length < 2) return null;
   return (
     <div className="flex flex-wrap items-end gap-3 border-t border-border pt-3">

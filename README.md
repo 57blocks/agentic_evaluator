@@ -1429,7 +1429,10 @@ rebuilds `report.html` from these files (by run id or path); no number changes.
 change it; `--workspace DIR` to serve another folder, e.g.
 `--workspace datasets` or `--workspace examples` in a clone). The home page lists tasks, their latest verdicts and total spend;
 a task's page shows its runs, its test plan read back from `spec.yaml`, and
-its files; a run's page opens each step's report. From a task's page you can
+its files; a run's page opens each step's report. Runs that were
+combined into another (`agenteval combine`) are folded under the combined run,
+which is listed at the time it was combined; the task's latest verdict is
+read from it, not from a part. From a task's page you can
 also start a run: it first shows the plan and the budget, and runs only after
 you confirm those numbers. Stop the dashboard with Ctrl+C.
 

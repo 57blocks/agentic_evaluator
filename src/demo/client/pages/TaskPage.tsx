@@ -7,6 +7,7 @@
  * meant.
  */
 
+import { Fragment, useState } from "react";
 import { Tag } from "@/components/tag";
 import type { RunView, TaskView } from "../../catalog.js";
 import { navigate } from "@/app/routes";
@@ -26,6 +27,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { cn } from "@/lib/utils";
 import { modeLabel } from "../../../report-copy.js";
 import { isCombined } from "../../spend.js";
+import { groupRuns } from "../../run-groups.js";
 import { SECTION_CARD, SECTION_TITLE } from "@/components/section-style";
 
 /** Whether the steps hand their output to each other, said in words. */
@@ -49,7 +51,99 @@ function ModeCell({ run }: { run: RunView }) {
   );
 }
 
+/** How many runs to read, and how many more are parts of those. */
+function runsLabel(runs: readonly RunView[]): string {
+  const groups = groupRuns(runs);
+  const parts = runs.length - groups.length;
+  return parts === 0 ? String(runs.length) : `${groups.length} · ${parts} more folded under the run that combined them`;
+}
+
+/** `ids` with `id` added, or removed if it was there. */
+function toggled(ids: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+/**
+ * One run. A run other runs were combined into carries the control that
+ * shows them; a run shown that way (`partOf`) is indented and says which run
+ * holds its result, so it is not read as a result of its own.
+ */
+function RunRow({ run, parts = 0, open = false, onToggle, partOf }: {
+  run: RunView;
+  parts?: number;
+  open?: boolean;
+  onToggle?: () => void;
+  partOf?: RunView;
+}) {
+  return (
+    <TableRow className={cn(partOf && "bg-muted/40")}>
+      <TableCell className={cn("font-mono whitespace-nowrap", partOf && "pl-7")}>
+        <span className="flex flex-col items-start gap-0.5">
+          <button
+            type="button"
+            onClick={() => navigate({ view: "run", runId: run.id })}
+            className="underline underline-offset-2"
+          >
+            {runStamp(run)}
+          </button>
+          {partOf && <span className="font-sans text-[11px] text-muted-foreground">combined into {runStamp(partOf)}</span>}
+          {parts > 0 && (
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={onToggle}
+              className="font-sans text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+            >
+              {open ? "▾" : "▸"} {open ? "hide" : "show"} the {parts} run{parts > 1 ? "s" : ""} combined into this one
+            </button>
+          )}
+        </span>
+      </TableCell>
+      <TableCell className="font-mono whitespace-nowrap">
+        {isCombined(run) ? (
+          <span className="flex flex-col text-muted-foreground" title={`combined from ${run.combinedFrom?.join(", ")}`}>
+            <span>{run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}</span>
+            <span className="font-sans text-[11px]">combined · no new spend</span>
+          </span>
+        ) : run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-[13px]"><ModeCell run={run} /></TableCell>
+      <TableCell>
+        <span className="flex flex-wrap items-center gap-1.5">
+          {run.steps.map((s, i) => (
+            <span key={`${s.id}-${i}`} className="flex items-center gap-1.5">
+              {i > 0 && <span className="text-muted-foreground">/</span>}
+              {s.chosen ? (
+                <span className="font-mono text-[13px]">{s.chosen}</span>
+              ) : (
+                <Tag tone={s.firmness === "scorecard" ? "neutral" : "bad"}>{stepPick(s)}</Tag>
+              )}
+            </span>
+          ))}
+        </span>
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-muted-foreground">
+        {run.kind === "workflow" ? "Multi-step" : "Single step"}
+        {run.unfinished && " · unfinished"}
+        {run.synthetic && " · script"}
+      </TableCell>
+      <TableCell className="text-right">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => navigate({ view: "report", runId: run.id, dir: primaryReportDir(run) })}
+        >
+          Report
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function RunsTable({ runs }: { runs: RunView[] }) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (runs.length === 0) {
     return (
       <Empty>
@@ -73,55 +167,11 @@ function RunsTable({ runs }: { runs: RunView[] }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {runs.map((run) => (
-          <TableRow key={run.id}>
-            <TableCell className="font-mono whitespace-nowrap">
-              <button
-                type="button"
-                onClick={() => navigate({ view: "run", runId: run.id })}
-                className="underline underline-offset-2"
-              >
-                {runStamp(run)}
-              </button>
-            </TableCell>
-            <TableCell className="font-mono whitespace-nowrap">
-              {isCombined(run) ? (
-                <span className="flex flex-col text-muted-foreground" title={`combined from ${run.combinedFrom?.join(", ")}`}>
-                  <span>{run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}</span>
-                  <span className="font-sans text-[11px]">combined · no new spend</span>
-                </span>
-              ) : run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-[13px]"><ModeCell run={run} /></TableCell>
-            <TableCell>
-              <span className="flex flex-wrap items-center gap-1.5">
-                {run.steps.map((s, i) => (
-                  <span key={`${s.id}-${i}`} className="flex items-center gap-1.5">
-                    {i > 0 && <span className="text-muted-foreground">/</span>}
-                    {s.chosen ? (
-                      <span className="font-mono text-[13px]">{s.chosen}</span>
-                    ) : (
-                      <Tag tone={s.firmness === "scorecard" ? "neutral" : "bad"}>{stepPick(s)}</Tag>
-                    )}
-                  </span>
-                ))}
-              </span>
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-muted-foreground">
-              {run.kind === "workflow" ? "Multi-step" : "Single step"}
-              {run.unfinished && " · unfinished"}
-              {run.synthetic && " · script"}
-            </TableCell>
-            <TableCell className="text-right">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate({ view: "report", runId: run.id, dir: primaryReportDir(run) })}
-              >
-                Report
-              </Button>
-            </TableCell>
-          </TableRow>
+        {groupRuns(runs).map(({ run, parts }) => (
+          <Fragment key={run.id}>
+            <RunRow run={run} parts={parts.length} open={open.has(run.id)} onToggle={() => setOpen(toggled(open, run.id))} />
+            {open.has(run.id) && parts.map((part) => <RunRow key={part.id} run={part} partOf={run} />)}
+          </Fragment>
         ))}
       </TableBody>
     </Table>
@@ -160,7 +210,7 @@ export function TaskPage({ task, onRunFinished }: { task: TaskView; onRunFinishe
       {!isSnapshot() && <RunPanel run={run} />}
 
       <section aria-label="Runs" className={cn(SECTION_CARD, "flex flex-col gap-3 border border-border bg-card p-4")}>
-        <h2 className={SECTION_TITLE}>Runs ({task.runs.length})</h2>
+        <h2 className={SECTION_TITLE}>Runs ({runsLabel(task.runs)})</h2>
         <div className="overflow-x-auto">
           <RunsTable runs={task.runs} />
         </div>

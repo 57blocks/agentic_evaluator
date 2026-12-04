@@ -15,7 +15,7 @@ import { Tag } from "@/components/tag";
 import type { TaskView } from "../../../catalog.js";
 import { navigate } from "@/app/routes";
 import { NEEDS_REVIEW, NEVER_RAN, SCORECARD_PICK, SELF_CHECK } from "@/lib/copy";
-import { isSmokeTask, latestVerdict, runDate, spendLabel } from "@/lib/format";
+import { isSmokeTask, latestRun, latestVerdict, runDate, spendLabel } from "@/lib/format";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -25,7 +25,7 @@ function TaskRow({ task }: { task: TaskView }) {
   const open = () => navigate({ view: "task", specPath: task.specPath });
   const spend = spendLabel(task);
   const chosen = latestVerdict(task);
-  const latest = task.runs[0];
+  const latest = latestRun(task);
 
   return (
     <TableRow onClick={open} className="cursor-pointer">
