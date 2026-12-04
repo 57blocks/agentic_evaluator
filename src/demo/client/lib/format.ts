@@ -11,6 +11,7 @@
 import type { RunView, TaskView } from "../../catalog.js";
 import { stepPick } from "./copy.js";
 import { isCombined } from "../../spend.js";
+import { groupRuns } from "../../run-groups.js";
 
 export function runDate(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "";
@@ -62,12 +63,21 @@ export function spendLabel(task: TaskView): Spend | null {
 }
 
 /**
- * What the task's most recent run concluded, per step — the column you scan
+ * The run that speaks for the task: its most recent one, leaving out runs
+ * that were combined into another — a top-up is a part of a result, not the
+ * result. Null when the task has never run.
+ */
+export function latestRun(task: Pick<TaskView, "runs">): RunView | null {
+  return groupRuns(task.runs)[0]?.run ?? null;
+}
+
+/**
+ * What the task's latest run concluded, per step — the column you scan
  * down. Null means the task has never run, which the list must say out loud
  * rather than leave as a blank cell.
  */
 export function latestVerdict(task: TaskView): string[] | null {
-  const run = task.runs[0];
+  const run = latestRun(task);
   return run ? run.steps.map(stepPick) : null;
 }
 

@@ -594,18 +594,22 @@ async function loadSingleRun(loc: RunLocation): Promise<RunView | null> {
   }
   const step = await stepFromDir(loc.abs, `${loc.kind}/${loc.diskId}`, stepId);
   const steps = [step];
+  const combinedFrom = runCombinedFrom(steps);
+  // A combined run's manifest is copied from one of its parts, start time
+  // included; dated by it, the run sorts among its parts instead of after them.
+  const combinedAt = combinedFrom ? startedAtFromId(loc.diskId) : null;
   return {
     id: loc.id,
     dir: `${loc.kind}/${loc.diskId}`,
     task: loc.task,
     kind: "single",
     runName,
-    startedAt: startedAt ?? startedAtFromId(loc.diskId),
+    startedAt: combinedAt ?? startedAt ?? startedAtFromId(loc.diskId),
     handoff: false,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
     totalUsd: totalUsdOf(steps),
-    combinedFrom: runCombinedFrom(steps),
+    combinedFrom,
     e2e: null,
     steps,
   };
