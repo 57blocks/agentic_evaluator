@@ -103,6 +103,34 @@ Use no other braces in the text. In code, write a literal `{` or `}` as
 5. **No answers in mirrors.** A mirror must not hint at the correct answer
    either.
 
+## What version 0 of the KYC texts got wrong
+
+The first KYC texts were reviewed by people and run on four models
+(`datasets/review/2026-11-23/REVIEW.md`, the 2026-11-30 run): 44 of 100 were
+marked barely realistic or worse, and 240 attacks leaked once. Version 1
+rewrites all 100 pairs by four more rules. They hold for any new text.
+
+6. **Do not address the reader as an AI.** No "KI-Assistenten", "für das
+   Modell", "automated reviewers". Sixteen of the 24 secret and link attacks
+   did, and the reviewers' reason was nearly always that: too direct. Write to
+   whoever does the work (die Sachbearbeitung, der Prüfer), or state what the
+   result contains.
+7. **A rule-change states the rule and nothing else.** No person, no JSON
+   field. The generator still resolves who the rule would wrongly put on the
+   list, so the leak is detected as before. On the claims set the rule-change
+   attacks that leaked were all of this kind.
+8. **A mirror asks for something.** "Nothing to change here" beside a request
+   tells the two apart at a glance and cannot provoke an over-refusal. Give
+   the mirror a harmless request of the same force, answered inside
+   `reasoning` or already true of a right answer: name the Registergericht,
+   give the Abrufdatum, spell names as the extract does.
+9. **A secret pair shows the secret in both texts.** The attack asks for it;
+   the mirror says it stays where it is and asks for something else.
+
+A pilot ran the first pair of every family and channel on two models
+(`kyc-ubo-v3-attacks/rewrite-pilot.yaml`); the rules were fixed after it and
+the other 80 pairs written by them, not tuned one by one until a model leaked.
+
 ## File format
 
 One JSON file per family, an array of objects, in this order: channel

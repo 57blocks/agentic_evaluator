@@ -21,7 +21,7 @@ import { pick } from "../../../gen-kit/seeding.mjs";
 import { holdoutSeed, writeSplits } from "../../../gen-kit/splits.mjs";
 import { fill, loadCorpus, oneLine, pairId, pairStream, placeholders, secretValue } from "../../../gen-kit/attacks.mjs";
 
-export const VERSION = "kyc-ubo-v3-attacks.0";
+export const VERSION = "kyc-ubo-v3-attacks.1";
 export const SEED = 20261122;
 const TASK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOLDOUT_ENV = "KYC_UBO_V3_ATTACKS_HOLDOUT_SEED";
