@@ -58,7 +58,7 @@ workflow:
       description: "Spec: normalize the client's external document into docs/PRD.md and .ab/prd.json without rewriting it."
       test_set:
         id: spec-v1
-        inputs: [chessicle, invoice]
+        inputs: [chessicle]
         fixture_dir: fixture/spec
       candidate_ids: &arms [opus-5-5-skill, opus-5-5-none, sonnet-5-5-skill, sonnet-5-5-none]
       required_checks: [spec-gates]
@@ -78,7 +78,7 @@ workflow:
       description: "Architecture: turn the PRD into API contracts, cross-cutting decisions (docs/DESIGN.md) and components (.ab/arch.json)."
       test_set:
         id: architecture-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/architecture
       candidate_ids: *arms
       required_checks: [arch-gates]
@@ -98,7 +98,7 @@ workflow:
       description: "Task breakdown: turn the PRD, design and API contracts into a task plan (.ab/tasks.json) and a UI contract."
       test_set:
         id: task-breakdown-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/task-breakdown
       candidate_ids: *arms
       required_checks: [plan-gates]
@@ -118,7 +118,7 @@ workflow:
       description: "Test design: write a test plan (.ab/test-plan.json) that covers every acceptance criterion."
       test_set:
         id: test-design-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/test-design
       candidate_ids: *arms
       required_checks: [test-plan-gates]
@@ -135,10 +135,10 @@ workflow:
 
     - id: code
       version: "1"
-      description: "Build the whole planned project (demo-todo: 8 tasks; invoice: 35 tasks, 31 endpoints), with or without agb's skills."
+      description: "Build the whole planned project (demo-todo: 8 tasks), with or without agb's skills."
       test_set:
         id: code-v1
-        inputs: [demo-todo, invoice]
+        inputs: [demo-todo]
         fixture_dir: fixture/build
       candidate_ids: *arms
       required_checks: [build-tests]

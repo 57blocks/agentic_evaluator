@@ -17,7 +17,7 @@ import type { RunDiff } from "../src/canon/run-diff.js";
 const RUNS = "datasets/tasks/contract-terms-long/runs";
 const SIXTY = path.join(RUNS, "contract-terms-long-2026-11-05T07-46-34-295Z");
 const HUNDRED = path.join(RUNS, "contract-terms-long-2026-11-05T10-10-04-083Z");
-const WORKFLOW = "datasets/tasks/agb-flow/runs/agb-flow-combined-2026-10-15T01-52-24-987Z";
+const WORKFLOW = "datasets/tasks/claim-denials-snf-flow/runs/claim-denials-snf-flow-probe-2026-11-03T09-18-23-124Z";
 
 async function run(argv: string[]): Promise<{ code: number; out: string; err: string }> {
   const io = bufferIo();

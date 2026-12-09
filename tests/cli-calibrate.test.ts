@@ -17,7 +17,7 @@ import type { JudgeCalibration } from "../src/canon/judge-calibration.js";
 const LABELS = "datasets/review/2026-10-22/judge-labels";
 const CLAIMS = "datasets/tasks/claim-denials-snf-v2/runs/claim-denials-snf-v2-combined-2026-10-21T00-51-44-560Z";
 const KYC = "datasets/tasks/kyc-ubo-v2/runs/kyc-ubo-v2-combined-2026-10-21T00-51-45-005Z";
-const WORKFLOW = "datasets/tasks/agb-flow/runs/agb-flow-combined-2026-10-15T01-52-24-987Z";
+const WORKFLOW = "datasets/tasks/claim-denials-snf-flow/runs/claim-denials-snf-flow-probe-2026-11-03T09-18-23-124Z";
 
 async function run(argv: string[]): Promise<{ code: number; out: string }> {
   const io = bufferIo();

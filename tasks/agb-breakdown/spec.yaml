@@ -7,12 +7,8 @@
 #
 #   demo-todo  Team Tasks              PRD 246 lines   adopted plan: 3 domains, 8 tasks
 #   chessicle  AI chess analysis       PRD 617 lines   adopted plan: 7 domains, 37 tasks
-#   invoice    invoice (Chinese)  PRD 1184 lines  adopted plan: 10 domains, 35 tasks
 #
-# invoice wrote design, contracts and plan in one commit (0857da9); its input
-# is that commit with the plan's outputs removed, and its reference is the
-# corrected plan (2c2281d), which split out a domain to break two dependency
-# cycles. references/<input>/ holds each project's adopted plan; check-task
+# references/<input>/ holds each project's adopted plan; check-task
 # confirms the check passes them.
 #
 # Success: .ab/tasks.json parses with at least one task and agb's coverage and
@@ -36,7 +32,7 @@ workflow:
       version: "1"
       test_set:
         id: breakdown-v1
-        inputs: [demo-todo-detail, chessicle-detail, invoice-detail]
+        inputs: [demo-todo-detail, chessicle-detail]
       # Round 2 (2026-10-14): other providers against opus-5.5, round 1's only
       # model to pass all three. opus-5 and sonnet-5 stay declared for reruns.
       candidate_ids: [agb-opus-5-5, agb-fable-5-1, agb-gpt-5-6-sol, agb-deepseek-v4-pro, agb-deepseek-flash,

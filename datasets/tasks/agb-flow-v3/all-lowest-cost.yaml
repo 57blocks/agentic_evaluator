@@ -23,7 +23,7 @@ workflow:
       test_set:
         id: spec-v1
         # demo-todo has no external document: its PRD was generated.
-        inputs: [chessicle, invoice]
+        inputs: [chessicle]
         fixture_dir: fixture/spec
       candidate_ids: &top [opus-5-5, sonnet-5-5, fable-5-2]
       required_checks: [spec-gates]
@@ -43,7 +43,7 @@ workflow:
       description: "Architecture: turn the PRD into API contracts, cross-cutting decisions (docs/DESIGN.md) and components (.ab/arch.json)."
       test_set:
         id: architecture-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/architecture
       candidate_ids: *top
       required_checks: [arch-gates]
@@ -63,7 +63,7 @@ workflow:
       description: "Task breakdown: turn the PRD, design and API contracts into a task plan (.ab/tasks.json) and a UI contract."
       test_set:
         id: task-breakdown-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         # each input is a directory as well as a text: fixture/<input>/
         # is laid into the work dir before the candidate starts.
         fixture_dir: fixture/task-breakdown
@@ -86,7 +86,7 @@ workflow:
       description: "Test design: write a test plan (.ab/test-plan.json) that covers every acceptance criterion of the adopted task plan."
       test_set:
         id: test-design-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/test-design
       candidate_ids: [opus-5-5, sonnet-5-5]
       required_checks: [test-plan-gates]
@@ -104,10 +104,10 @@ workflow:
 
     - id: code
       version: "1"
-      description: "agb stage 5, code: build the whole project from its adopted plan (demo-todo: 8 tasks; invoice: 35 tasks, 31 endpoints)."
+      description: "agb stage 5, code: build the whole project from its adopted plan (demo-todo: 8 tasks)."
       test_set:
         id: code-v1
-        inputs: [demo-todo, invoice]
+        inputs: [demo-todo]
         fixture_dir: ../agb-flow-v3-build/fixture/build
       candidate_ids: [opus-5-5, sonnet-5-5]
       required_checks: [build-tests]

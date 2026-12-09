@@ -31,8 +31,7 @@ agenteval run datasets/tasks/claim-denials-snf-v2 --yes --html   # billed
 The first five are synthetic; `node datasets/tasks/<name>/gen/generate.mjs`
 rebuilds the same files (from a fixed seed, or for coverage-qa-v1 from the
 hand-written items).
-agb-flow's inputs are snapshots of real agb projects (demo-todo, chessicle,
-invoice); `tasks/agb-flow` at the repository root is its working copy.
+agb-flow's inputs are snapshots of real agb projects (demo-todo, chessicle); `tasks/agb-flow` at the repository root is its working copy.
 
 The claim-denials-snf-v2 and kyc-ubo-v2 keys were checked item by item by
 domain reviewers on 2026-10-22: [review/2026-10-22/REVIEW.md](review/2026-10-22/REVIEW.md)

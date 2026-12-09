@@ -1,6 +1,6 @@
 # agb-flow v3, agb stage 5 (code) as one step, the way agb names it: opus and
-# sonnet through agb on both projects (demo-todo, invoice). Same builds as
-# spec.yaml (build-demo-todo / build-invoice), regrouped by agb stage. The
+# sonnet through agb on demo-todo. Same builds as
+# spec.yaml (build-demo-todo), regrouped by agb stage. The
 # agb-vs-bare-claude comparison is not an agb stage: it stays in spec.yaml's
 # build-demo-todo step and its own report.
 #
@@ -12,7 +12,6 @@
 #
 #   build-demo-todo  opus, sonnet through agb; opus, sonnet bare (`claude -p`,
 #                    no agb plugin): agb's orchestration vs none
-#   build-invoice    opus, sonnet through agb
 #
 # Graded by tests the candidate never saw (checks/build-tests.mjs and
 # references/build/_heldout/<input>/): the check passes when the app comes up;
@@ -27,10 +26,10 @@ workflow:
   steps:
     - id: code
       version: "1"
-      description: "agb stage 5, code: build the whole project from its adopted plan (demo-todo: 8 tasks; invoice: 35 tasks, 31 endpoints)."
+      description: "agb stage 5, code: build the whole project from its adopted plan (demo-todo: 8 tasks)."
       test_set:
         id: code-v1
-        inputs: [demo-todo, invoice]
+        inputs: [demo-todo]
         fixture_dir: fixture/build
       candidate_ids: [opus-5-5, sonnet-5-5]
       required_checks: [build-tests]

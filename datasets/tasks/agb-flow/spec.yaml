@@ -19,7 +19,7 @@
 
 protocol_version: "0.3"
 run_name: agb-flow
-description: "Which model should run each step of agb's flow (task breakdown, test design, implementation), and does the per-step best combination beat one model end to end? Each input is a real agb project at the moment that step began (demo-todo, chessicle and invoice for task breakdown and test design; demo-todo tasks for implementation). Every candidate runs the step through the same wrapper; a check grades the work itself, and a judge compares candidates pairwise."
+description: "Which model should run each step of agb's flow (task breakdown, test design, implementation), and does the per-step best combination beat one model end to end? Each input is a real agb project at the moment that step began (demo-todo and chessicle for task breakdown and test design; demo-todo tasks for implementation). Every candidate runs the step through the same wrapper; a check grades the work itself, and a judge compares candidates pairwise."
 # Counts what candidates report spending; past it no new trial starts.
 budget_usd: 600
 
@@ -30,7 +30,7 @@ workflow:
       description: "Task breakdown: turn the PRD, design and API contracts into a task plan (.ab/tasks.json) and a UI contract."
       test_set:
         id: task-breakdown-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         # each input is a directory as well as a text: fixture/<input>/
         # is laid into the work dir before the candidate starts.
         fixture_dir: fixture/task-breakdown
@@ -54,7 +54,7 @@ workflow:
       description: "Test design: write a test plan (.ab/test-plan.json) that covers every acceptance criterion of the adopted task plan."
       test_set:
         id: test-design-v1
-        inputs: [demo-todo, chessicle, invoice]
+        inputs: [demo-todo, chessicle]
         fixture_dir: fixture/test-design
       candidate_ids: *all
       required_checks: [test-plan-gates]
