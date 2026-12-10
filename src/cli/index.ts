@@ -23,6 +23,7 @@ import { cmdLs, LS_HELP } from "./commands/ls.js";
 import { cmdInit, INIT_HELP } from "./commands/init.js";
 import { cmdModels, MODELS_HELP } from "./commands/models.js";
 import { cmdReport, REPORT_HELP } from "./commands/report.js";
+import { cmdSummary, SUMMARY_HELP } from "./commands/summary.js";
 import { cmdDash, DASH_HELP } from "./commands/dash.js";
 import { cmdCheckTask, CHECK_TASK_HELP } from "./commands/check-task.js";
 import { cmdInstallSkill, INSTALL_SKILL_HELP } from "./commands/install-skill.js";
@@ -51,6 +52,7 @@ export const COMMANDS: Record<string, Command> = {
   init: { summary: "create a runnable task to edit", help: INIT_HELP, valued: VALUED, run: cmdInit },
   models: { summary: "are this task's models reachable from here, and at what price", help: MODELS_HELP, valued: VALUED, run: cmdModels },
   report: { summary: "re-render a run's report.html", help: REPORT_HELP, valued: VALUED, run: cmdReport },
+  summary: { summary: "several tasks' runs on one page: each pick, and every trial", help: SUMMARY_HELP, valued: [...VALUED, "out", "title"], run: cmdSummary },
   diff: { summary: "did the conclusion change between two runs, and why", help: DIFF_HELP, valued: VALUED, run: cmdDiff },
   combine: { summary: "build one run from a run and its re-grades and re-runs", help: COMBINE_HELP, valued: VALUED, run: cmdCombine },
   judge: { summary: "judge a finished run again, without generating", help: JUDGE_HELP, valued: VALUED, run: cmdJudge },
