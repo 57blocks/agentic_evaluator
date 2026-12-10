@@ -17,7 +17,8 @@ import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, ty
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
 import { workflowNoVerdictLine, workflowVerdictLine, workflowVerdictTone } from "./report-model.js";
-import { NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED } from "./report-format.js";
+import { fmtDuration, fmtPct, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED } from "./report-format.js";
+import { qualitySeparates, type CandidateMeta, type WorkflowStep } from "./workflow-report-model.js";
 import { FIRMNESS_LABEL, modeLabel } from "./report-copy.js";
 import { aboutOfWorkflow, stepDescriptionsOf, type RunAbout } from "./canon/about.js";
 
@@ -109,7 +110,10 @@ const FIRMNESS_PILL: Record<string, string> = { firm: "pass", directional: "warn
 /** What a step with no pick shows instead of a candidate. */
 const noPick = (s: WorkflowStepRecord): string => (s.firmness === "scorecard" ? SCORECARD_PICK : NO_PICK);
 
-function stepCard(s: WorkflowStepRecord, index: number): string {
+/** What a pick is called where nothing but cost told the candidates apart. */
+const LEVEL_FIELD = "cheapest of a level field";
+
+function stepCard(s: WorkflowStepRecord, index: number, level = false): string {
   const gated = (s.gated ?? []).length > 0 ? s.gated.map((g) => `${g.candidate} (${g.reason})`).join("; ") : "none";
   const link = `<a href="${encodeURIComponent(s.dir)}/report.html">${escapeHtml(s.dir)}/report.html</a>`;
   const cost = s.ledger_total == null ? "—" : usd(s.ledger_total);
@@ -117,17 +121,71 @@ function stepCard(s: WorkflowStepRecord, index: number): string {
     <span class="idx">${index + 1} · ${escapeHtml(s.id)}</span>
     <span class="pick">${s.chosen ? escapeHtml(s.chosen) : noPick(s)}</span>
     <span class="pill ${FIRMNESS_PILL[s.firmness] ?? "warn"}">${escapeHtml(FIRMNESS_LABEL[s.firmness as keyof typeof FIRMNESS_LABEL] ?? s.firmness)}</span>
+    ${level && s.chosen ? `<span class="small">${LEVEL_FIELD}: the candidates are level on quality here</span>` : ""}
     <span class="small">${escapeHtml(modeLabel(s.operating_mode))} · gated out: ${escapeHtml(gated)}</span>
     <span class="small">${plural(s.trials, "trial")} · ${cost} · ${link}</span>
   </div>`;
 }
 
-function renderSteps(record: WorkflowRecord): string {
+function renderSteps(record: WorkflowRecord, level: readonly string[] = []): string {
   const arrow = record.handoff ? '<span class="arrow" aria-hidden="true">→</span>' : "";
-  const cards = record.steps.map(stepCard).join(arrow);
+  const cards = record.steps.map((s, i) => stepCard(s, i, level.includes(s.id))).join(arrow);
   return `<section class="card">
     <h2>${escapeHtml(stepsHeadline(record.steps))} <span class="hint">evaluated independently, not validated as a workflow</span></h2>
     <div class="steps">${cards}</div>
+  </section>`;
+}
+
+/** Two significant digits under a cent, so a cheap model reads $0.0012, not $0.00. */
+const shortUsd = (v: number): string => (v === 0 ? "$0" : v < 0.01 ? `$${v.toPrecision(2)}` : `$${v.toFixed(2)}`);
+
+function matrixCell(step: WorkflowStep, candidate: string, separated: boolean, stepMaxCost: number): string {
+  const row = step.report?.candidates.find((c) => c.id === candidate);
+  if (!row) return `<td class="note">—</td>`;
+  const tries = row.outcomes.success + row.outcomes.failure + row.outcomes.undetermined;
+  const duels = row.record.wins + row.record.losses + row.record.ties;
+  const passed = `${row.outcomes.success}/${tries} passed`;
+  const big = duels > 0 ? `${fmtPct(row.winRate)} <span class="sub">${row.record.wins}–${row.record.losses}–${row.record.ties} duels</span>` : passed;
+  const under = [duels > 0 ? passed : null, row.checkScore === null ? null : `check score ${Math.round(row.checkScore * 100)}%`].filter((p) => p !== null).join(" · ");
+  const cost = row.costPerSuccess != null ? shortUsd(row.costPerSuccess) : row.costObserved ? "no success" : "cost unobserved";
+  const bar = row.costPerSuccess != null && stepMaxCost > 0 ? `<span class="bar"><span style="width:${Math.max(2, Math.round((row.costPerSuccess / stepMaxCost) * 100))}%"></span></span>` : "";
+  const mark = row.gated
+    ? `<span class="pill miss">gated out</span>`
+    : !row.chosen
+      ? ""
+      : separated
+        ? `<span class="pill pass">recommended</span>`
+        : `<span class="pill warn">${LEVEL_FIELD}</span>`;
+  return `<td class="${row.chosen && separated ? "pick" : ""}${row.gated ? " gated" : ""}">
+      <span class="big">${big}</span>
+      ${under === "" ? "" : `<span class="sub">${under}</span>`}
+      <span class="sub nowrap">${bar}${escapeHtml(cost)} · ${fmtDuration(row.p50)}</span>
+      ${mark}
+    </td>`;
+}
+
+/**
+ * Candidates × steps, from each step's own report. A total across steps is
+ * not shown on purpose: a check score, a duel record and a count of passed
+ * trials are not one quantity, and steps are picked one at a time.
+ */
+export function renderMatrix(steps: readonly WorkflowStep[], candidates: readonly CandidateMeta[]): string {
+  if (steps.every((s) => !s.report) || candidates.length === 0) return "";
+  const separated = steps.map(qualitySeparates);
+  const maxCost = steps.map((s) => Math.max(0, ...(s.report?.candidates ?? []).map((c) => c.costPerSuccess ?? 0)));
+  const head = steps.map((s, i) => `<th>${i + 1} · ${escapeHtml(s.id)}${separated[i] ? "" : `<span class="sub">not separated</span>`}</th>`).join("");
+  const rows = candidates
+    .map((c) => `<tr><td class="cand">${escapeHtml(c.id)}<span class="model">${escapeHtml(c.model)}</span></td>${steps.map((s, i) => matrixCell(s, c.id, separated[i]!, maxCost[i]!)).join("")}</tr>`)
+    .join("");
+  const level = steps.filter((_, i) => !separated[i]).map((s) => s.id);
+  return `<section class="card">
+    <h2>Every candidate on every step <span class="hint">${candidates.length} candidates × ${steps.length} steps</span></h2>
+    <div class="table-wrap"><table class="mx">
+      <thead><tr><th>Candidate</th>${head}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="note">On a step a judge compared, the large number is the pairwise win rate (a tie counts as half) with wins–losses–ties; on a step with no judge it is the trials that passed. Below it: the required check's score where it reports one, then the generation cost per success (the bar is relative to the dearest candidate on that step) and the median trial time.</p>
+    <p class="note">There is no total across steps: the numbers are not one quantity, and each step is picked on its own.${level.length > 0 ? ` On ${escapeHtml(level.join(", "))} the candidates are level on passes, check score and duels, so the pick there is the cheapest, not the better one.` : ""}</p>
   </section>`;
 }
 
@@ -200,7 +258,13 @@ function renderAbout(about: RunAbout | null, steps: Array<{ id: string; descript
   </section>`;
 }
 
-export function renderWorkflowReport(record: WorkflowRecord, gaps: string, about: RunAbout | null = null, stepAbouts: Array<{ id: string; description: string }> = []): string {
+export function renderWorkflowReport(
+  record: WorkflowRecord,
+  gaps: string,
+  about: RunAbout | null = null,
+  stepAbouts: Array<{ id: string; description: string }> = [],
+  matrix: { steps: readonly WorkflowStep[]; candidates: readonly CandidateMeta[] } | null = null,
+): string {
   const steps = record.steps.length;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -219,7 +283,8 @@ export function renderWorkflowReport(record: WorkflowRecord, gaps: string, about
   </header>
   ${renderAbout(about, stepAbouts)}
   ${renderVerdict(record)}
-  ${renderSteps(record)}
+  ${renderSteps(record, (matrix?.steps ?? []).filter((s) => s.report && !qualitySeparates(s)).map((s) => s.id))}
+  ${matrix ? renderMatrix(matrix.steps, matrix.candidates) : ""}
   ${renderChain(record)}
   ${renderArms(record)}
   ${renderStepTable(record)}
@@ -281,6 +346,9 @@ export async function writeWorkflowReport(root: string): Promise<string> {
   const out = path.join(root, "report.html");
   const ids = record.steps.map((s) => s.id);
   const about = await aboutOfWorkflow(root, ids);
-  await fs.writeFile(out, renderWorkflowReport(record, gaps, about, await stepDescriptionsOf(root, ids)), "utf-8");
+  // Each step's own report model, read side by side; a step that cannot be read shows a dash.
+  const { buildWorkflowDigest } = await import("./workflow-report-model.js");
+  const matrix = await buildWorkflowDigest(root, record).catch(() => null);
+  await fs.writeFile(out, renderWorkflowReport(record, gaps, about, await stepDescriptionsOf(root, ids), matrix), "utf-8");
   return out;
 }

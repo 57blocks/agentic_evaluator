@@ -251,7 +251,7 @@ export function WorkflowReport({ report, runId, dir }: Props) {
 
       <Verdict report={report} runId={runId} root={dir} />
       {d && <Findings findings={d.findings} />}
-      {d && <Overview steps={d.steps} candidates={d.candidates} />}
+      {d && <Overview steps={d.steps} candidates={d.candidates} unseparated={d.unseparated} />}
       {d?.steps.map((s, i) => <StepSection key={s.id} step={s} index={i} runId={runId} root={dir} colorOf={colorOf} />)}
       <Chain report={report} />
       <Arms report={report} />

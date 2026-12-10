@@ -67,6 +67,8 @@ export interface WorkflowDigest {
   headline: string;
   findings: Finding[];
   advice: AdviceRow[];
+  /** Steps whose candidates the evidence does not tell apart on quality (`qualitySeparates`): a pick there is the cheapest. */
+  unseparated: string[];
 }
 
 const pct = (n: number, d: number): string => (d === 0 ? "—" : `${Math.round((n / d) * 100)}%`);
@@ -165,6 +167,19 @@ function thinSample(steps: readonly WorkflowStep[]): Finding[] {
   }];
 }
 
+/**
+ * Whether the step's evidence tells its candidates apart on quality:
+ * successes, the required check's score, or the judge's duels. Where it does
+ * not, a pick came from cost alone, and the page must not show it as the
+ * better candidate. One candidate, or none, is nothing to separate.
+ */
+export function qualitySeparates(step: WorkflowStep): boolean {
+  const rows = (step.report?.candidates ?? []).filter((c) => !c.gated);
+  if (rows.length < 2) return true;
+  const keys = new Set(rows.map((c) => [c.outcomes.success, c.outcomes.failure, c.checkScore, c.record.wins, c.record.losses, c.record.ties].join("|")));
+  return keys.size > 1;
+}
+
 /** Every cross-step finding, in the order the page shows them. */
 export function workflowFindings(
   steps: readonly WorkflowStep[],
@@ -203,6 +218,7 @@ export async function buildWorkflowDigest(root: string, record: WorkflowRecord):
     totalUsd: record.ledger.total,
     headline: headlineOf(steps),
     findings: workflowFindings(steps, judge, candidates),
+    unseparated: steps.filter((s) => s.report && !qualitySeparates(s)).map((s) => s.id),
     advice: steps.flatMap((s) =>
       s.report
         ? [{

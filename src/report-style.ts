@@ -53,6 +53,7 @@ td.ok{color:var(--ok-fg)}td.bad{color:var(--bad-fg)}
 ul.gaps{margin:0;padding-left:1.1em;font-size:13px;color:var(--ink-2);display:grid;gap:4px}
 details{font-size:13px}summary{cursor:pointer;color:var(--accent);font-weight:500}
 pre{margin:8px 0 0;padding:12px;background:var(--surface-2);border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.55;max-height:420px}
+.mx td{vertical-align:top}.mx td,.mx th{padding:8px 9px}.mx td.cand .model{display:none}.mx td.cand{white-space:nowrap}.mx .nowrap{white-space:nowrap}.mx .bar{margin-right:6px}.mx .big{display:block;font-family:var(--mono);font-weight:600;font-size:14px}.mx .big .sub{display:inline;font-weight:400}.mx td.pick{background:var(--champ);box-shadow:inset 0 3px 0 var(--accent)}.mx td.gated{opacity:.55}.mx .bar{width:48px}.mx th .sub{display:block;font-weight:400;text-transform:none;letter-spacing:0;color:var(--warn-fg)}.mx .pill{margin-top:4px}
 .steps{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.steps .arrow{align-self:center;color:var(--ink-3)}
 .step-card{flex:1 1 200px;min-width:0;display:grid;gap:6px;align-content:start;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
 .step-card.open{border-left:4px solid var(--bad-fg)}.step-card .idx{font-size:12px;color:var(--ink-2);font-weight:500}

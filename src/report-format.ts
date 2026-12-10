@@ -11,6 +11,12 @@ export const fmtCost = (v: number | null | undefined, observed: boolean): string
 export const fmtPct = (v: number | null | undefined): string => (v == null ? "—" : `${v.toFixed(0)}%`);
 export const fmtScore = (v: number | null | undefined): string => (v == null ? "—" : v.toFixed(1));
 export const fmtSec = (ms: number | null | undefined): string => (ms == null ? "—" : `${(ms / 1000).toFixed(1)} s`);
+/** A trial's length at the scale it ran: seconds, minutes, then hours. */
+export function fmtDuration(ms: number | null | undefined): string {
+  if (ms == null) return "—";
+  const s = ms / 1000;
+  return s < 90 ? `${s.toFixed(0)} s` : s < 5400 ? `${(s / 60).toFixed(0)} min` : `${(s / 3600).toFixed(1)} h`;
+}
 /** "1 input", "2 inputs"; a non-numeric count (e.g. "—") keeps the plural. */
 export const plural = (n: number | string, noun: string): string => `${n} ${n === 1 ? noun : `${noun}s`}`;
 export const sha8 = (s: string | null | undefined): string => (s ? s.slice(0, 8) : "—");

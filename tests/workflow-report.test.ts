@@ -81,3 +81,37 @@ test("a same-vendor judge is flagged only where it actually preferred its own", 
   const tied = [step("trd", { fav: "sonnet", sole: false, chosen: "sonnet", rows: [ok("sonnet"), ok("ds")] })];
   assert.deepEqual(workflowFindings(tied, "anthropic/claude-opus", CANDS), []);
 });
+
+type MatrixRow = Row & { gated?: boolean; chosen?: boolean; winRate: number | null; checkScore: number | null; costPerSuccess: number | null; costObserved: boolean; p50: number | null; outcomes: { success: number; failure: number; undetermined: number }; record: { wins: number; losses: number; ties: number } };
+const cell = (id: string, over: Partial<MatrixRow> = {}): MatrixRow => ({
+  ...ok(id), winRate: null, checkScore: 0.9, costPerSuccess: 1, costObserved: true, p50: 60_000,
+  outcomes: { success: 1, failure: 0, undetermined: 0 }, record: { wins: 0, losses: 0, ties: 0 }, ...over,
+});
+
+test("a step whose candidates are level on successes, check score and duels is not separated on quality", async () => {
+  const { qualitySeparates } = await import("../src/workflow-report-model.js");
+  const level = step("test", { chosen: "ds", rows: [cell("sonnet", { costPerSuccess: 8 }), cell("ds", { chosen: true })] });
+  const byScore = step("review", { chosen: "ds", rows: [cell("sonnet", { checkScore: 0.8 }), cell("ds")] });
+  const byJudge = step("ship", { chosen: "ds", rows: [cell("sonnet", { record: { wins: 0, losses: 1, ties: 0 } }), cell("ds", { record: { wins: 1, losses: 0, ties: 0 } })] });
+
+  assert.equal(qualitySeparates(level), false, "cost alone is not quality");
+  assert.equal(qualitySeparates(byScore), true);
+  assert.equal(qualitySeparates(byJudge), true);
+});
+
+test("the workflow page shows every candidate on every step, and says when a pick was on cost alone", async () => {
+  const { renderMatrix } = await import("../src/report-workflow.js");
+  const steps = [
+    step("review", { chosen: "ds", rows: [cell("sonnet", { winRate: 0, record: { wins: 0, losses: 1, ties: 0 } }), cell("ds", { chosen: true, winRate: 100, record: { wins: 1, losses: 0, ties: 0 } })] }),
+    step("test", { chosen: "ds", rows: [cell("sonnet", { costPerSuccess: 8 }), cell("ds", { chosen: true })] }),
+  ];
+
+  const html = renderMatrix(steps, CANDS);
+
+  assert.match(html, /1 · review/);
+  assert.match(html, /2 · test/);
+  assert.match(html, /1–0–0/, "the duel record is in the judged step's cell");
+  assert.equal(html.match(/recommended/g)?.length, 1, "only the step the evidence separated carries a plain recommendation");
+  assert.match(html, /cheapest of a level field/);
+  assert.match(html, /\$8\.00/);
+});

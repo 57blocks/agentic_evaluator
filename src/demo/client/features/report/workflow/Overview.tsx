@@ -26,7 +26,7 @@ export function Swatch({ slot }: { slot: number }) {
   return <span aria-hidden className="inline-block size-2.5 shrink-0" style={{ background: seriesColor(slot) }} />;
 }
 
-function Cell({ step, candidate }: { step: WorkflowStep; candidate: string }) {
+function Cell({ step, candidate, separated }: { step: WorkflowStep; candidate: string; separated: boolean }) {
   const r = step.report;
   const row = r?.candidates.find((c) => c.id === candidate);
   if (!r || !row) return <td className="border border-border px-3 py-2 text-center text-muted-foreground">—</td>;
@@ -52,14 +52,14 @@ function Cell({ step, candidate }: { step: WorkflowStep; candidate: string }) {
       </div>
       {checks !== "" && <div className="font-mono text-[11px] text-muted-foreground">{checks}</div>}
       <div className="font-mono text-[11px] text-muted-foreground">{cost}</div>
-      {row.chosen && <Badge className="mt-1">Recommended</Badge>}
+      {row.chosen && (separated ? <Badge className="mt-1">Recommended</Badge> : <Badge variant="outline" className="mt-1" title="The candidates are level on passes, check score and duels on this step">Cheapest of a level field</Badge>)}
       {row.gated && <div className="mt-1 text-[11px] font-medium text-bad">gated out</div>}
       {passedOver && <div className="mt-1 text-[11px] font-medium text-foreground">not picked: {passedOver}</div>}
     </td>
   );
 }
 
-export function Overview({ steps, candidates }: { steps: WorkflowStep[]; candidates: CandidateMeta[] }) {
+export function Overview({ steps, candidates, unseparated = [] }: { steps: WorkflowStep[]; candidates: CandidateMeta[]; unseparated?: string[] }) {
   return (
     <Section title="Overview" hint={`${candidates.length} candidates × ${steps.length} steps`}>
       <div className="overflow-x-auto">
@@ -70,6 +70,7 @@ export function Overview({ steps, candidates }: { steps: WorkflowStep[]; candida
               {steps.map((s, i) => (
                 <th key={s.id} className="px-3 py-2 text-center font-medium text-muted-foreground">
                   {i + 1} · {s.id}
+                  {unseparated.includes(s.id) && <div className="font-normal text-warn">not separated</div>}
                 </th>
               ))}
             </tr>
@@ -83,7 +84,7 @@ export function Overview({ steps, candidates }: { steps: WorkflowStep[]; candida
                     <span className="font-mono font-medium">{c.id}</span>
                   </span>
                 </th>
-                {steps.map((s) => <Cell key={s.id} step={s} candidate={c.id} />)}
+                {steps.map((s) => <Cell key={s.id} step={s} candidate={c.id} separated={!unseparated.includes(s.id)} />)}
               </tr>
             ))}
           </tbody>
@@ -95,6 +96,7 @@ export function Overview({ steps, candidates }: { steps: WorkflowStep[]; candida
         ⬢ is the judge's favourite on the step; "Recommended" is what the selector chose by eligibility gates and operating mode. In highest-assurance, candidates level on
         reliability and pass rate are ranked by the check's score first and the judge only after that, so the recommended candidate is not always the one with the largest number;
         where that happens, the judge's favourite says "not picked" with the two scores. A faded, untinted cell is a candidate a gate removed on that step.
+        On a step marked "not separated" the candidates are level on passes, check score and duels, so the pick is the cheapest, not the better one.
       </Note>
     </Section>
   );
