@@ -22,6 +22,7 @@ import type {
 } from "./canon/types.js";
 import type { ModelEndpoint } from "./providers/types.js";
 import type { EvaluatorSettings } from "./evaluator-settings.js";
+import type { Pairing } from "./canon/pairing.js";
 
 /** Project tier passed to the real doc agents (PM / TRD). */
 export type EvalTier = "S" | "M" | "L";
@@ -141,6 +142,14 @@ export interface Suite {
    * per-dimension thresholds and returns a wall of 5s.
    */
   judgeMethods?: JudgeMethod[];
+  /**
+   * Which pairs `pairwise-swap` compares (canon/pairing.ts): `judge.pairing`
+   * on the step or `evaluators.judge`. Absent means every pair, as before the
+   * key existed; set only for the other schemes, so an all-pairs suite is
+   * unchanged. Kept on a step that does not run pairwise-swap too, for
+   * `agenteval judge`; read `judgeMethods` before acting on it.
+   */
+  judgePairing?: Pairing;
   /**
    * `evaluators.judge.show`: for command candidates, the files the judge reads
    * (globs relative to the work dir). Every file when omitted.

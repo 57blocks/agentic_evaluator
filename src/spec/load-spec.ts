@@ -27,6 +27,7 @@ import { workspaceForSpec, type Workspace } from "../core/workspace.js";
 import { labelsOfItems, materializeItems, readItems } from "../core/items.js";
 import { referencesCopyFor, restoreAnswerKey } from "../core/answer-key.js";
 import { NO_JUDGE, type Suite } from "../types.js";
+import { defaultSwissRounds, type Pairing, type PairingScheme } from "../canon/pairing.js";
 import type { ReasoningEffort } from "../providers/types.js";
 import { SPEC_SCHEMA } from "./schema.js";
 
@@ -70,9 +71,13 @@ export interface EvalStep {
 export interface StepJudge {
   rubric_file?: string;
   methods?: string[];
+  pairing?: PairingDecl;
   show?: string[];
   dimensions?: string[];
 }
+
+/** `judge.pairing` as written: a scheme name, or the scheme with its reference or rounds. */
+export type PairingDecl = PairingScheme | { scheme: PairingScheme; reference?: string; rounds?: number };
 
 /** Static shape of a validated spec (mirrors SPEC_SCHEMA; kept loose on purpose). */
 export interface EvalSpec {
@@ -115,6 +120,7 @@ export interface EvalSpec {
       model: string;
       rubric_file: string;
       methods?: string[];
+      pairing?: PairingDecl;
       show?: string[];
       generation_settings?: { max_tokens?: number; reasoning_effort?: ReasoningEffort };
     };
@@ -397,6 +403,76 @@ const DEFAULT_LINE_TOLERANCE = 3;
 const ALL_JUDGE_METHODS: JudgeMethod[] = ["pairwise-swap", "absolute-1-5"];
 
 /**
+ * The step's pairing (its own `judge.pairing`, else `evaluators.judge.pairing`),
+ * checked against the step's candidates. All-pairs compiles to nothing, so a
+ * spec that says it explicitly runs and freezes exactly like one that does not;
+ * so does any scheme on a step of two candidates, whose one pair every scheme
+ * compares.
+ *
+ * A reference must be one of the step's candidates; left out, it is
+ * `workflow.control_candidate`. Swiss rounds default to ⌈log₂ n⌉ and may not
+ * exceed n − 1; an inherited count is capped there for a smaller step, one the
+ * step declares itself is refused.
+ *
+ * The pairing is kept on a step that does not run pairwise-swap, for
+ * `agenteval judge` to use on its runs; the manifest records it only where
+ * pairwise-swap ran. An inherited pairing that does not fit such a step (a
+ * reference it lacks) is dropped there rather than refused: nothing on the
+ * step would compare a pair.
+ */
+function pairingOf(spec: EvalSpec, specPath: string, step: EvalStep): Pick<Suite, "judgePairing"> {
+  const own = step.judge?.pairing;
+  const decl = own ?? spec.evaluators.judge?.pairing;
+  if (decl === undefined || !spec.evaluators.judge) return {};
+  // Only a reference this step lacks is forgiven, and only on an inherited
+  // pairing where no pair is compared: every other mistake in the
+  // declaration is refused, or `agenteval judge` would quietly judge every pair.
+  const lenient = own === undefined && !judgeMethodsOf(spec, step.judge).includes("pairwise-swap");
+  const pairing = compilePairing(spec, specPath, step, decl, own !== undefined, lenient);
+  return pairing ? { judgePairing: pairing } : {};
+}
+
+function compilePairing(spec: EvalSpec, specPath: string, step: EvalStep, decl: PairingDecl, own: boolean, lenient: boolean): Pairing | null {
+  const where = own ? `step "${step.id}" judge.pairing` : "evaluators.judge.pairing";
+  const d = typeof decl === "string" ? { scheme: decl } : decl;
+  const n = step.candidate_ids.length;
+  const stray = (key: "reference" | "rounds", scheme: PairingScheme): void => {
+    if (d.scheme !== scheme && d[key] !== undefined) throw specError(specPath, `${where}: ${key} belongs to scheme ${scheme}, not ${d.scheme}`);
+  };
+  stray("reference", "reference");
+  stray("rounds", "swiss");
+  let pairing: Pairing;
+  switch (d.scheme) {
+    case "all-pairs":
+      return null;
+    case "knockout":
+      pairing = { scheme: "knockout" };
+      break;
+    case "reference": {
+      const reference = d.reference ?? spec.workflow.control_candidate;
+      if (!reference) throw specError(specPath, `${where}: scheme reference needs a reference candidate, or a workflow.control_candidate to default to`);
+      if (!step.candidate_ids.includes(reference)) {
+        // A real candidate this step happens not to have; a name no candidate has is a typo, refused.
+        if (lenient && spec.candidates.some((c) => c.id === reference)) return null;
+        throw specError(specPath, `${where}: reference "${reference}"${d.reference ? "" : " (the control candidate)"} is not in step "${step.id}" candidate_ids`);
+      }
+      pairing = { scheme: "reference", reference };
+      break;
+    }
+    case "swiss": {
+      let rounds = d.rounds ?? defaultSwissRounds(n);
+      if (n > 2 && rounds > n - 1) {
+        if (own) throw specError(specPath, `${where}: ${rounds} Swiss rounds for ${n} candidates; at most ${n - 1} (use all-pairs to compare every pair)`);
+        rounds = n - 1;
+      }
+      pairing = { scheme: "swiss", rounds };
+      break;
+    }
+  }
+  return n <= 2 ? null : pairing;
+}
+
+/**
  * Declared methods, or both when the spec is silent.
  *
  * An **absent** `methods` key means the spec has no opinion, and both methods
@@ -562,6 +638,7 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
     ...(spec.evaluators.judge ? { judgeEndpoint: endpointOf(spec.evaluators.judge) } : {}),
     ...judgeSettingsOf(spec),
     judgeMethods: judgeMethodsOf(spec, step.judge),
+    ...pairingOf(spec, specPath, step),
     ...((step.judge?.show ?? spec.evaluators.judge?.show)?.length ? { judgeShow: step.judge?.show ?? spec.evaluators.judge?.show } : {}),
     inputs: [...inputsOf(step)],
     trials: spec.execution.trials_per_case,

@@ -12,6 +12,7 @@
  */
 
 import type { Recommendation } from "./canon/select.js";
+import { isCompleteDesign, type Pairing } from "./canon/pairing.js";
 import type { Rate } from "./canon/rates.js";
 import type { EligibilityThresholds } from "./canon/types.js";
 
@@ -275,13 +276,107 @@ export interface JudgePick {
   disagrees: boolean;
 }
 
+// ── the judge's pairing, as both report renderers word it ────────────────────
+
+/** Who the judge compared, phrased to follow "The judge compared". */
+export function comparedPhrase(pairing: Pairing): string {
+  switch (pairing.scheme) {
+    case "all-pairs":
+      return "every pair of candidates";
+    case "reference":
+      return `each candidate only against the reference ${pairing.reference}`;
+    case "swiss":
+      return `candidates in a ${pairing.rounds}-round Swiss tournament`;
+    case "knockout":
+      return "candidates in a knockout, seeded per input";
+  }
+}
+
+/**
+ * What a step's judging was, as far as the recommendation is concerned: the
+ * operating mode, whether the step is a scorecard (it picks no one), whether
+ * pairwise judging ran (absolute-only judge-preference ranks on the 1–5 mean),
+ * and the pairing (a partial one ranks on the Bradley-Terry score).
+ */
+export interface JudgeContext {
+  operatingMode: string | null;
+  scorecard: boolean;
+  pairwise: boolean;
+  pairing?: Pairing;
+}
+
+/** A step's JudgeContext, from its manifest and evaluation rows. */
+export function judgeContextOf(
+  manifest: { operating_mode: string | null; decision?: string; judge: { pairing?: Pairing } },
+  evaluations: ReadonlyArray<{ evaluator: string }>,
+): JudgeContext {
+  return {
+    operatingMode: manifest.operating_mode,
+    scorecard: manifest.decision === "scorecard",
+    pairwise: evaluations.some((e) => e.evaluator === "pairwise-swap"),
+    ...(manifest.judge.pairing ? { pairing: manifest.judge.pairing } : {}),
+  };
+}
+
+/** What the judge's pairwise standing does in the recommendation, as a sentence with its own subject. */
+export function judgeRole(c: JudgeContext): string {
+  if (c.scorecard) return "This step is a scorecard: it picks no candidate, and the judge's scores are shown for reference.";
+  if (c.operatingMode === "judge-preference") {
+    if (!c.pairwise) return "The pick is ranked on the judge's mean 1–5 score; no pairs were compared.";
+    return c.pairing && !isCompleteDesign(c.pairing)
+      ? "The judge's Bradley-Terry score decides the pick: this step is ranked on the judge's preference."
+      : "The pick is ranked on the judge's pairwise wins, a tie counting as none, so its order can differ from a win rate that counts a tie as half.";
+  }
+  if (c.operatingMode === "highest-assurance" && c.pairwise) {
+    return "The judge's pairwise score only breaks ties between candidates level on the checks.";
+  }
+  return "The judge's scores are for reference only: they do not affect the recommendation.";
+}
+
+/** The same, short enough for a section hint. */
+export function judgeHint(c: JudgeContext): string {
+  if (c.scorecard) return "a scorecard: no pick";
+  if (c.operatingMode === "judge-preference") return c.pairwise ? "the pick is ranked on the judge's pairwise preference" : "the pick is ranked on the mean 1–5 score";
+  if (c.operatingMode === "highest-assurance" && c.pairwise) return "breaks ties between candidates level on the checks";
+  return "not used by the recommendation";
+}
+
+/** What the 1–5 scores do in the recommendation. */
+export function absoluteRole(c: JudgeContext): string {
+  if (c.scorecard) return "This step is a scorecard: these scores are shown for reference.";
+  if (c.operatingMode === "judge-preference") {
+    return c.pairwise ? "Under judge-preference they break ties in the judge's pairwise preference." : "Under judge-preference the pick is ranked on their mean.";
+  }
+  return "These scores do not affect the recommendation.";
+}
+
+/** The note under the candidate table's judge column. */
+export function judgeColumnNote(c: JudgeContext): string {
+  const what = !c.pairwise
+    ? "No pairs were compared, so the judge column is empty."
+    : c.pairing && !isCompleteDesign(c.pairing)
+      ? `The judge compared ${comparedPhrase(c.pairing)}, not every pair, so its column is a Bradley-Terry score: the expected share of wins against the rest of the field, fitted from every verdict on the first successful output per cell, a tie counting half.`
+      : "The judge's win rate uses only the first successful output per cell; a tie counts half.";
+  return `${what} ${judgeRole(c)}`;
+}
+
+/** Added to the per-dimension preference note when the judge compared only some pairs; null otherwise. */
+export function preferencePairingNote(pairing: Pairing | undefined): string | null {
+  if (!pairing || isCompleteDesign(pairing)) return null;
+  return `The judge compared ${comparedPhrase(pairing)}, not every pair, so candidates met different opponents and these per-dimension rates are raw. The rows follow the candidate table's judge score, the Bradley-Terry fit, which allows for that.`;
+}
+
 /** The judge's favourite, always kept apart from the recommendation. */
-export function judgeNote(j: JudgePick | null, chosen: string | null): string {
+export function judgeNote(j: JudgePick | null, chosen: string | null, operatingMode: string | null = null): string {
   if (!j) return "No pairwise comparison was available this run.";
-  if (!j.sole) return "The judge did not separate the candidates: more than one shares the top win rate.";
+  if (!j.sole) return "The judge did not separate the candidates: more than one shares its top score.";
   const record = `${j.wins} W ${j.losses} L ${j.ties} T of ${j.comparisons}`;
   const head = `The judge preferred ${j.candidate} most (${record})`;
-  if (j.disagrees) return `${head}, which differs from the recommendation — the recommendation compares only candidates that pass the required checks, by operating mode, and does not use judge preference.`;
+  if (j.disagrees) {
+    return operatingMode === "judge-preference"
+      ? `${head}, which differs from the recommendation — the recommendation ranks only candidates that pass the eligibility gates, on the judge's wins with a tie counting as none.`
+      : `${head}, which differs from the recommendation — the recommendation compares only candidates that pass the required checks, by operating mode, and does not use judge preference.`;
+  }
   if (chosen === j.candidate) return `${head}, which matches the recommendation.`;
   return `${head}.`;
 }

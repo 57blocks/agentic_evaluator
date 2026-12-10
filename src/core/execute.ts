@@ -47,6 +47,18 @@ import {
 } from "../canon/adapt.js";
 import type { ProducerKind, Suite } from "../types.js";
 
+/**
+ * A step `--candidate` cut to two candidates has one pair, which every scheme
+ * compares: it is all-pairs, as the loader makes a two-candidate step. A
+ * reference left out keeps its pairing, so its pairs are recorded as not judged.
+ */
+export function narrowPairing(s: Suite): Suite {
+  const p = s.judgePairing;
+  if (!p || s.candidates.length > 2 || (p.scheme === "reference" && !s.candidates.includes(p.reference))) return s;
+  const { judgePairing: _dropped, ...rest } = s;
+  return rest;
+}
+
 export async function loadPromptTemplate(
   suite: Suite,
   producer: ProducerKind,
@@ -194,7 +206,7 @@ async function executeSuite(params: {
   params.emit({ type: "phase", step: suite.step, phase: "judging", declared: methods.pairwise });
   const judged = methods.pairwise
     ? await judgeAll(suite, rubric, records, limit, trace.emit, budget, params.emit, halt, params.signal)
-    : { judgements: [], failures: [], skipped: [] };
+    : { judgements: [], failures: [], skipped: [], cut: [] };
   params.emit({ type: "phase", step: suite.step, phase: "scoring", declared: methods.absolute });
   const scored: ScoredRecord[] = [];
   const scoreFailures: TrialFailure[] = [];
@@ -253,6 +265,7 @@ async function executeSuite(params: {
     early_stop: stopper?.result() ?? { enabled: false, stopped: [] },
     halt: halt.state(),
     transport: transportGate.state(),
+    ...(judged.cut.length > 0 ? { pairing_cut: judged.cut } : {}),
     judge_discrimination: judgeDiscrimination(trials),
     evaluation_coverage: evaluationCoverage(evaluations),
   };
@@ -295,6 +308,7 @@ async function executeSuite(params: {
     gated: recommendation.filters.flatMap((f) => f.removed),
     rows: trials,
     candidates: suite.candidates,
+    ...(manifest.judge.pairing ? { pairing: manifest.judge.pairing } : {}),
   });
   return {
     step: suite.step,
@@ -354,6 +368,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
     ? chosenSteps
         .map((s) => ({ ...s, candidates: s.candidates.filter((c) => opts.candidates!.includes(c)) }))
         .filter((s) => s.candidates.length > 0)
+        .map(narrowPairing)
     : chosenSteps;
   const suites = opts.earlyStop ? picked.map((s) => ({ ...s, earlyStop: true })) : picked;
   if (opts.steps || opts.candidates) opts = { ...opts, skipE2e: true };

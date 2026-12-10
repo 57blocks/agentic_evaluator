@@ -90,7 +90,7 @@ export function Overview({ steps, candidates }: { steps: WorkflowStep[]; candida
         </table>
       </div>
       <Note>
-        On a step a judge compared, the large number is the pairwise win rate (a tie counts as half), which only shows who the judge prefers and swings widely on small samples;
+        On a step a judge compared, the large number is the pairwise win rate (a tie counts as half) — or, where the judge compared only some pairs, its Bradley-Terry score — which only shows who the judge prefers and swings widely on small samples;
         on a step with no judge, it is the success count. Underneath: successes, the required check's score where it reports one, and the generation cost per success.
         ⬢ is the judge's favourite on the step; "Recommended" is what the selector chose by eligibility gates and operating mode. In highest-assurance, candidates level on
         reliability and pass rate are ranked by the check's score first and the judge only after that, so the recommended candidate is not always the one with the largest number;

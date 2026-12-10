@@ -104,7 +104,7 @@ function judgeVsChecks(steps: readonly WorkflowStep[]): Finding[] {
     return [{
       tag: s.id,
       title: `The judge preferred ${fav.candidate} most, but it passed only ${pct(row.checkPass, row.checkExecuted)} of required checks`,
-      body: `${fav.candidate} had the highest judge win rate on ${s.id} (${fav.wins} W ${fav.losses} L ${fav.ties} T), `
+      body: `${fav.candidate} had the judge's highest score on ${s.id} (${fav.wins} W ${fav.losses} L ${fav.ties} T), `
         + `yet passed ${row.checkPass}/${row.checkExecuted} required checks — the judge was swayed by output that looked good. `
         + (chosen ? `By the checks, this step recommends ${chosen}.` : r.verdict.firmness === "scorecard" ? "This step is a scorecard and picks no candidate." : "No candidate on this step passes every gate."),
     }];

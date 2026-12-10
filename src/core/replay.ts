@@ -31,11 +31,13 @@ export interface ReplayInput {
   candidates: readonly string[];
   directionality: Directionality;
   trials: readonly TrialRow[];
+  /** summary.json `pairing_cut`: the selector names a cut tournament, so the replay must see it too. */
+  pairingCut?: CanonSummary["pairing_cut"];
 }
 
 function decide(input: ReplayInput, trials: readonly TrialRow[]) {
   const rates = input.candidates.map((c) => ratesFor(c, trials));
-  return { rates, recommendation: recommendFromCanon(input.manifest, { candidates: rates, directionality: input.directionality }, trials) };
+  return { rates, recommendation: recommendFromCanon(input.manifest, { candidates: rates, directionality: input.directionality, ...(input.pairingCut ? { pairing_cut: input.pairingCut } : {}) }, trials) };
 }
 
 export function replayStep(input: ReplayInput): StepReplay {
@@ -67,5 +69,6 @@ export async function replayRunDir(dir: string): Promise<StepReplay> {
     candidates: summary.candidates.map((c) => c.candidate),
     directionality: summary.directionality,
     trials,
+    ...(summary.pairing_cut ? { pairingCut: summary.pairing_cut } : {}),
   });
 }

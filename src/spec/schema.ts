@@ -26,6 +26,27 @@ const MEASURE_REF = {
   ],
 };
 
+/**
+ * Which pairs the pairwise judge compares (canon/pairing.ts): a scheme name,
+ * or an object naming the reference candidate or the Swiss rounds.
+ */
+const PAIRING_SCHEMES = ["all-pairs", "reference", "swiss", "knockout"];
+const PAIRING_SCHEMA = {
+  anyOf: [
+    { type: "string", enum: PAIRING_SCHEMES },
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["scheme"],
+      properties: {
+        scheme: { type: "string", enum: PAIRING_SCHEMES },
+        reference: { type: "string", minLength: 1 },
+        rounds: { type: "integer", minimum: 1 },
+      },
+    },
+  ],
+};
+
 /** Tags under titles, in the order a report lists them. */
 const TAG_GROUPS = {
   type: "array",
@@ -178,6 +199,7 @@ export const SPEC_SCHEMA = {
                 properties: {
                   rubric_file: { type: "string", minLength: 1 },
                   methods: { type: "array", items: { type: "string", enum: ["pairwise-swap", "absolute-1-5"] } },
+                  pairing: PAIRING_SCHEMA,
                   show: { type: "array", items: { type: "string", minLength: 1 } },
                   dimensions: { type: "array", items: { type: "string" } },
                 },
@@ -399,6 +421,7 @@ export const SPEC_SCHEMA = {
               type: "array",
               items: { type: "string", enum: ["pairwise-swap", "absolute-1-5"] },
             },
+            pairing: PAIRING_SCHEMA,
             show: { type: "array", items: { type: "string", minLength: 1 } },
           },
         },

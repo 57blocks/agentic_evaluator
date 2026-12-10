@@ -7,6 +7,7 @@
  */
 
 import { judgeStandings, type JudgeStanding } from "./judge-standings.js";
+import { describePairing, isCompleteDesign, type Pairing } from "./pairing.js";
 import { judgeDiscrimination } from "./discrimination.js";
 import { unevenSampleReason } from "./like-for-like.js";
 import type { TrialRow } from "./rows.js";
@@ -46,7 +47,7 @@ export interface CandidateTradeoff {
   candidate: string;
   eligible: boolean;
   /** Present only in judge-preference runs: what the ranking actually read. */
-  judge?: { win_rate: number | null; wins: number; comparisons: number; absolute_mean: number | null };
+  judge?: { win_rate: number | null; wins: number; comparisons: number; absolute_mean: number | null; bt_score?: number | null };
   generation_cost_per_success: number | null;
   p50_ms: number | null;
   p95_ms: number | null;
@@ -134,6 +135,97 @@ export interface RecommendInput {
    * mean cannot rank anyone. Defaults to true for callers that never scored.
    */
   absoluteDiscriminates?: boolean;
+  /**
+   * How the judge picked its pairs (canon/pairing.ts); all-pairs when absent.
+   * Under any other scheme candidates faced different opponents, so the judge's
+   * standing is ranked on the Bradley-Terry score instead of the raw win rate.
+   */
+  pairing?: Pairing | null;
+  /** Inputs whose tournament a budget stop, halt or cancel cut short (summary.json `pairing_cut`). */
+  pairingCut?: ReadonlyArray<{ input: string; rounds_played: number }>;
+}
+
+/**
+ * Why a pick and runner-up that never met are in that order: the fit when it
+ * separated them, else whatever did (one of them was never judged, or the
+ * tie-breaks: absolute score when it discriminates, then cost, then id order).
+ */
+function neverMet(chosen: string, runnerUp: string, pairing: Pairing, standings: readonly JudgeStanding[]): string {
+  const of = (id: string): number | null => standings.find((s) => s.candidate === id)?.bt_score ?? null;
+  const a = of(chosen);
+  const b = of(runnerUp);
+  const head = `${chosen} and ${runnerUp} were never compared directly (${describePairing(pairing)})`;
+  if (a !== null && b !== null && a !== b) return `${head}: the ranking between them rests on the Bradley-Terry fit, not on a head-to-head verdict`;
+  // Who has no verdict is listed once, by partialPairingGaps.
+  if (a === null || b === null) return `${head}, and at least one of them has no judge verdict at all: the order between them is not the judge's`;
+  return `${head}, and the Bradley-Terry fit does not separate them: the order between them comes from the tie-breaks (absolute score where it discriminates, then cost, then candidate order)`;
+}
+
+/**
+ * Groups of candidates linked by some chain of judge verdicts. Two in
+ * different groups were never compared, even indirectly: the fit orders them
+ * by its prior alone. Happens when runs on different candidates are combined,
+ * or a tournament is cut short.
+ */
+function verdictGroups(trials: readonly TrialRow[]): Map<string, number> {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    while (parent.get(x) !== x) {
+      parent.set(x, parent.get(parent.get(x)!)!);
+      x = parent.get(x)!;
+    }
+    return x;
+  };
+  for (const t of trials) {
+    for (const d of t.judge.pairwise ?? []) {
+      for (const c of [t.candidate, d.vs]) if (!parent.has(c)) parent.set(c, c);
+      parent.set(find(t.candidate), find(d.vs));
+    }
+  }
+  const roots = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const c of parent.keys()) {
+    const r = find(c);
+    if (!roots.has(r)) roots.set(r, roots.size);
+    out.set(c, roots.get(r)!);
+  }
+  return out;
+}
+
+/** What a partial pairing left the judge unable to say about the eligible field. */
+function partialPairingGaps(
+  chosen: string,
+  runnerUp: string | undefined,
+  eligible: readonly string[],
+  standings: readonly JudgeStanding[],
+  trials: readonly TrialRow[],
+  pairingCut: ReadonlyArray<{ input: string; rounds_played: number }>,
+): string[] {
+  const out: string[] = [];
+  if (pairingCut.length > 0) {
+    out.push(`the judge's tournament was cut short on ${pairingCut.length} input(s) (budget, halt or cancel): later rounds were never played there, so the standing reflects only the rounds that were`);
+  }
+  const compared = new Set(standings.filter((s) => s.comparisons > 0).map((s) => s.candidate));
+  const unjudged = eligible.filter((c) => !compared.has(c));
+  if (unjudged.length > 0) {
+    out.push(`${unjudged.join(", ")} ${unjudged.length === 1 ? "is" : "are"} eligible but ${unjudged.length === 1 ? "was" : "were"} never compared by the judge, so the ranking cannot place ${unjudged.length === 1 ? "it" : "them"}`);
+  }
+  const groups = verdictGroups(trials);
+  if (runnerUp !== undefined && groups.has(chosen) && groups.has(runnerUp) && groups.get(chosen) !== groups.get(runnerUp)) {
+    out.push(`no chain of judge verdicts links ${chosen} with ${runnerUp}: the order between them comes from the fit's prior, not from the judge`);
+  }
+  return out;
+}
+
+/**
+ * The judge's ranking value: the raw rate when every pair was compared, the
+ * Bradley-Terry score otherwise. `raw` picks which raw rate (judge-preference
+ * counts a tie as a loss, highest-assurance as half), so all-pairs runs rank
+ * exactly as they always did.
+ */
+function judgeValue(s: JudgeStanding | undefined, pairing: Pairing | null | undefined, raw: (s: JudgeStanding) => number | null): number | null {
+  if (!s || s.comparisons === 0) return null;
+  return isCompleteDesign(pairing) ? raw(s) : s.bt_score ?? null;
 }
 
 /** No gate applied: what a scorecard step freezes. */
@@ -357,8 +449,8 @@ function pickFastest(
 }
 
 /** The judge's pairwise score as the report shows it: (wins + ties/2) / comparisons. Null when never compared. */
-function pairwiseScore(s: JudgeStanding | undefined): number | null {
-  return s && s.comparisons > 0 ? (s.wins + s.ties / 2) / s.comparisons : null;
+function pairwiseScore(s: JudgeStanding | undefined, pairing?: Pairing | null): number | null {
+  return judgeValue(s, pairing, (x) => (x.wins + x.ties / 2) / x.comparisons);
 }
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
@@ -398,6 +490,7 @@ function pickHighestAssurance(
   control: string | null,
   standings: readonly JudgeStanding[],
   mmd: number | null,
+  pairing?: Pairing | null,
 ): Pick {
   if (eligible.length === 0) {
     return { chosen: null, reason: "no eligible candidates" };
@@ -408,7 +501,7 @@ function pickHighestAssurance(
     : "";
   const tol = share ?? 0;
   const within = tol > 0 ? ` (within the minimum meaningful difference ${tol})` : "";
-  const judged = new Map(standings.map((s) => [s.candidate, pairwiseScore(s)]));
+  const judged = new Map(standings.map((s) => [s.candidate, pairwiseScore(s, pairing)]));
   const scoreOf = (c: CandidateRates): number | null => c.required_check_score ?? null;
   const byJudgeThenCost = (a: CandidateRates, b: CandidateRates): number => {
     const ja = judged.get(a.candidate) ?? null;
@@ -457,7 +550,7 @@ function pickHighestAssurance(
     const jNext = judged.get(next.candidate) ?? null;
     const byJudge = jBest !== null && jNext !== null && jBest !== jNext;
     breaker = afterScore + scoresEqualWithin + (byJudge
-      ? `the judge's pairwise score (${best.candidate} ${pct(jBest as number)}, next ${next.candidate} ${pct(jNext as number)})`
+      ? `the judge's ${isCompleteDesign(pairing) ? "pairwise" : "Bradley-Terry"} score (${best.candidate} ${pct(jBest as number)}, next ${next.candidate} ${pct(jNext as number)})`
       : `generation cost per success, the judge not separating them${jBest === null ? " (no pairwise judging)" : ""}`);
   }
   return {
@@ -478,8 +571,10 @@ function pickJudgePreference(
   control: string | null,
   /** False when every candidate got the same absolute score; then it cannot rank. */
   absoluteDiscriminates: boolean,
+  pairing?: Pairing | null,
 ): Pick {
   const byCandidate = new Map(standings.map((s) => [s.candidate, s]));
+  const rankOf = (id: string): number | null => judgeValue(byCandidate.get(id), pairing, (x) => x.win_rate);
   const judged = eligible.filter((c) => {
     const s = byCandidate.get(c.candidate);
     return s !== undefined && (s.comparisons > 0 || s.absolute_scored > 0);
@@ -490,7 +585,7 @@ function pickJudgePreference(
   const ranked = [...judged].sort((a, b) => {
     const sa = byCandidate.get(a.candidate)!;
     const sb = byCandidate.get(b.candidate)!;
-    const win = (sb.win_rate ?? -1) - (sa.win_rate ?? -1);
+    const win = (rankOf(b.candidate) ?? -1) - (rankOf(a.candidate) ?? -1);
     if (win !== 0) return win;
     const abs = absoluteDiscriminates ? (sb.absolute_mean ?? -1) - (sa.absolute_mean ?? -1) : 0;
     if (abs !== 0) return abs;
@@ -522,7 +617,7 @@ function pickJudgePreference(
   // Every comparison a tie and no usable scale: the judge did not separate
   // them, and picking on id order would dress an arbitrary choice as a verdict.
   const separated =
-    new Set(judged.map((c) => byCandidate.get(c.candidate)!.win_rate ?? -1)).size > 1;
+    new Set(judged.map((c) => rankOf(c.candidate) ?? -1)).size > 1;
   if (judged.length > 1 && !separated && !absoluteDiscriminates) {
     return {
       chosen: null,
@@ -533,7 +628,9 @@ function pickJudgePreference(
   return {
     chosen: best.candidate,
     runnerUp: ranked[1]?.candidate,
-    reason: `highest judge preference: ${s.wins}–${s.losses}–${s.ties} over ${s.comparisons} comparison(s), ${absolute}. This ranks one model's opinion, not measured task success.`,
+    reason: isCompleteDesign(pairing)
+      ? `highest judge preference: ${s.wins}–${s.losses}–${s.ties} over ${s.comparisons} comparison(s), ${absolute}. This ranks one model's opinion, not measured task success.`
+      : `highest judge preference: Bradley-Terry score ${s.bt_score === null || s.bt_score === undefined ? "n/a" : pct(s.bt_score)} from ${s.wins}–${s.losses}–${s.ties} over ${s.comparisons} comparison(s) (${describePairing(pairing)}), ${absolute}. This ranks one model's opinion, not measured task success.`,
   };
 }
 
@@ -544,6 +641,7 @@ function pickForMode(
   mmd: number | null,
   standings: readonly JudgeStanding[],
   absoluteDiscriminates: boolean,
+  pairing?: Pairing | null,
 ): Pick {
   switch (mode) {
     case "lowest-cost":
@@ -551,9 +649,9 @@ function pickForMode(
     case "fastest-within-cost-ceiling":
       return pickFastest(eligible, control, mmd);
     case "highest-assurance":
-      return pickHighestAssurance(eligible, control, standings, mmd);
+      return pickHighestAssurance(eligible, control, standings, mmd, pairing);
     case "judge-preference":
-      return pickJudgePreference(eligible, standings, control, absoluteDiscriminates);
+      return pickJudgePreference(eligible, standings, control, absoluteDiscriminates, pairing);
   }
 }
 
@@ -723,6 +821,7 @@ export function recommend(input: RecommendInput): Recommendation {
       input.mmd,
       input.judge ?? [],
       input.absoluteDiscriminates ?? true,
+      input.pairing,
     );
     chosen = pick.chosen;
     runnerUp = pick.runnerUp;
@@ -752,6 +851,12 @@ export function recommend(input: RecommendInput): Recommendation {
         : "judge-preference: the ranking rests on the judge model, not on the required checks",
       ...input.directionality.reasons,
       ...unevenReasons,
+      ...(versus === null && runnerUp !== undefined && !isCompleteDesign(input.pairing)
+        ? [neverMet(chosen, runnerUp, input.pairing!, input.judge ?? [])]
+        : []),
+      ...(isCompleteDesign(input.pairing)
+        ? []
+        : partialPairingGaps(chosen, runnerUp, eligible, input.judge ?? [], input.trials ?? [], input.pairingCut ?? [])),
       ...(versus === null || (versus.significant && versus.a_better > versus.b_better)
         ? []
         : [
@@ -777,6 +882,7 @@ export function recommend(input: RecommendInput): Recommendation {
             wins: standingOf.get(c.candidate)!.wins,
             comparisons: standingOf.get(c.candidate)!.comparisons,
             absolute_mean: standingOf.get(c.candidate)!.absolute_mean,
+            ...(isCompleteDesign(input.pairing) ? {} : { bt_score: standingOf.get(c.candidate)!.bt_score ?? null }),
           },
         }
       : {}),
@@ -918,8 +1024,9 @@ export function recommendFromCanon(
     evaluators: { required_checks: string[] };
     eligibility?: EligibilityThresholds;
     decision?: "scorecard";
+    judge?: { pairing?: Pairing };
   },
-  summary: { candidates: CandidateRates[]; directionality: Directionality },
+  summary: { candidates: CandidateRates[]; directionality: Directionality; pairing_cut?: ReadonlyArray<{ input: string; rounds_played: number }> },
   /** Judge standings are derived from the trial rows; only judge-preference reads them. */
   trials: readonly TrialRow[] = [],
 ): Recommendation {
@@ -939,6 +1046,8 @@ export function recommendFromCanon(
     trials,
     judge: judgeStandings(trials),
     absoluteDiscriminates: judgeDiscrimination(trials).discriminates,
+    pairing: manifest.judge?.pairing ?? null,
+    ...(summary.pairing_cut?.length ? { pairingCut: summary.pairing_cut } : {}),
     operatingMode: manifest.operating_mode,
     controlCandidate: manifest.control_candidate,
     requiredChecks: manifest.evaluators.required_checks,

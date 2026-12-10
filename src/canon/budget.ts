@@ -49,6 +49,20 @@ export class BudgetGuard {
     return round(this.spent);
   }
 
+  /** True once spend has reached the limit, whether or not anything was refused yet. Read-only. */
+  get exhausted(): boolean {
+    return this.limitUsd !== undefined && this.spent >= this.limitUsd;
+  }
+
+  /**
+   * The limit stopped work that was never offered to `allows` (a tournament's
+   * unscheduled rounds): the run is marked stopped early, and nothing is
+   * counted as skipped, since nobody knows how much was.
+   */
+  markStopped(): void {
+    if (this.exhausted) this.stopped = true;
+  }
+
   get stoppedEarly(): boolean {
     return this.stopped;
   }

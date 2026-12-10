@@ -26,6 +26,7 @@ import { judgeDiscrimination, saturationGap, type JudgeDiscrimination } from "./
 import { itemGaps, itemStats } from "./item-stats.js";
 import { earlyStopGaps, type EarlyStopRecord } from "./early-stop.js";
 import type { TraceIntegrity } from "./trace.js";
+import { describePairing, isCompleteDesign, type Pairing } from "./pairing.js";
 
 export interface CanonSummary {
   run: string;
@@ -44,6 +45,8 @@ export interface CanonSummary {
   halt?: HaltState;
   /** How long calls waited at the outage gate (transport-gate.ts). Absent before it existed. */
   transport?: TransportGateState;
+  /** Tournaments a budget stop, halt or cancel cut short (core/pairing-run.ts); absent when none was. */
+  pairing_cut?: Array<{ input: string; rounds_played: number }>;
   evaluation_coverage: {
     evaluator: string;
     version: string;
@@ -133,6 +136,10 @@ export function buildGaps(
   tracing: readonly string[] = [],
   halt?: HaltState,
   transport?: TransportGateState,
+  /** Which pairs pairwise-swap compared; absent means every pair. */
+  pairing?: Pairing,
+  /** Tournaments stopped with rounds left to play. */
+  pairingCut: ReadonlyArray<{ input: string; rounds_played: number }> = [],
 ): string {
   const lines: string[] = [
     "# GAPS — fields the protocol wants that this run did not observe",
@@ -199,6 +206,16 @@ export function buildGaps(
   if (saturation !== null) lines.push(saturation);
   lines.push(...itemGaps(itemStats(trials)));
   lines.push("- pairwise judging uses only the first successful output per (candidate, input); repeated trials feed absolute scores only. The selector reads the pairwise score only to rank judge-preference, and to break a tie on assurance in highest-assurance.");
+  if (pairing && !isCompleteDesign(pairing) && (!judgeMethods || judgeMethods.includes("pairwise-swap"))) {
+    lines.push(
+      `- pairwise pairing: **${describePairing(pairing)}**, not every pair. Candidates faced different opponents, so the judge's standing is a Bradley-Terry score (expected share against the field, fitted from every verdict, a tie counting half) rather than a raw win rate; two candidates that never met are ranked by the fit, not by a head-to-head verdict.${pairing.scheme === "swiss" || pairing.scheme === "knockout" ? " A candidate with no output on an input sits that input's tournament out." : ""}${pairing.scheme === "knockout" ? " A tied or failed knockout match sends the higher seed through (seeding is shuffled per input), so a judge that often splits on the order swap turns many matches into seed draws. A knockout identifies a winner; below the final its order says little, since most candidates were compared with one or two others." : ""}${pairing.scheme === "swiss" ? " A pair the Swiss pairing could only have met again is not judged: the two sit that round out." : ""}`,
+    );
+  }
+  if (pairingCut.length > 0) {
+    lines.push(
+      `- pairwise tournament **cut short** on ${pairingCut.length} input(s): ${pairingCut.map((c) => `${c.input} after ${c.rounds_played} round(s)`).join(", ")}. Judging stopped (budget, halt or cancel) with rounds left to play; those rounds were never scheduled, so their matches have no not_evaluated row and are not in the budget's skip count.`,
+    );
+  }
   lines.push("- statistical uncertainty: the chosen candidate's gated rates carry Wilson 95% intervals, and a highest-assurance pick must beat the runner-up on an exact sign test over inputs (recommendation.json `evidence`). Inputs generated from one template are still treated as independent, which overstates certainty when they share a template.");
   return lines.join("\n") + "\n";
 }
@@ -220,6 +237,8 @@ export function gapsFor(bundle: { manifest: RunManifest; trials: readonly TrialR
       .map(([id]) => id),
     bundle.summary.halt,
     bundle.summary.transport,
+    bundle.manifest.judge.pairing,
+    bundle.summary.pairing_cut ?? [],
   );
 }
 

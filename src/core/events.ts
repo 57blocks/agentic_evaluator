@@ -21,6 +21,7 @@ import type { HaltReason, HaltSkipReason } from "../canon/halt.js";
 import type { TrialRow } from "../canon/rows.js";
 import type { FirmnessEvidence } from "../canon/select.js";
 import type { StoppedCandidate } from "../canon/early-stop.js";
+import type { Pairing } from "../canon/pairing.js";
 
 /** Counts a step will incur — what `plan()` returns, and what a preview prints. */
 export interface StepPlan {
@@ -35,6 +36,8 @@ export interface StepPlan {
   pairs: number;
   /** Judge calls, two per pair (each order). */
   judgeCalls: number;
+  /** Which pairs are judged (canon/pairing.ts); absent when every pair is. */
+  pairing?: Pairing;
   /** Absolute-scoring calls; 0 when the method is not declared. */
   scoreCalls: number;
   judge: string;
@@ -146,6 +149,8 @@ export type RunEvent =
       /** Every trial row, so a renderer can build its own table. */
       rows: readonly TrialRow[];
       candidates: readonly string[];
+      /** Which pairs the judge compared, when not every pair (canon/pairing.ts). */
+      pairing?: Pairing;
     }
   | { type: "e2e.arm.start"; armId: string; assignment: Record<string, string> }
   | {

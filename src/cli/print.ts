@@ -10,13 +10,17 @@ import { SCORECARD_PICK } from "../report-format.js";
 import type { RunEvent, RunEventSink, StepPlan } from "../core/events.js";
 import { summaryLines } from "./summary.js";
 import { haltCause } from "../canon/halt.js";
+import { describePairing } from "../canon/pairing.js";
 
 function usd(n: number, places = 4): string {
   return `$${n.toFixed(places)}`;
 }
 
 function planLines(p: StepPlan): string[] {
-  const pairwise = p.pairs > 0 ? `${p.pairs} pairs (${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
+  const scheme = p.pairing ? `, ${describePairing(p.pairing)}` : "";
+  // A tournament's count is a ceiling: rematches are skipped, absent outputs sit out.
+  const upTo = p.pairing && p.pairing.scheme !== "reference" ? "up to " : "";
+  const pairwise = p.pairs > 0 ? `${upTo}${p.pairs} pairs${scheme} (${upTo}${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
   const absolute = p.scoreCalls > 0 ? `${p.scoreCalls} calls` : "off";
   return [
     `\n▶ ${p.suiteId} / ${p.step} [${p.producer}] — ${p.candidates} candidates × ${p.inputs} inputs × ${p.trials} trials`,
@@ -109,6 +113,7 @@ export function formatEvent(e: RunEvent): string[] {
           gated: e.gated,
           ledgerTotal: e.ledgerTotal,
           ledgerSource: e.ledgerSource,
+          pairing: e.pairing,
         }),
         `✔ ${e.dir}/ — ${e.trials} trials, ${e.evaluations} evaluator rows, ${e.traceEvents} trace events, ledger total ${usd(e.ledgerTotal)} (${e.ledgerSource}), ${e.firmness === "scorecard" ? SCORECARD_PICK : `recommend ${e.chosen ?? (e.closest ? `none, closest ${e.closest}` : "none")} (${e.firmness})`}${e.html ? ", report.html" : ""}`,
       ];

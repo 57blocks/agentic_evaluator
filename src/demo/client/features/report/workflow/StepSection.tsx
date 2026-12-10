@@ -121,7 +121,7 @@ export function StepSection({ step, index, runId, root, colorOf }: Props) {
             <TableHead>Candidate</TableHead>
             <TableHead className="text-right">Absolute /5</TableHead>
             <TableHead className="text-right">Record W-L-T</TableHead>
-            <TableHead className="text-right">Win rate</TableHead>
+            <TableHead className="text-right">{r.judgePairing ? "Judge score (Bradley-Terry)" : "Win rate"}</TableHead>
             <TableHead className="text-right">Required check</TableHead>
             <TableHead className="text-right">Completed</TableHead>
             <TableHead className="text-right">Cost per success</TableHead>

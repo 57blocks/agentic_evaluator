@@ -22,6 +22,8 @@ import { CHECK_SCORE_BREAKER, type Recommendation } from "./canon/select.js";
 import type { E2eValidation } from "./canon/e2e.js";
 import { lineDiff, type DiffLine } from "./report-diff.js";
 import { fillTemplate } from "./prompt-template.js";
+import { judgeStandings } from "./canon/judge-standings.js";
+import { describePairing, isCompleteDesign } from "./canon/pairing.js";
 export { SIDE_BY_SIDE_MAX_INPUTS, sideBySideOf, type SideBySideRow } from "./report-side-by-side.js";
 import type { RunPromptsAbout } from "./canon/about.js";
 import { itemStats } from "./canon/item-stats.js";
@@ -45,7 +47,7 @@ import type { RunAbout } from "./canon/about.js";
 import type { CandidateDef } from "./canon/types.js";
 import { NO_JUDGE } from "./types.js";
 import {
-  FIRMNESS_LABEL, firmnessNote, gateRows, judgeNote, modeLabel, nameOutputs, recommendationSentence, type GateRow,
+  FIRMNESS_LABEL, firmnessNote, gateRows, judgeColumnNote, judgeContextOf, judgeNote, type JudgeContext, modeLabel, preferencePairingNote, nameOutputs, recommendationSentence, type GateRow,
 } from "./report-copy.js";
 
 export { fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, sha8, stateTone } from "./report-format.js";
@@ -208,13 +210,32 @@ export function verdictWhy(b: RunBundle): string | null {
 }
 
 /**
+ * The judge's Bradley-Terry score per candidate (0–100), when the run's
+ * pairing did not compare every pair; null under all-pairs, where the raw rate
+ * is fair. Read from the same standings the selector ranks on
+ * (canon/judge-standings.ts, over the trial rows), so the page and the pick
+ * cannot disagree on who the judge put ahead.
+ */
+export function judgeFit(b: RunBundle): Map<string, number> | null {
+  if (isCompleteDesign(b.manifest.judge.pairing)) return null;
+  return new Map(
+    judgeStandings(b.trials)
+      .filter((s) => s.bt_score !== null && s.bt_score !== undefined)
+      .map((s) => [s.candidate, s.bt_score! * 100]),
+  );
+}
+
+/**
  * A candidate's pairwise record, counted from the same evaluation rows the
  * win rate is: wins, losses and ties, where a tie is a duel whose two orders
- * disagreed. `rate` counts a tie as half, so 3–0–3 is always 75%.
+ * disagreed. `rate` counts a tie as half, so 3–0–3 is always 75% — unless
+ * `fit` is given (a partial pairing, `judgeFit`): the rate is then the
+ * candidate's Bradley-Terry score.
  */
 export function duelRecord(
   candidate: string,
   rows: readonly EvaluationRow[],
+  fit: ReadonlyMap<string, number> | null = null,
 ): { wins: number; losses: number; ties: number; comparisons: number; rate: number | null } {
   let wins = 0;
   let losses = 0;
@@ -229,7 +250,8 @@ export function duelRecord(
     else losses += 1;
   }
   const comparisons = wins + losses + ties;
-  return { wins, losses, ties, comparisons, rate: comparisons > 0 ? ((wins + ties / 2) / comparisons) * 100 : null };
+  const raw = comparisons > 0 ? ((wins + ties / 2) / comparisons) * 100 : null;
+  return { wins, losses, ties, comparisons, rate: fit && comparisons > 0 ? fit.get(candidate) ?? raw : raw };
 }
 
 function costFloor(costPerSuccess: number | null, own: readonly TrialRow[], successes: number): number | null {
@@ -239,12 +261,13 @@ function costFloor(costPerSuccess: number | null, own: readonly TrialRow[], succ
 }
 
 export function candidateViews(b: RunBundle): CandidateView[] {
+  const fit = judgeFit(b);
   return b.summary.candidates.map((c) => {
     const own = b.trials.filter((t) => t.candidate === c.candidate);
     const def = b.manifest.candidates[c.candidate];
     const deployments = [...new Set(own.map((t) => t.deployment_ref).filter((d): d is string => d !== null))];
     const abs = own.map((t) => t.judge.absolute_overall).filter((v): v is number => v !== null);
-    const duel = duelRecord(c.candidate, b.evaluations);
+    const duel = duelRecord(c.candidate, b.evaluations, fit);
     const attempts = Object.values(c.completion_states).reduce((n, k) => n + k, 0);
     return {
       id: c.candidate,
@@ -299,7 +322,7 @@ export interface JudgeFavourite {
 }
 
 /**
- * The judge's top pick by win rate, or null when nothing was compared — or
+ * The judge's top pick by win rate (the Bradley-Terry score under a partial pairing), or null when nothing was compared — or
  * when nobody led. A favourite picked out of a tie is an artefact of sort
  * order, and naming it would put a preference in the judge's mouth.
  */
@@ -326,8 +349,9 @@ export function judgeFavourite(b: RunBundle): JudgeFavourite | null {
  */
 function duelStandings(b: RunBundle): Array<{ candidate: string } & ReturnType<typeof duelRecord>> {
   const order = [...new Set(b.trials.map((t) => t.candidate))];
+  const fit = judgeFit(b);
   return order
-    .map((candidate) => ({ candidate, ...duelRecord(candidate, b.evaluations) }))
+    .map((candidate) => ({ candidate, ...duelRecord(candidate, b.evaluations, fit) }))
     .filter((s) => s.comparisons > 0)
     .sort((a, z) => (z.rate ?? -1) - (a.rate ?? -1));
 }
@@ -408,7 +432,11 @@ export interface PreferenceTable {
  * "indistinguishable", not "no data" — an empty cell is what no data looks
  * like. Judge opinion, shown next to the recommendation, never inside it.
  */
-export function dimensionPreference(evaluations: readonly EvaluationRow[]): PreferenceTable | null {
+export function dimensionPreference(
+  evaluations: readonly EvaluationRow[],
+  /** The judge's Bradley-Terry scores (`judgeFit`) under a partial pairing: rows follow them, as the candidate table does. */
+  fit: ReadonlyMap<string, number> | null = null,
+): PreferenceTable | null {
   const duels = evaluations.filter((e) => e.subject.kind === "pair" && e.state === "pass" && e.dimensions);
   if (duels.length === 0) return null;
 
@@ -441,8 +469,9 @@ export function dimensionPreference(evaluations: readonly EvaluationRow[]): Pref
     return duelCount === 0 ? -1 : (cells.reduce((s, c) => s + c.points, 0) / duelCount) * 100;
   };
 
+  const rank = (candidate: string): number => (fit ? fit.get(candidate) ?? -1 : overall(candidate));
   const rows = [...tally.keys()]
-    .sort((x, y) => overall(y) - overall(x))
+    .sort((x, y) => rank(y) - rank(x))
     .map((candidate) => ({ candidate, cells: dims.map((d) => rate(candidate, d)) }));
   return { dims, rows };
 }
@@ -663,6 +692,18 @@ export interface StepReport {
   promptComparison: PromptComparison | null;
   trialsPer: number;
   control: string | null;
+  /**
+   * The pairing in words when the judge did not compare every pair; the
+   * candidates' `winRate` is then the Bradley-Terry score (`judgeFit`). Null
+   * under all-pairs.
+   */
+  judgePairing: string | null;
+  /** The note under the candidate table's judge column (report-copy.ts, shared with report.html). */
+  judgeColumnNote: string;
+  /** What the judge decides here: the hints and notes are worded from it (report-copy.ts). */
+  judgeContext: JudgeContext;
+  /** Added to the per-dimension preference note under a partial pairing; null otherwise. */
+  preferencePairingNote: string | null;
   coverage: CanonSummary["evaluation_coverage"];
   evaluatorErrors: Array<{ evaluator: string; subject: string; reason: string }>;
   ledger: CostLedger;
@@ -745,7 +786,7 @@ export function buildStepReport(b: RunBundle): StepReport {
       text: verdictText(b),
       why: verdictWhy(b),
       judge,
-      judgeNote: judgeNote(judge, rec.chosen),
+      judgeNote: judgeNote(judge, rec.chosen, m.operating_mode),
       judgePassedOver: passedOverReason(rec, judge?.sole ? judge.candidate : null, new Map(views.map((v) => [v.id, v.checkScore]))),
       headline: chosenView
         ? { costPerSuccess: chosenView.costPerSuccess, costObserved: chosenView.costObserved, checkPass: chosenView.checkPass, checkExecuted: chosenView.checkExecuted }
@@ -763,6 +804,10 @@ export function buildStepReport(b: RunBundle): StepReport {
     candidates: rows,
     trialsPer: m.execution.trials_per_case,
     control: m.control_candidate ?? null,
+    judgePairing: isCompleteDesign(m.judge.pairing) ? null : describePairing(m.judge.pairing),
+    judgeColumnNote: judgeColumnNote(judgeContextOf(m, b.evaluations)),
+    judgeContext: judgeContextOf(m, b.evaluations),
+    preferencePairingNote: preferencePairingNote(m.judge.pairing),
     coverage: b.summary.evaluation_coverage,
     evaluatorErrors: b.evaluations
       .filter((e) => e.state === "evaluator_error")
@@ -776,7 +821,7 @@ export function buildStepReport(b: RunBundle): StepReport {
     profiles: profiles(b.trials),
     distribution,
     scoreSummary: scoreSummary(b.trials, distribution),
-    preference: dimensionPreference(b.evaluations),
+    preference: dimensionPreference(b.evaluations, judgeFit(b)),
     duels: b.evaluations.filter((r) => r.subject.kind === "pair"),
     agentActivity: agentActivityRows(b.trials, views.map((v) => v.id)),
     trials: b.trials,

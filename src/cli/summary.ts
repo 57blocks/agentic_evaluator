@@ -9,6 +9,8 @@
  * not run leaves a column out rather than a zero in it.
  */
 
+import { judgeStandings } from "../canon/judge-standings.js";
+import { isCompleteDesign, type Pairing } from "../canon/pairing.js";
 import { itemStats } from "../canon/item-stats.js";
 import { allTrialsPassRate, type Rate } from "../canon/rates.js";
 import type { TrialRow } from "../canon/rows.js";
@@ -35,6 +37,8 @@ export interface SummaryInput {
   gated: ReadonlyArray<{ candidate: string; reason: string }>;
   ledgerTotal: number;
   ledgerSource: string;
+  /** Which pairs the judge compared; absent means every pair. */
+  pairing?: Pairing;
 }
 
 interface Row {
@@ -112,6 +116,8 @@ function pad(text: string, width: number, right = false): string {
 export function summaryLines(input: SummaryInput): string[] {
   const rows = input.candidates.map((c) => rowFor(c, input.trials));
   const showDuels = rows.some((r) => r.duels > 0);
+  // Candidates met different opponents: raw duels alone would point at the wrong leader.
+  const fit = showDuels && !isCompleteDesign(input.pairing) ? new Map(judgeStandings(input.trials).map((s) => [s.candidate, s.bt_score ?? null])) : null;
   const showScore = rows.some((r) => r.absolute !== null);
   const showCheck = rows.some((r) => r.checkTotal > 0);
   // With one trial per input pass^k is just success per input: no column then.
@@ -123,6 +129,7 @@ export function summaryLines(input: SummaryInput): string[] {
     ...(showCheck ? ["check"] : []),
     ...(showPassAll ? ["pass^k"] : []),
     ...(showDuels ? ["duels"] : []),
+    ...(fit ? ["judge (BT)"] : []),
     ...(showScore ? ["score"] : []),
     "cost",
     "p50",
@@ -133,6 +140,7 @@ export function summaryLines(input: SummaryInput): string[] {
     ...(showCheck ? [r.checkTotal === 0 ? "—" : `${r.checkPass}/${r.checkTotal}`] : []),
     ...(showPassAll ? [r.passAll.denominator === 0 ? "—" : `${r.passAll.numerator}/${r.passAll.denominator}`] : []),
     ...(showDuels ? [r.duels === 0 ? "—" : `${r.wins}/${r.duels}`] : []),
+    ...(fit ? [fit.get(r.candidate) == null ? "—" : `${Math.round(fit.get(r.candidate)! * 100)}%`] : []),
     ...(showScore ? [r.absolute === null ? "—" : r.absolute.toFixed(1)] : []),
     costCell(r),
     r.medianMs === null ? "—" : `${(r.medianMs / 1000).toFixed(1)}s`,

@@ -132,6 +132,7 @@ src/core/             the kernel: no terminal, no cwd, no process.exit
   events.ts           what a run emits while it happens
   generate.ts         candidate × input × trial through an adapter
   evaluate.ts         judge and scorer      scorecard.ts  the frozen legacy aggregate
+  pairing-run.ts      plays the judge's pairing round by round (run and `agenteval judge`)
   e2e-arms.ts         the two end-to-end arms and the §8 verdict
   execute.ts          one step, then the run around it
 src/paths.ts          the installation: its own tsc, version, built assets, fixtures
@@ -142,7 +143,8 @@ src/score.ts          absolute 1–5 with anchors
 src/check.ts          tsc --noEmit required check with four-state result and version
 src/spec/             YAML spec loader + JSON Schema + semantic checks
 src/canon/            protocol layer: states, success decision, hash, usage, cost, trace,
-                      manifest, rows, adapt, rates, write
+                      manifest, rows, adapt, rates, write; pairing (which pairs the judge
+                      compares) and bradley-terry (ranking a partial design)
 src/html.ts           escapeHtml, shared by the two report pages
 src/report-model.ts   what a report says: numbers and decided wording, read by both renderers
 src/report-format.ts  formatters and fixed wording, browser-safe
@@ -178,6 +180,16 @@ than a failure, so an old run and a deliberately narrowed one can be told
 apart. Absolute scoring is off in `specs/prd-chain-trial.yaml`: with no
 per-dimension thresholds the grader returned 5 for everything, once graded
 the same prototype-key defect 3 and once 5, and cost a third of the run.
+
+`judge.pairing` picks which pairs `pairwise-swap` compares: every pair (the
+default, compiled to nothing so all-pairs runs are unchanged), each against a
+reference, Swiss rounds, or a knockout. The schedules and the Bradley-Terry
+fit that ranks a partial design are pure (`canon/pairing.ts`,
+`canon/bradley-terry.ts`); `core/pairing-run.ts` plays the rounds for both a
+run and `agenteval judge`, so the two compare the same pairs. The manifest
+records the scheme, summary.json the tournaments a stop cut short, and the
+selector, reports and CLI read the judge's standing as a Bradley-Terry score
+whenever the design is partial.
 
 ## Run guards
 

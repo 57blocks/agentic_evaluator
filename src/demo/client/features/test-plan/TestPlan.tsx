@@ -7,6 +7,7 @@
  * about it — the raw file stays one click away for anyone who wants the YAML.
  */
 
+import { judgeHint } from "../../../../report-copy.js";
 import { Tag } from "@/components/tag";
 import { SECTION_CARD, SECTION_TITLE } from "@/components/section-style";
 import type { ReactNode } from "react";
@@ -163,7 +164,7 @@ export function PlanStepCard({ step, title, sharedModel }: { step: PlanStep; tit
           </p>
         </Row>
         {step.judge && (
-          <Row label="Judge" hint="for reference only; does not decide the recommendation">
+          <Row label="Judge" hint={judgeHint({ operatingMode: step.mode.id === "scorecard" ? null : step.mode.id, scorecard: step.mode.id === "scorecard", pairwise: step.judge.methods.some((m) => m.startsWith("pairwise")) })}>
             <p>
               <span className="font-mono">{step.judge.model}</span>
               <span className="text-muted-foreground"> · {step.judge.methods.join(", ")}</span>

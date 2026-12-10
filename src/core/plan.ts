@@ -8,6 +8,7 @@
  */
 
 import { orderControlChain } from "../canon/e2e.js";
+import { pairsPerInput } from "../canon/pairing.js";
 import { directionality } from "../canon/rates.js";
 import type { JudgeMethod, Suite } from "../types.js";
 import type { E2ePlan, StepPlan } from "./events.js";
@@ -44,7 +45,10 @@ export function planStep(suite: Suite, opts: { reuse?: boolean } = {}): StepPlan
   const inputs = suite.inputs.length;
   const trials = suite.trials ?? 2;
   const { pairwise, absolute } = methodsOf(suite);
-  const pairs = pairwise ? (inputs * candidates * (candidates - 1)) / 2 : 0;
+  // At most: a candidate with no output on an input is left out of its pairs.
+  // A reference the run left out (`--candidate`) leaves nothing to compare.
+  const referenceGone = suite.judgePairing?.scheme === "reference" && !suite.candidates.includes(suite.judgePairing.reference);
+  const pairs = pairwise && !referenceGone ? inputs * pairsPerInput(suite.judgePairing, candidates) : 0;
   return {
     step: suite.step,
     suiteId: suite.suiteId,
@@ -57,6 +61,7 @@ export function planStep(suite: Suite, opts: { reuse?: boolean } = {}): StepPlan
     judgeCalls: pairs * 2,
     scoreCalls: absolute ? candidates * inputs * trials : 0,
     judge: suite.judge,
+    ...(pairwise && suite.judgePairing ? { pairing: suite.judgePairing } : {}),
     concurrency: resolveConcurrency(suite),
     reuse: opts.reuse ?? false,
     budgetUsd: suite.budgetUsd ?? null,

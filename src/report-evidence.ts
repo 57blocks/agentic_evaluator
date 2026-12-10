@@ -258,8 +258,8 @@ pre.raw{max-height:460px;overflow:auto;background:var(--surface-2);border:1px so
  *
  * This is judge opinion, shown next to the recommendation, never inside it.
  */
-export function renderDimensionPreference(evaluations: readonly EvaluationRow[]): string {
-  const table = dimensionPreference(evaluations);
+export function renderDimensionPreference(evaluations: readonly EvaluationRow[], fit: ReadonlyMap<string, number> | null = null): string {
+  const table = dimensionPreference(evaluations, fit);
   if (table === null) return "";
   const { dims } = table;
 

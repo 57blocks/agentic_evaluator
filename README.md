@@ -766,6 +766,9 @@ reload resumes where you stopped. Pairs where one side failed its check are
 hidden unless you tick the box. **Reveal** shows which candidate was which,
 and makes your verdicts read-only.
 
+The review page offers every pair, whatever the judge's `pairing`: a judge
+that compared only some pairs is checked against you on those it did compare.
+
 `report.html` and the dashboard then show a **Human win rate** column. If a
 judge also ran, they also show how often the judge agreed with you. Below 90%
 agreement, `GAPS.md` in the report calls the judge uncalibrated. Human
@@ -1319,9 +1322,97 @@ optionally `show` and `dimensions`) compares the two arms' deliveries case by
 case, pairwise; like a step's judge it informs, and the gates decide.
 
 Steps differ in what to judge and how hard they are to run. A step can carry
-its own `judge` block (`rubric_file`, `methods`, `show`, `dimensions`; the
-judge model stays `evaluators.judge.model`) and its own `concurrency`.
-`--concurrency` on the command line overrides both.
+its own `judge` block (`rubric_file`, `methods`, `pairing`, `show`,
+`dimensions`; the judge model stays `evaluators.judge.model`) and its own
+`concurrency`. `--concurrency` on the command line overrides both.
+
+### Comparing fewer pairs
+
+`pairwise-swap` compares every pair of candidates on every input, two judge
+calls a pair. That grows with the square of the field: 12 candidates on 7
+inputs is 462 pairs and 924 calls. `pairing` (on `evaluators.judge`, or on a
+step's own `judge` block, which wins) picks fewer:
+
+| `pairing` | pairs an input, n candidates | 12 candidates × 7 inputs |
+|---|---|---|
+| `all-pairs` (default) | n(n−1)/2 | 462 |
+| `reference`, or `{ scheme: reference, reference: <id> }` | n − 1 | 77 |
+| `swiss`, or `{ scheme: swiss, rounds: R }` | at most R · ⌊n/2⌋ | 168 (R = 4) |
+| `knockout` | n − 1 | 77 |
+
+```yaml
+evaluators:
+  judge:
+    model: google/gemini-2.5-flash
+    rubric_file: rubrics/summary.md
+    methods: [pairwise-swap]
+    pairing: { scheme: swiss, rounds: 4 }
+```
+
+- **reference** compares each candidate with one reference candidate. Leave
+  `reference` out and it is `workflow.control_candidate`. Pick a reference you
+  expect to be among the strongest, not a weak baseline: every candidate that
+  beats a weak reference on every input gets the same score, and the pick then
+  falls to the tie-breaks. When the reference is the control candidate (the
+  default), it also wins exact ties, as the control always does, so a judge
+  that ties often favours it. A run that leaves the reference out (`run
+  --candidate`) judges no pairs, and records each one as not judged and why.
+  On an input where the reference has no output, or one early stop skipped,
+  every pair there goes unjudged.
+- **swiss** plays `rounds` rounds per input, ⌈log₂ n⌉ by default, at most
+  n − 1. In simulation (12 candidates, 7 inputs, a noisy judge) the default
+  found the best candidate 75% of the time against 77% for all-pairs, at 36%
+  of the cost; the order of the whole field needed about n/2 rounds to come
+  close. Treat that as a guide, not a guarantee: it depends on the judge. A
+  count set on `evaluators.judge` is capped at n − 1 for a smaller step; one a
+  step sets itself is refused above it. Round one pairs the top half of the
+  seeding with the bottom half. Each later round pairs candidates with similar
+  records who have not met yet. With an odd field, one candidate sits each
+  round out; round one's bye moves one place up the candidate list per input,
+  so nobody sits out every input's first round. Past about n/2 rounds a round
+  may not pair everyone without a rematch; it then keeps rematches to the
+  fewest it finds and does not judge them (the judge would read the same two
+  outputs again), and the two sit that round out. So even n − 1 rounds need
+  not compare every pair.
+- **knockout** is single elimination with byes for the top seeds. A tied
+  match sends the higher seed through, and so does a match the judge failed
+  to decide, so a judge that often disagrees with itself across the order
+  swap turns many matches into seed draws. A knockout finds a winner when
+  the judge is decisive; it says little about the order below the final. A
+  candidate that lost its only match to the champion has no verdict against
+  anyone else, so the fit leaves it near the middle of the field. Of the
+  cheaper schemes, Swiss is the safer default.
+- Tournaments (swiss, knockout) are seeded in an order shuffled per input,
+  the same every time for the same input name. Seeding every input in list
+  order would let list position sway the result.
+- A candidate with no output on an input sits that input's tournament out. It
+  is not charged a loss.
+- `pairing` takes effect only where `pairwise-swap` runs, and on
+  `agenteval judge`, which compares pairs on any step. An inherited pairing a
+  step cannot satisfy (a reference it lacks) is ignored on a step that runs
+  no pairwise judging. A step of two candidates has one pair, so every scheme
+  is all-pairs there.
+- If a budget stop, halt or cancel ends judging mid-tournament, the rounds
+  left are never scheduled; `GAPS.md` names each input cut short and the
+  rounds it played.
+- A combined run (`agenteval combine`) with any source that compared only some
+  pairs, and still contributes a verdict, is ranked on the Bradley-Terry fit.
+
+Each match is still judged in both orders. Under any scheme but `all-pairs`,
+candidates face different opponents, so a raw win rate would favour an easy
+draw. The judge's standing becomes a **Bradley-Terry score** instead: the
+expected share of wins against the rest of the field, fitted from every
+verdict, with a tie counting half, and a weak prior that keeps an unbeaten or
+winless candidate's strength finite. `judge-preference` ranks on that score,
+the `highest-assurance` judge tie-break uses it, and the report's judge
+column, its per-dimension table's order and the end-of-run summary show it.
+Under `judge-preference`, when the pick and the runner-up never met, the
+recommendation says whether the fit or a tie-break put them in that order.
+`GAPS.md` and the manifest
+(`judge.pairing`) record the scheme. `plan` counts the pairs the scheme
+compares, an upper bound when a candidate has no output on an input or a
+Swiss round skips a rematch.
+`agenteval judge` uses the same pairing.
 
 A long run that dies part way is resumed with `agenteval run <task> --yes
 --reuse`: every trial is journaled the moment it finishes
@@ -1401,6 +1492,8 @@ Words you will meet:
 - **pairwise, both orders** — the judge compares A with B, then B with A. If
   the two disagree on a dimension, that dimension is a tie. "Output A/B" in the
   judge's text is the pair's first/second candidate, as the report labels them.
+- **pairing** — which pairs the pairwise judge compares (`judge.pairing`).
+  Every pair by default; see [Comparing fewer pairs](#comparing-fewer-pairs).
 - **cost source**: `provider-reported` is what OpenRouter billed.
   `estimated` is priced from tokens, or self-reported by a command through
   `reports_usage`. `none` means not observed: a command candidate that
@@ -1501,6 +1594,9 @@ it; the four datasets come to about 12 MB.
   none of its files, they are looked for in the run that one reused it from,
   and so on back to the run that generated it.
 - `methods: []` plus command-only candidates make a task free.
+- With many candidates, `judge.pairing` cuts the pairwise bill from n(n−1)/2
+  pairs an input to n − 1 (reference, knockout) or R·⌊n/2⌋ (R Swiss rounds):
+  see [Comparing fewer pairs](#comparing-fewer-pairs).
 - `agenteval models <task> --catalog-only` catches a mistyped model id for free.
 - On macOS, run billed tasks under `caffeinate -i`. If the machine sleeps, the
   run detects the gaps, says so in `GAPS.md`, and exits `3`.

@@ -103,7 +103,7 @@ function RateBar({ rate }: { rate: number | null }) {
   );
 }
 
-export function Candidates({ candidates, control, promptVariants, stepPromptFile }: Pick<StepReport, "candidates" | "control" | "promptVariants" | "stepPromptFile">) {
+export function Candidates({ candidates, control, promptVariants, stepPromptFile, judgePairing, judgeColumnNote }: Pick<StepReport, "candidates" | "control" | "promptVariants" | "stepPromptFile" | "judgePairing" | "judgeColumnNote">) {
   const reviewed = candidates.some((c) => c.human !== null);
   const hint = promptVariants
     ? "Results on the same inputs. These candidates differ in their prompt, so each row says which prompt it ran. Gated-out candidates stay in the table for comparison."
@@ -116,7 +116,7 @@ export function Candidates({ candidates, control, promptVariants, stepPromptFile
             <TableHead>Candidate</TableHead>
             <TableHead>Task success</TableHead>
             <TableHead className="text-right">Required check</TableHead>
-            <TableHead className="text-right">Judge win rate</TableHead>
+            <TableHead className="text-right">{judgePairing ? "Judge score (Bradley-Terry)" : "Judge win rate"}</TableHead>
             {reviewed && <TableHead className="text-right">Human win rate</TableHead>}
             <TableHead className="text-right">Absolute score</TableHead>
             <TableHead className="text-right">Cost per success</TableHead>
@@ -142,8 +142,9 @@ export function Candidates({ candidates, control, promptVariants, stepPromptFile
         </TableBody>
       </Table>
       <Note>
-        Required checks are counted over the times they actually ran. Judge win rate comes from pairwise comparison, a tie counts as half, and it is for reference only - it does not affect the recommendation.
-         Absolute score is the 1-5 score the judge gives each output on its own. Cost per success counts generation only, not judging.
+        Required checks are counted over the times they actually ran.{" "}
+        {judgeColumnNote}{" "}
+        Absolute score is the 1-5 score the judge gives each output on its own. Cost per success counts generation only, not judging.
         {control && ` The control candidate is ${control}.`}
       </Note>
     </Section>

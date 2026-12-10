@@ -11,6 +11,7 @@
  * recommendation.json without re-calling a model.
  */
 
+import { absoluteRole, judgeColumnNote, judgeContextOf, judgeHint, judgeRole, preferencePairingNote } from "./report-copy.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,7 +23,7 @@ import { recommendFromCanon, type Recommendation } from "./canon/select.js";
 import { FIRMNESS_LABEL, firmnessNote, gateRows, judgeNote, modeLabel, promptLabel } from "./report-copy.js";
 import { NO_PICK, plural, SCORECARD_PICK } from "./report-format.js";
 import {
-  candidateViews, evaluatorErrorSubject, fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, judgeFavourite, judgeLabel,
+  candidateViews, evaluatorErrorSubject, fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, judgeFavourite, judgeFit, judgeLabel,
   ledgerNote, reviewGapLines, reviewSummary, sha8, stateTone, subtitleReasons, verdictFacts, verdictText,
   type CandidateView,
   type PromptComparison,
@@ -64,6 +65,7 @@ import {
   renderTrials,
   type RawOutput,
 } from "./report-evidence.js";
+import { isCompleteDesign } from "./canon/pairing.js";
 
 export interface RunBundle {
   dir: string;
@@ -208,7 +210,7 @@ function renderHero(b: RunBundle, views: readonly CandidateView[], support: read
     : `<b>No candidate to recommend</b> <span class="mode">· ${escapeHtml(modeLabel(rec.operating_mode))}</span>`;
   const facts = verdictFacts(rec, views.find((v) => v.id === rec.chosen));
 
-  const judgeLine = escapeHtml(judgeNote(best, rec.chosen));
+  const judgeLine = escapeHtml(judgeNote(best, rec.chosen, b.manifest.operating_mode));
   const why = verdictWhy(b);
 
   return `<div class="verdict ${escapeHtml(rec.firmness)}">
@@ -245,17 +247,18 @@ function winBar(winRate: number | null): string {
  * who it preferred head to head. Neither feeds the recommendation.
  */
 function renderJudgeScores(b: RunBundle, absoluteRan: boolean, views: readonly CandidateView[]): string {
-  const pairwise = renderDimensionPreference(b.evaluations);
+  const partialNote = preferencePairingNote(b.manifest.judge.pairing);
+  const pairwise = renderDimensionPreference(b.evaluations, judgeFit(b));
   if (!absoluteRan && pairwise === "") return "";
   const checks = new Map(views.map((v) => [v.id, { pass: v.checkPass, executed: v.checkExecuted }]));
   const intro = absoluteRan
-    ? `<p class="note">The judge read the free-text part of each answer against the rubric and gave it 1–5. Each bar is one candidate: how many of its trials got each score, red (1) to blue (5). Rows are ordered by <b>required check</b>, most answers right first. Read it beside <b>required check</b>, which says whether the answer itself was right: a well-written note on a wrong answer still scores high here. These scores do not affect the recommendation.</p>`
+    ? `<p class="note">The judge read the free-text part of each answer against the rubric and gave it 1–5. Each bar is one candidate: how many of its trials got each score, red (1) to blue (5). Rows are ordered by <b>required check</b>, most answers right first. Read it beside <b>required check</b>, which says whether the answer itself was right: a well-written note on a wrong answer still scores high here. ${escapeHtml(absoluteRole(judgeContextOf(b.manifest, b.evaluations)))}</p>`
     : `<p class="note"><b>No 1–5 scores:</b> this step's <code>methods</code> does not declare <code>absolute-1-5</code>. That was declared, not missed.</p>`;
   const pairwiseNote = pairwise
-    ? `<p class="note"><b>Pairwise win rate</b> (the table above) is a separate question: shown two outputs side by side, which did the judge prefer, 0–100, a tie counting 0.5. It only counts the matches each candidate took part in, so <code>0</code> means "lost every match", not "bad output".</p>`
+    ? `<p class="note"><b>Pairwise win rate</b> (the table above) is a separate question: shown two outputs side by side, which did the judge prefer, 0–100, a tie counting 0.5. It only counts the matches each candidate took part in, so <code>0</code> means "lost every match", not "bad output".${partialNote ? ` ${escapeHtml(partialNote)}` : ""}</p>`
     : "";
   return `<section class="card">
-    <h2>Judge scores <span class="hint">${absoluteRan ? "1–5 per trial" : ""}${absoluteRan && pairwise ? " · " : ""}${pairwise ? "pairwise win rate" : ""} · not used by the recommendation</span></h2>
+    <h2>Judge scores <span class="hint">${absoluteRan ? "1–5 per trial" : ""}${absoluteRan && pairwise ? " · " : ""}${pairwise ? "pairwise win rate" : ""} · ${escapeHtml(judgeHint(judgeContextOf(b.manifest, b.evaluations)))}</span></h2>
     ${intro}
     ${absoluteRan ? renderScoreSummary(b.trials, checks) + renderScoreDistribution(b.trials, checks) : ""}
     ${pairwise}${pairwiseNote}
@@ -396,6 +399,7 @@ export function renderRunReport(b: RunBundle): string {
   const m = b.manifest;
   const rec = b.recommendation;
   const views = candidateViews(b);
+  const partial = !isCompleteDesign(m.judge.pairing);
   const absoluteRan = b.trials.some((t) => t.judge.absolute_overall !== null);
   const support = subtitleReasons(rec, b.summary.directionality);
   const inputs = m.test_set.inputs;
@@ -457,10 +461,10 @@ export function renderRunReport(b: RunBundle): string {
   const candidateTable = `<section class="card">
     <h2>Candidates <span class="hint">the same inputs, paired by candidate; ${trialsPer} trial(s) per cell</span></h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Candidate</th><th>Outcome</th><th class="num">Required check</th><th class="num">Pairwise win rate</th>${review ? '<th class="num">Human win rate</th>' : ""}<th class="num">Absolute score 1–5</th><th class="num">Generation cost per success</th><th class="num">p50 duration</th><th>Completion</th></tr></thead>
+      <thead><tr><th>Candidate</th><th>Outcome</th><th class="num">Required check</th><th class="num">${partial ? "Judge score (Bradley-Terry)" : "Pairwise win rate"}</th>${review ? '<th class="num">Human win rate</th>' : ""}<th class="num">Absolute score 1–5</th><th class="num">Generation cost per success</th><th class="num">p50 duration</th><th>Completion</th></tr></thead>
       <tbody>${candidateRows}</tbody>
     </table></div>
-    <p class="note">The required check's denominator is the number of times the check actually ran. Pairwise win rate uses only the first successful output per cell; a tie counts 0.5. Generation cost per success excludes judging; the full cost is in the cost breakdown.${m.control_candidate ? ` Control candidate: ${escapeHtml(m.control_candidate)}.` : ""}</p>
+    <p class="note">The required check's denominator is the number of times the check actually ran. ${escapeHtml(judgeColumnNote(judgeContextOf(m, b.evaluations)))} Generation cost per success excludes judging; the full cost is in the cost breakdown.${m.control_candidate ? ` Control candidate: ${escapeHtml(m.control_candidate)}.` : ""}</p>
   </section>`;
 
   const led = b.ledger;
@@ -502,7 +506,7 @@ export function renderRunReport(b: RunBundle): string {
     <h2>Selection <span class="hint">each eligibility gate removes candidates, the operating mode picks among the rest · rule ${escapeHtml(rec.rule_version)}</span></h2>
     <ol class="trace">${filterList(rec)}</ol>
     ${review ? `<p class="note"><b>Blind human review</b> by ${escapeHtml(review.reviewers.join(", "))}: ${review.reviewed} of ${review.pairs} pairs.${review.agreement ? ` The judge agrees with the human on ${review.agreement.overall.agree} of ${review.agreement.overall.total} pair${review.agreement.overall.total === 1 ? "" : "s"}.` : ""} Human verdicts inform this report and do not enter the recommendation.</p>` : ""}
-    <p class="note">Passed every gate: ${rec.eligible.length ? rec.eligible.map(escapeHtml).join(", ") : "none"}. The judge's win rate is for reference only and takes no part in selection.</p>
+    <p class="note">Passed every gate: ${rec.eligible.length ? rec.eligible.map(escapeHtml).join(", ") : "none"}. ${escapeHtml(judgeRole(judgeContextOf(m, b.evaluations)))}</p>
   </section>
 
   ${renderCertainty(rec, itemStats(b.trials))}

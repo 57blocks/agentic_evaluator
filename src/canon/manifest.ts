@@ -17,6 +17,7 @@ import { stepEligibility } from "./select.js";
 import { readLabels, type InputLabels } from "./about.js";
 import type { CheckReport } from "./headline.js";
 import { settingsForManifest } from "../evaluator-settings.js";
+import type { Pairing } from "./pairing.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -54,6 +55,8 @@ export interface RunManifest {
     model: string;
     provider_route: string | null;
     methods: string[];
+    /** Which pairs pairwise-swap compared (canon/pairing.ts); absent means every pair, and in older manifests. */
+    pairing?: Pairing;
     /** Declared cap and reasoning effort; absent when the spec left the defaults, and in older manifests. */
     generation_settings?: { max_tokens?: number; reasoning_effort?: string };
   };
@@ -157,6 +160,8 @@ export async function buildManifest(suite: Suite, m: ManifestInputs): Promise<Ru
       model: suite.judge,
       provider_route: suite.judgeEndpoint?.route ?? "openrouter",
       methods: suite.judgeMethods ?? ["pairwise-swap", "absolute-1-5"],
+      // Only where pairs were compared: a step without pairwise-swap keeps its pairing for `agenteval judge`.
+      ...(suite.judgePairing && (suite.judgeMethods ?? ["pairwise-swap"]).includes("pairwise-swap") ? { pairing: suite.judgePairing } : {}),
       ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
     },
     evaluators: {

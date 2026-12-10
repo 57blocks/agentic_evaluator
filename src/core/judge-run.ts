@@ -34,7 +34,9 @@ import { loadWorkflow } from "../spec/load-spec.js";
 import { writeWorkflowFromSteps } from "./combine.js";
 import { fixturePath } from "./fixture.js";
 import { applyExitPolicy } from "./exit-policy.js";
-import { AGENT_LOG, mapWithConcurrency, safeName } from "./generate.js";
+import { AGENT_LOG, safeName } from "./generate.js";
+import { runPairing } from "./pairing-run.js";
+import { describePairing, isCompleteDesign, type Match } from "../canon/pairing.js";
 import { runsRootFor } from "./workspace.js";
 import { sha256 } from "../canon/hash.js";
 import { EvaluatorCallError, summarizeAttempts, type EvaluatorUsage } from "../canon/usage.js";
@@ -140,35 +142,42 @@ export async function judgeRun(
       const text = await answerText(dir, suite.judgeShow, fixturePath(suite, t.input));
       if (text.trim() !== "") byCandidate.set(t.candidate, { text, trial: t.trial });
     }
-    const pairs: Array<{ input: string; a: string; b: string }> = [];
-    for (const input of suite.inputs) {
-      const present = suite.candidates.filter((c) => answers.get(input)?.has(c));
-      for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) pairs.push({ input, a: present[i]!, b: present[j]! });
-    }
-
-    const judged = await mapWithConcurrency(pairs, opts.concurrency ?? 4, async (p): Promise<{ p: typeof p; j: JudgedPair | null; error?: string; usage?: EvaluatorUsage }> => {
-      try {
-        const j = await judge({
-          judgeModel: suite.judge,
-          judgeEndpoint: suite.judgeEndpoint,
-          settings: suite.judgeSettings,
-          rubric,
-          dimensions: dims,
-          inputSlug: p.input,
-          a: p.a,
-          aText: answers.get(p.input)!.get(p.a)!.text,
-          b: p.b,
-          bText: answers.get(p.input)!.get(p.b)!.text,
-          timeoutMs: 240_000,
-          traceContext: { phase: "judge-run", step: suite.step },
-        });
-        return { p, j };
-      } catch (err) {
-        // A failed call was still billed for its attempts; the row keeps that.
-        const usage = err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined;
-        return { p, j: null, error: err instanceof Error ? err.message : String(err), ...(usage ? { usage } : {}) };
-      }
+    // The step's pairing picks the pairs, as a run's judging does; a pair
+    // with a side that left nothing to judge is simply not compared here.
+    type Outcome = { p: Match; j: JudgedPair | null; error?: string; usage?: EvaluatorUsage };
+    const played = await runPairing<Outcome>({
+      pairing: suite.judgePairing,
+      candidates: suite.candidates,
+      inputs: suite.inputs,
+      available: (c, input) => answers.get(input)?.has(c) ?? false,
+      limit: opts.concurrency ?? 4,
+      winnerOf: (o) => o.j?.overall.resolved ?? null,
+      judge: async (p): Promise<Outcome> => {
+        try {
+          const j = await judge({
+            judgeModel: suite.judge,
+            judgeEndpoint: suite.judgeEndpoint,
+            settings: suite.judgeSettings,
+            rubric,
+            dimensions: dims,
+            inputSlug: p.input,
+            a: p.a,
+            aText: answers.get(p.input)!.get(p.a)!.text,
+            b: p.b,
+            bText: answers.get(p.input)!.get(p.b)!.text,
+            timeoutMs: 240_000,
+            traceContext: { phase: "judge-run", step: suite.step },
+          });
+          return { p, j };
+        } catch (err) {
+          // A failed call was still billed for its attempts; the row keeps that.
+          const usage = err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined;
+          return { p, j: null, error: err instanceof Error ? err.message : String(err), ...(usage ? { usage } : {}) };
+        }
+      },
     });
+    const judged = played.judged.map((x) => x.result!);
+    const pairs = judged.map((x) => x.p);
 
     const run = manifest.run_id;
     const pairRows: EvaluationRow[] = judged.map(({ p, j, error, usage }) => {
@@ -233,12 +242,20 @@ export async function judgeRun(
       directionality: directionality(suite.inputs.length, suite.mmd),
       judge_discrimination: judgeDiscrimination(newTrials),
       evaluation_coverage: evaluationCoverage(evaluations),
+      // This judging played every round it scheduled: the run's own cut no longer applies.
+      pairing_cut: undefined,
     };
     const methods = [...new Set([...(manifest.judge.methods ?? []), "pairwise-swap"])];
     const newManifest: RunManifest = {
       ...manifest,
       // The settings these verdicts were made under, not the ones the run started with.
-      judge: { model: suite.judge, provider_route: manifest.judge.provider_route, methods, ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}) },
+      judge: {
+        model: suite.judge,
+        provider_route: manifest.judge.provider_route,
+        methods,
+        ...(suite.judgePairing ? { pairing: suite.judgePairing } : {}),
+        ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
+      },
       evaluators: { ...manifest.evaluators, rubric_sha256: sha256(rubric), judge_template_sha256: judgePromptTemplateSha(rubric, dims) },
     };
     const ledger = buildLedger(newTrials, evaluations, PAIRWISE_EVALUATOR_ID, ABSOLUTE_EVALUATOR_ID);
@@ -251,7 +268,7 @@ export async function judgeRun(
       [
         "",
         ...combinedNote,
-        `- **judged after the run**: \`agenteval judge\` compared ${pairs.length} pair(s) with ${suite.judge} on the files each trial left${suite.fixtureDir ? ", minus those unchanged from the fixture" : ""}; ${failed} judge call(s) failed.`,
+        `- **judged after the run**: \`agenteval judge\` compared ${pairs.length} pair(s)${isCompleteDesign(suite.judgePairing) ? "" : ` (${describePairing(suite.judgePairing)})`} with ${suite.judge} on the files each trial left${suite.fixtureDir ? ", minus those unchanged from the fixture" : ""}; ${failed} judge call(s) failed.`,
         "",
       ].join("\n"),
       "utf-8",

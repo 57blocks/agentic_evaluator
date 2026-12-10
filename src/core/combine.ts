@@ -34,9 +34,10 @@ import { loadWorkflow } from "../spec/load-spec.js";
 import { safeName } from "./generate.js";
 import { runsRootFor } from "./workspace.js";
 import { applyExitPolicy } from "./exit-policy.js";
+import { isCompleteDesign } from "../canon/pairing.js";
 
 /** One step's evidence inside one run: runs/<run>/<step>/ or, for a one-step run, runs/<run>/. */
-interface StepSource {
+export interface StepSource {
   run: string;
   dir: string;
   manifest: RunManifest;
@@ -68,8 +69,49 @@ async function stepSource(runDir: string, step: string): Promise<StepSource | nu
 
 const trialKey = (candidate: string, input: string, trial: number): string => `${candidate}\u0000${input}\u0000${trial}`;
 
+/**
+ * The latest source's judge, with a pairing that holds for the verdicts kept.
+ * One source that compared only some pairs, and still contributes a verdict,
+ * makes the combined set partial too, so the selector ranks it on the
+ * Bradley-Terry fit rather than a raw win rate over uneven opponents. The
+ * latest such source's scheme names it. `contributing` is the sources with a
+ * pair verdict kept (`combineStep`); a source whose verdicts were all
+ * superseded says nothing about the combined set.
+ */
+export function combinedJudge(sources: readonly StepSource[], contributing: ReadonlySet<number> = new Set(sources.keys())): RunManifest["judge"] {
+  const latest = sources[sources.length - 1]!.manifest.judge;
+  const partial = [...sources.entries()]
+    .reverse()
+    .filter(([i]) => contributing.has(i))
+    .map(([, s]) => s.manifest.judge.pairing)
+    .find((p) => !isCompleteDesign(p));
+  const { pairing: _own, ...rest } = latest;
+  return partial ? { ...rest, pairing: partial } : rest;
+}
+
+/**
+ * Tournaments cut short in a source, carried into the combined run unless a
+ * later source's verdicts on that input survive (it judged the input again,
+ * so the cut no longer describes it). A cut that judged nothing at all
+ * (`rounds_played: 0`) leaves no verdict behind, and is kept for that reason.
+ * The latest source's cut wins.
+ */
+export function combinedCut(sources: readonly StepSource[], pairInputs: ReadonlyMap<number, ReadonlySet<string>>): Array<{ input: string; rounds_played: number }> {
+  const byInput = new Map<string, { input: string; rounds_played: number }>();
+  sources.forEach((s, i) => {
+    for (const c of s.summary?.pairing_cut ?? []) {
+      const judgedAgain = sources.some((_, j) => j > i && pairInputs.get(j)?.has(c.input));
+      if (!judgedAgain) byInput.set(c.input, c);
+    }
+  });
+  return [...byInput.values()];
+}
+
 /** The step's rows, each trial from the latest source holding it. Exported for tests. */
-export function combineStep(sources: readonly StepSource[], run: string): { trials: TrialRow[]; evaluations: EvaluationRow[]; from: Map<string, string> } {
+export function combineStep(
+  sources: readonly StepSource[],
+  run: string,
+): { trials: TrialRow[]; evaluations: EvaluationRow[]; from: Map<string, string>; pairSources: Set<number>; pairInputs: Map<number, Set<string>> } {
   const owner = new Map<string, number>();
   sources.forEach((s, i) => {
     for (const t of s.trials) owner.set(trialKey(t.candidate, t.input, t.trial), i);
@@ -85,6 +127,9 @@ export function combineStep(sources: readonly StepSource[], run: string): { tria
   };
   const trials: TrialRow[] = [];
   const evaluations: EvaluationRow[] = [];
+  const pairSources = new Set<number>();
+  // Per source, the inputs whose pair verdicts it still contributes.
+  const pairInputs = new Map<number, Set<string>>();
   sources.forEach((s, i) => {
     for (const t of s.trials) {
       if (owner.get(trialKey(t.candidate, t.input, t.trial)) !== i) continue;
@@ -94,9 +139,13 @@ export function combineStep(sources: readonly StepSource[], run: string): { tria
     for (const e of s.evaluations) {
       const own = e.subject.kind === "trial" ? owner.get(trialKey(e.subject.candidate, e.subject.input, e.subject.trial)) === i : pairStands(e, i);
       if (own) evaluations.push({ ...e, run });
+      if (own && e.subject.kind === "pair" && e.state === "pass") {
+        pairSources.add(i);
+        pairInputs.set(i, (pairInputs.get(i) ?? new Set()).add(e.subject.input));
+      }
     }
   });
-  return { trials, evaluations, from };
+  return { trials, evaluations, from, pairSources, pairInputs };
 }
 
 /**
@@ -174,6 +223,7 @@ export async function combineRuns(specPath: string, runIds: readonly string[], o
     const candidates = suite.candidates.filter((c) => trials.some((t) => t.candidate === c));
     const manifest: RunManifest = {
       ...latest.manifest,
+      judge: combinedJudge(sources, combined.pairSources),
       run_id: stepRun,
       candidates: Object.assign({}, ...sources.map((s) => s.manifest.candidates)),
       control_candidate: suite.controlCandidate ?? null,
@@ -196,6 +246,10 @@ export async function combineRuns(specPath: string, runIds: readonly string[], o
       integrity: latest.summary?.integrity ?? { events: 0, gaps_over_threshold: 0, longest_gap_ms: 0, threshold_ms: 0, wall_ms: 0, in_flight_gaps: 0 },
       judge_discrimination: judgeDiscrimination(trials),
       evaluation_coverage: evaluationCoverage(evaluations),
+      ...(() => {
+        const cut = combinedCut(sources, combined.pairInputs);
+        return cut.length > 0 ? { pairing_cut: cut } : {};
+      })(),
     };
     const ledger = buildLedger(trials, evaluations, PAIRWISE_EVALUATOR_ID, ABSOLUTE_EVALUATOR_ID);
     const recommendation = await writeCanonBundle(stepDir, { manifest, trials, evaluations, ledger, summary });

@@ -21,6 +21,7 @@ import { describeTraceRules, hasTraceRules } from "./canon/trace-rules.js";
 import { planStep, methodsOf, planE2e } from "./core/plan.js";
 import { readInput } from "./core/generate.js";
 import { gateLabels, modeExplain, modeLabel } from "./report-copy.js";
+import { describePairing, isCompleteDesign, type Pairing } from "./canon/pairing.js";
 
 export interface PlanCandidate {
   id: string;
@@ -80,6 +81,11 @@ const METHOD: Record<string, string> = {
   "pairwise-swap": "pairwise (judged once in each order)",
   "absolute-1-5": "each output scored 1–5",
 };
+
+/** The pairwise method's label, naming the pairing when it is not every pair. */
+function pairwiseLabel(pairing: Pairing | undefined): string {
+  return pairing && !isCompleteDesign(pairing) ? `${METHOD["pairwise-swap"]}, ${describePairing(pairing)}` : METHOD["pairwise-swap"]!;
+}
 
 /** How a candidate is called. */
 /** How a model candidate is called: route and temperature, without its prompt. */
@@ -180,7 +186,7 @@ async function stepFromSuite(suite: Suite): Promise<PlanStep> {
       methods.pairwise || methods.absolute
         ? {
             model: suite.judge,
-            methods: [methods.pairwise && METHOD["pairwise-swap"], methods.absolute && METHOD["absolute-1-5"]].filter(
+            methods: [methods.pairwise && pairwiseLabel(suite.judgePairing), methods.absolute && METHOD["absolute-1-5"]].filter(
               (m): m is string => Boolean(m),
             ),
             dimensions: [...(suite.dimensions ?? [])],
@@ -209,7 +215,7 @@ export function planFromRun(b: RunBundle): PlanStep {
   const m = b.manifest;
   const rec = b.recommendation;
   const evaluators = new Set(b.summary.evaluation_coverage.map((c) => c.evaluator));
-  const methods = ["pairwise-swap", "absolute-1-5"].filter((e) => evaluators.has(e)).map((e) => METHOD[e]);
+  const methods = ["pairwise-swap", "absolute-1-5"].filter((e) => evaluators.has(e)).map((e) => (e === "pairwise-swap" ? pairwiseLabel(m.judge.pairing) : METHOD[e]));
   const dims = [...new Set(b.evaluations.flatMap((e) => Object.keys(e.dimensions ?? {})))];
   const candidates = Object.keys(m.candidates);
   const inputs = Object.keys(m.test_set.inputs ?? {});

@@ -46,7 +46,7 @@ export function StepReport({ report: r }: { report: Model }) {
       <PlanStepCard step={r.tested} title="What was tested" sharedModel={r.promptComparison ? { model: r.promptComparison.model, via: r.promptComparison.via } : undefined} />
       <Verdict verdict={r.verdict} eligible={r.eligible} total={r.candidates.length} />
       <Headline headline={r.headline} caveats={r.caveats} parts={r.parts} claims={r.claims} candidates={r.candidates.map((c) => c.id)} />
-      <Candidates candidates={r.candidates} control={r.control} promptVariants={r.promptVariants} stepPromptFile={r.stepPromptFile} />
+      <Candidates candidates={r.candidates} control={r.control} promptVariants={r.promptVariants} stepPromptFile={r.stepPromptFile} judgePairing={r.judgePairing} judgeColumnNote={r.judgeColumnNote} />
       <SideBySide outputs={r.outputs} candidates={r.candidates} open={r.promptComparison !== null} />
       <AgentActivity agentActivity={r.agentActivity} />
       <Slices slices={r.slices} candidates={r.candidates.map((c) => c.id)} />
@@ -63,7 +63,7 @@ export function StepReport({ report: r }: { report: Model }) {
           <Certainty certainty={r.certainty} />
         </>
       )}
-      <Profile absoluteRan={r.absoluteRan} distribution={r.distribution} scoreSummary={r.scoreSummary} preference={r.preference} candidates={r.candidates} />
+      <Profile absoluteRan={r.absoluteRan} distribution={r.distribution} scoreSummary={r.scoreSummary} preference={r.preference} candidates={r.candidates} preferencePairingNote={r.preferencePairingNote} judgeContext={r.judgeContext} />
       <CoverageAndLedger
         coverage={r.coverage}
         evaluatorErrors={r.evaluatorErrors}

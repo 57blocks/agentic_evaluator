@@ -37,7 +37,8 @@ const SPEC = (name: string): string => `# ${name} — created by \`agenteval ini
 # Runnable as-is, offline: both candidates are local commands and no judging
 # method is declared, so nothing is billed. Replace the candidates with models
 # and add \`methods: [pairwise-swap]\` when you want a judge, or start from
-# \`agenteval init <name> --models\`, which does both.
+# \`agenteval init <name> --models\`, which does both. With many candidates,
+# \`pairing: swiss\` beside \`methods\` keeps the judge from comparing every pair.
 
 protocol_version: "0.3"
 run_name: ${name}
