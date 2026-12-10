@@ -123,7 +123,7 @@ export interface CandidateAdapter {
   execute(request: CandidateRequest, context: ExecutionContext): Promise<CandidateResult>;
 }
 
-export type AdapterErrorKind = "timeout" | "cancelled" | "spawn" | "unknown";
+export type AdapterErrorKind = "timeout" | "cancelled" | "spawn" | "provider" | "unknown";
 
 /** Failures of the adapter/runtime, not of the candidate's task. */
 export class AdapterError extends Error {

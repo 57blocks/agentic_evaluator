@@ -480,8 +480,12 @@ async function loadReusable(
   for (const dir of dirs) {
     const hit = await findTrialRow(dir, step, hash, timeoutMs);
     if (!hit) {
-      // The hash covers the step's producer, input and candidate, so a
-      // journal line with it is this trial; the step is implied.
+      // The journal stands in for a run that did not finish. A finished run's
+      // rows say which step each trial belongs to, and the hash alone does
+      // not: two steps that share a start tree, a candidate and an agent
+      // wrapper reading the step from its environment hash the same, and the
+      // journal of one was once reused as the other's trials.
+      if (await fs.stat(path.join(dir, "scores.jsonl")).then(() => true, () => false)) continue;
       const journaled = await findJournaled(dir, hash, timeoutMs);
       if (journaled && (await haltBlamed(dir, journaled.completionState, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial }))) return null;
       if (journaled) return { record: journaled, from: displayPath(dir), dir };

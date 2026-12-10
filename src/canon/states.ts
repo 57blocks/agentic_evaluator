@@ -12,7 +12,7 @@ import type { CompletionState } from "./types.js";
 export interface CompletionSignal {
   /** Set when the call threw. */
   error?: {
-    kind: "http" | "timeout" | "network" | "empty" | "unknown" | "cancelled" | "spawn";
+    kind: "http" | "timeout" | "network" | "empty" | "unknown" | "cancelled" | "spawn" | "provider";
     httpStatus?: number;
     finishReason?: string;
     refusal?: string;
@@ -62,7 +62,7 @@ export function classifyCompletion(signal: CompletionSignal): CompletionVerdict 
     if (err.kind === "cancelled") {
       return { state: "cancelled", truncated: false, reason: "candidate execution was cancelled" };
     }
-    if (err.kind === "http" || err.kind === "network" || err.kind === "spawn") {
+    if (err.kind === "http" || err.kind === "network" || err.kind === "spawn" || err.kind === "provider") {
       const status = err.httpStatus !== undefined ? ` (HTTP ${err.httpStatus})` : "";
       return { state: "provider_error", truncated: false, reason: `provider or transport failure${status}` };
     }

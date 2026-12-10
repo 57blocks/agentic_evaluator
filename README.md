@@ -860,6 +860,13 @@ declare `exit_code: ignore` on the step (or on the candidate's `cli`): the
 exit code is kept as evidence and the check decides. `combine` and `judge`
 apply it to runs recorded before it was declared.
 
+A command whose provider can fail it (a subscription's usage limit, an
+outage) can say so: declare `provider_error_exit: 75` under `cli:` and have
+the command exit with that code. The trial is then a provider error: not
+graded, out of the denominators, counted toward the run's halt and generated
+again by `--reuse`, whatever `exit_code` says. Undeclared, no exit code
+excuses a trial.
+
 A command can also leave its **trace**: how the agent worked between input
 and output. Declare `trace: atif` under `cli:` and have the command leave
 `.eval-trace.json`, an ATIF document (Harbor's Agent Trajectory Interchange

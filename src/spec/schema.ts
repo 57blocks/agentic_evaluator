@@ -258,6 +258,7 @@ export const SPEC_SCHEMA = {
               trace: { type: "string", enum: ["atif", "claude-code"] },
               version_files: { type: "array", items: { type: "string", minLength: 1 } },
               exit_code: { type: "string", enum: ["fail", "ignore"] },
+              provider_error_exit: { type: "integer", minimum: 1, maximum: 255 },
             },
           },
         },

@@ -318,6 +318,26 @@ test("exit_code: ignore lets the check decide a trial whose command exited non-z
   assert.equal(failed.task_outcome, "failure");
 });
 
+test("a declared provider_error_exit makes that exit a provider error, even under exit_code: ignore", async () => {
+  const row = async (declared: boolean) => {
+    const spec = await exitingAgent("ignore");
+    const agent = path.join(path.dirname(spec), "agents", "then-exit-1.mjs");
+    await fs.writeFile(agent, (await fs.readFile(agent, "utf-8")).replace("exitCode = 1", "exitCode = 75"));
+    if (declared) await fs.writeFile(spec, (await fs.readFile(spec, "utf-8")).replace("exit_code: ignore\n", "exit_code: ignore\n      provider_error_exit: 75\n"));
+    await runSuite(spec, false, { yes: true });
+    const runsRoot = path.join(path.dirname(spec), "runs");
+    const [run] = await fs.readdir(runsRoot);
+    const rows = (await fs.readFile(path.join(runsRoot, run!, "scores.jsonl"), "utf-8")).trim().split("\n").map((l) => JSON.parse(l));
+    return rows.find((r: { candidate: string }) => r.candidate === "careful");
+  };
+
+  const lost = await row(true);
+  assert.equal(lost.completion_state, "provider_error", "the work it left is not graded as the candidate's");
+  assert.notEqual(lost.task_outcome, "success");
+  const undeclared = await row(false);
+  assert.equal(undeclared.completion_state, "success", "without the declaration an exit 75 is any other exit");
+});
+
 test("rows recorded under the default are re-decided when the spec now ignores the exit code", async () => {
   const { applyExitPolicy } = await import("../src/core/exit-policy.js");
   const row = {

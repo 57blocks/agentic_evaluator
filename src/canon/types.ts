@@ -96,6 +96,12 @@ export interface AgentCliConfig {
    * `ignore`: it is kept as evidence and the check decides (src/core/exit-policy.ts).
    */
   exit_code?: "fail" | "ignore";
+  /**
+   * The exit code by which the command says its provider failed it (a usage
+   * limit, an outage): the trial is a provider error, not graded, whatever
+   * `exit_code` says. Undeclared, no exit code excuses a trial.
+   */
+  provider_error_exit?: number;
   /** Set by the loader: a hash of `version_files`' content. */
   version_sha?: string;
 }

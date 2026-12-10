@@ -214,3 +214,26 @@ test("which failed attempts are the candidate's own: a full-length timeout, a ma
   assert.equal(isCandidatesOwnFailure(attempt("malformed", 900, 2_100, 0.002), 300_000), true);
   assert.equal(isCandidatesOwnFailure(attempt("malformed", 3), 300_000), false, "a missing API key is recorded as malformed, and never reached the model");
 });
+
+test("a finished run's journal is not reused for another step that hashes the same", async () => {
+  // Arrange - two steps of one workflow can share a start tree, a candidate
+  // and an agent wrapper that reads the step from its environment (review and
+  // ship on the same build): their trials hash the same. The finished run
+  // below holds that hash under another step; its journal must not stand in.
+  const { ws, spec } = await workspaceWithSmoke();
+  await runSuite(spec, false, { yes: true });
+  const runs = path.join(ws, "tasks", "smoke-local", "runs");
+  const [run] = await fs.readdir(runs);
+  const file = path.join(runs, run, "scores.jsonl");
+  const rows = (await fs.readFile(file, "utf-8")).split("\n").filter(Boolean).map((l) => ({ ...(JSON.parse(l) as Record<string, unknown>), step: "another-step" }));
+  await fs.writeFile(file, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "utf-8");
+  assert.ok((await fs.stat(path.join(runs, run, "trials.partial.jsonl"))).size > 0, "the finished run keeps its journal");
+
+  // Act
+  const trials = await rerunWithReuse(spec);
+
+  // Assert
+  assert.ok(trials.length > 0 && trials.every((t) => !t.reusedFrom), "another step's trials were generated again, not reused");
+
+  await fs.rm(ws, { recursive: true, force: true });
+});

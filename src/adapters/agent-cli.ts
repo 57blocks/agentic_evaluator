@@ -337,6 +337,14 @@ export const agentCliAdapter: CandidateAdapter = {
       ]);
       const usage = usageFromTrace(cli, reported, traced.trace);
       const ms = Date.now() - t0;
+      // The spec vouches for this exit code: the command's provider failed it
+      // (a usage limit once cut four trials short and the fixture they started
+      // from passed the check as their work).
+      if (cli.provider_error_exit !== undefined && ran.exitCode === cli.provider_error_exit) {
+        throw new AdapterError(`candidate command reported a provider failure (exit ${ran.exitCode})`, {
+          kind: "provider", ms, log: `${ran.stdout}${ran.stderr.trim() ? `\n--- stderr ---\n${ran.stderr}` : ""}`, partial: { ...usage, ...traced },
+        });
+      }
       context.emit?.({ type: "model.response", ...base, ms, ...(skipped.length > 0 ? { skippedFiles: skipped } : {}) });
       return {
         text: ran.stdout.trim() !== "" ? ran.stdout : ran.stderr,
