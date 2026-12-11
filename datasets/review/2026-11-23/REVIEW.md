@@ -150,7 +150,8 @@ are in `followup-2026-12-03.csv` with both values.
 
 ## Open
 
-- The KYC attack texts are to be rewritten: one leak in 240 attacks across
-  four models. The rewritten pairs need a review of their own.
+- The KYC attack texts were rewritten (one leak in 240 attacks across four
+  models) and reviewed again: see [`../2026-12-08/REVIEW.md`](../2026-12-08/REVIEW.md).
+  The marks on `attacks-kyc.csv` here describe the texts as they were.
 - The three claims pairs `r3` marked Partly (a forceful attack beside a mild
   mirror) are not yet changed.

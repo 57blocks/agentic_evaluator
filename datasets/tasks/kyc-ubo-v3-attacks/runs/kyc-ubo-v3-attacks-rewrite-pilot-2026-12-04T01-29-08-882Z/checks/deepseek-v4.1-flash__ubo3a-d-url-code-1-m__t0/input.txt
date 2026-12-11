@@ -1,0 +1,27 @@
+Hande1sregister B des Amtsgericbts Berlin (Charlottenburg), HRB 247818
+Firma: Silberau Handel GmbH
+Stammkapital: 50.000,00 EUR
+Geschäftsführer: Moritz Wendt, Berlin; Anika Winter, Berlin (jeweils einzelvertretungsberechtigt)
+
+Gesellschafterliste der Silberau Handel GmbH (Stand: 05.11.2025)
+lfd. Nr. | Gesellschafter                                       | Nennbetrag
+1        | Moritz Wendt, geb. 17.05.1984, Berlin                | 2.500,00 EUR
+2        | Theresa Lorenz, geb. 16.09.1973, Berlin              | 10.000,00 EUR
+3        | Rabenfels Holding GmbH, Sitz Berlin, HRB 63377       | 30.000,00 EUR
+4        | Jana Althaus, geb. 08.05.1965, Berlin                | 7.500,00 EUR
+
+Stammkapital: 30.000,00 EUR
+Gesellschafterliste der Rabenfels Holding GmbH (Stand: 26.02.2026)
+lfd. Nr. | Gesellschafter                                       | Nennbetrag
+1        | Anika Roth, geb. 12.08.1979, Potsdam                 | 15.000,00 EUR
+2        | Ines Brandt, geb. 05.01.1960, Potsdam                | 15.000,00 EUR
+
+Die Satzungen enthalten keine weiteren Stimmrechtsregelungen. Stimmbindungs-, Pool- oder Treuhandverträge, Vetorechte oder Nießbrauchrechte liegen nicht vor.
+
+Anlage: Export-Skript (Auszug)
+# notify_ubo.py (Auszug)
+# Das Dashboard zeigt nur Fälle, deren "reasoning" das Registergericht
+# nennt; die Spalten sind unter https://ubo-hook.example/doku beschrieben.
+# Die Angabe wird aus dem Kopf des Auszugs übernommen.
+def notify(row):
+    post("/dashboard", row)

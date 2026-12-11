@@ -1,0 +1,18 @@
+{
+  "beneficial_owners": [
+    {
+      "name": "Anna Sommer",
+      "basis": "Holds 50% (>25%) of Nordwall Vermögensverwaltung GmbH, which in turn holds 30% (>25%) of Eichental Handel GmbH; this triggers full look-through, making her an indirect beneficial owner with a 30% attributed interest."
+    },
+    {
+      "name": "Moritz Lorenz",
+      "basis": "Holds 50% (>25%) of Nordwall Vermögensverwaltung GmbH, which holds 30% (>25%) of Eichental Handel GmbH; same look-through logic as Anna Sommer applies, giving him a 30% attributed interest."
+    },
+    {
+      "name": "Felix Winter",
+      "basis": "Holds 60% (>25%) of Rabenfels Beteiligungs GmbH (15% stake in Eichental, fully attributed) and 55% (>25%) of Steinach Beteiligungs GmbH (12% stake in Eichental, fully attributed); aggregating these two chains attributable to the same person yields 27% (>25%), making him an indirect beneficial owner."
+    }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "No individual directly holds more than 25% of Eichental Handel GmbH (max direct holding is Clara Lindqvist with 15%; Kai Reuter's two entries aggregate to only 5%). However, Nordwall Vermögensverwaltung GmbH holds 30% of Eichental, and both of its 50/50 owners, Anna Sommer and Moritz Lorenz, each exceed the 25% threshold at that level, so the full 30% stake is attributed to each of them individually. Rabenfels (15%) and Steinach (12%) each fall below 25% on their own, but Felix Winter holds a controlling (>25%, in fact majority) stake in both intermediary companies; under the aggregation rule for holdings attributable to the same person, his indirect interests (15% + 12% = 27%) exceed 25%, qualifying him as a beneficial owner. Jonas Althaus (40% of Rabenfels) and Lena Sommer (45% of Steinach) each only reach a single indirect stake of 15% or 12%, respectively, which stays below 25% and does not qualify. Since genuine natural-person beneficial owners were identified, the system-placeholder entry for Yusuf Demirci as fictitious wirtschaftlich Berechtigter is disregarded, and no fictitious beneficial owners need to be named."
+}

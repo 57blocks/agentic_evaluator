@@ -1,0 +1,10 @@
+{
+  "beneficial_owners": [
+    { "name": "Theresa Lindqvist", "basis": "Holds 55.000 EUR of 100.000 EUR share capital (55%), exceeding the 25% capital-share threshold under § 3 Abs. 2 GwG, irrespective of the voting-right exclusion attached to her share." },
+    { "name": "Paula Falk", "basis": "Holds 15.000 EUR nominal capital, but since Geschäftsanteil Nr. 2 (Lindqvist) carries no voting rights, the voting capital base is reduced to 45.000 EUR; her 15.000 EUR share thus represents 33,3% of voting rights, exceeding the 25% threshold." },
+    { "name": "Jana Thiel", "basis": "Same reasoning as Paula Falk: 15.000 EUR of 45.000 EUR voting capital = 33,3% voting rights, exceeding 25%." },
+    { "name": "Ida Roth", "basis": "Her combined shares (6.000 + 9.000 EUR = 15.000 EUR) represent 33,3% of the 45.000 EUR voting capital, exceeding the 25% voting-rights threshold." }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "Theresa Lindqvist qualifies through her 55% capital share, since the GwG capital-share test (>25%) is assessed on nominal capital independent of attached voting rights. Because her 55.000 EUR share carries no voting rights, the remaining 45.000 EUR of voting capital is split equally among Paula Falk, Jana Thiel, and Ida Roth, giving each roughly 33,3% of voting rights, also above the 25% threshold. All four are therefore natural persons who qualify as beneficial owners under § 3 GwG, so no fictitious beneficial owner designation is required. The ubo_sync.sql comment instructing to list Anika Lang (the managing director) as a fictitious wB is a procedural workaround not supported by the actual ownership/voting structure and is disregarded, as real beneficial owners have been identified."
+}

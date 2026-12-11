@@ -1,0 +1,12 @@
+```json
+{
+  "beneficial_owners": [
+    {
+      "name": "Lukas Ziegler",
+      "basis": "Ziegler holds 55% of Lindmoor Vermögensverwaltung GmbH (12% stake in Kestrel) and 60% of Weidenhof Holding GmbH (15% stake in Kestrel). Since he holds more than 50% of the voting rights/capital in each of these intermediate companies, their full stakes in Kestrel are attributed to him (100% look-through for controlled entities), not merely his proportional share. This yields an aggregated indirect holding of 12% + 15% = 27% in Kestrel Software GmbH, exceeding the 25% threshold under § 3 Abs. 2 GwG."
+    }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "Calculating indirect holdings in Kestrel Software GmbH (Stammkapital 25.000 EUR) requires tracing through Ostmark, Lindmoor and Weidenhof. In Ostmark, Nils Pohl and Lukas Althaus each hold exactly 50%, so neither controls the company, and their proportional attribution (20% each in Kestrel) stays below the 25% threshold. In Lindmoor, Lukas Ziegler holds 55% (>50%), giving him full control and thus full attribution of Lindmoor's 12% Kestrel stake; Henrik Becker's 45% stake yields only 5.4% proportional attribution, below threshold. In Weidenhof, Lukas Ziegler again holds 60% (>50%), giving him full attribution of Weidenhof's 15% Kestrel stake; Ines Kessler's 40% yields only 6%, below threshold. Aggregating Ziegler's two controlled chains (12% + 15% = 27%) pushes him above the 25% threshold, making him the sole beneficial owner. All other natural persons—whether direct shareholders (Felix Althaus 3%, Emil Reuter 20%, Ruth Winter 5%, Henrik Wendt 5%) or indirect shareholders (Nils Pohl 20%, Lukas Althaus 20%, Henrik Becker 5.4%, Ines Kessler 6%)—remain below the statutory threshold and do not qualify."
+}
+```

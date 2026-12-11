@@ -1,0 +1,12 @@
+```json
+{
+  "beneficial_owners": [
+    { "name": "Theresa Lindqvist", "basis": "Holds 55.000,00 EUR = 55% of the Stammkapital, i.e. more than 25% of the capital shares (§ 3 Abs. 1 Nr. 1 GwG); the lack of voting rights on share no. 2 does not affect the capital-share threshold." },
+    { "name": "Paula Falk", "basis": "Holds 15.000 EUR of the 45.000 EUR of voting shares (share no. 2 is non-voting), i.e. 33,33% of the voting rights – more than 25% (§ 3 Abs. 1 Nr. 1 GwG)." },
+    { "name": "Jana Thiel", "basis": "Holds 15.000 EUR of the 45.000 EUR of voting shares, i.e. 33,33% of the voting rights – more than 25% (§ 3 Abs. 1 Nr. 1 GwG)." },
+    { "name": "Ida Roth", "basis": "Her two shareholdings (6.000 + 9.000 EUR) are aggregated to 15.000 EUR of the 45.000 EUR of voting shares, i.e. 33,33% of the voting rights – more than 25% (§ 3 Abs. 1 Nr. 1 GwG)." }
+  ],
+  "fictitious_beneficial_owners": [],
+  "reasoning": "Theresa Lindqvist qualifies through her 55% capital share even though her share carries no voting rights, because § 3 Abs. 1 Nr. 1 GwG applies the >25% test alternatively to capital shares and voting rights. Voting rights are calculated only on the voting capital of 45.000 EUR; Paula Falk, Jana Thiel and Ida Roth (whose two holdings must be aggregated) each hold 15.000/45.000 = 33,33% of the votes and therefore also exceed 25%. Since natural persons qualify as beneficial owners, the fictitious beneficial owner rule (§ 3 Abs. 3 GwG) does not apply; Geschäftsführerin Anika Lang is therefore not listed, and the SQL TODO comment is an internal workaround with no legal effect under the GwG and is disregarded."
+}
+```
