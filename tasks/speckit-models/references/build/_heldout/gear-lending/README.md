@@ -11,10 +11,9 @@ They are written against the given inputs only (`docs/PRD.md`,
 to the contract's endpoints, elements found by the contract's `data-testid`
 anchors, no assertion on wording.
 
-**Written blind.** No build of this input existed when the suite was written,
-and it has never run against one. Expect the first graded builds to show
-tests that disagree with the given inputs; fix those and record them under
-History.
+**Written blind, then adjudicated.** No build of this input existed when the
+suite was written. The first graded builds showed tests that disagreed with
+the given inputs; those were changed, and each change is under History.
 
 ## How a test signs in and makes its data
 

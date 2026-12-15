@@ -6,17 +6,20 @@
  *   1. installs its dependencies (by its lockfile);
  *   2. brings up its compose services (own project name, host ports remapped to
  *      free ones) and writes .env from .env.example;
- *   3. runs its `db:fresh` script (else, or when that refuses, `db:migrate`);
+ *   3. runs its `db:fresh` script (and `db:migrate` when that refuses);
  *   4. starts it the way its root package.json says (`dev`, else every `dev:*`,
  *      else each workspace's `dev`), and finds the API and the web page from
  *      what it prints and by probing;
  *   5. runs the held-out suite for this input (references/build/_heldout/<input>/,
  *      hidden from candidates during a run): `api.test.mjs` under node:test with
- *      API_URL, the specs in `ui/` under Playwright with WEB_URL (and API_URL);
+ *      API_URL, the specs in `ui/` under Playwright with the web page as baseURL (and API_URL);
  *   6. stops everything it started.
  *
  * Exit 0 when the app came up and the suite ran (whatever its pass rate),
- * 1 when the app never came up. The pass rate is the measurement and is in
+ * 1 when the app never came up, 2 when the grade cannot be trusted (no suite,
+ * no test runner, a port another process holds, or this script failed). A
+ * test the suite declares and that never reported counts as failed, so a run
+ * that is cut short cannot score higher than one that finished. The pass rate is the measurement and is in
  * the evidence (`held-out a/b`); agenteval's checks are pass/fail only.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -33,7 +36,7 @@ const meta = existsSync("meta.json") ? JSON.parse(readFileSync("meta.json", "utf
 // The build under test is code a model wrote: it and its dependencies get the
 // environment without anything that looks like a credential.
 const SECRET_NAME = /(_API_KEY|_TOKEN|_SECRET|PASSWORD|CREDENTIAL|^AWS_)/i;
-const SAFE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_NAME.test(k)));
+const SAFE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_NAME.test(k) || k.startsWith("SEED_"))); // SEED_*: the build's seeded test account, read by the held-out tests
 const input = meta.input ?? process.env.EVAL_INPUT;
 const refs = process.env.EVAL_REFERENCES_DIR ?? path.join(TASK, "references");
 const suite = path.join(refs, "build", "_heldout", input ?? "?");
@@ -66,11 +69,32 @@ function sh(cmd, args, opts = {}) {
   return { code: r.status ?? (r.error ? 124 : 1), out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 function cleanup() {
-  for (const c of children) { try { process.kill(-c.pid, "SIGTERM"); } catch {} }
+  // The dev servers have nothing to save; SIGKILL the whole group so none
+  // outlives the grade and holds a port the next build needs.
+  for (const c of children) { try { process.kill(-c.pid, "SIGKILL"); } catch {} }
   if (composeFile) sh("docker", ["compose", "-p", project, "-f", composeFile, "down", "-v", "--remove-orphans"], { timeoutMs: 120_000 });
 }
 process.on("exit", cleanup);
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => process.exit(1));
+// A failure of this script is not the build's: void the grade.
+for (const e of ["uncaughtException", "unhandledRejection"]) process.on(e, (err) => finish(2, `build-tests failed: ${String(err?.stack ?? err).slice(0, 600)}`, { reason: "check error" }));
+// Once servers are up nothing may block the event loop, or a SIGTERM from the
+// harness could not be handled and the servers would be left running.
+function run(cmd, args, opts) {
+  return new Promise((resolve) => {
+    const p = spawn(cmd, args, { cwd: opts.cwd ?? cwd, env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "", timedOut = false;
+    p.stdout.on("data", (d) => { out += d; });
+    p.stderr.on("data", (d) => { out += d; });
+    const timer = setTimeout(() => { timedOut = true; p.kill("SIGKILL"); }, opts.timeoutMs);
+    const stop = () => p.kill("SIGKILL");
+    process.on("exit", stop);
+    const done = (code) => { clearTimeout(timer); process.off("exit", stop); resolve({ code, out, timedOut }); };
+    p.on("error", (e) => done(127, (out += String(e))));
+    p.on("close", (code) => done(code ?? 1));
+  });
+}
+const declared = (file) => (readFileSync(file, "utf-8").match(/^\s*test\(/gm) ?? []).length;
 
 const pkgPath = path.join(cwd, "package.json");
 if (!existsSync(pkgPath)) finish(1, "the build has no root package.json: nothing to start");
@@ -196,7 +220,9 @@ if (!apiUrl && webUrl) {
 // A port some other process held (a dev server a trial left running took 5173,
 // once failed every later build) is not the build's fault:
 // void the grade (exit 2) and grade it again once the port is free.
-if (!apiUrl && /EADDRINUSE|already in use/i.test(output)) {
+// That holds even when an API answered: with a port held, the answer may come
+// from the other process (the build's own web server proxying to it).
+if (/EADDRINUSE|already in use/i.test(output) && (busy.size > 0 || !apiUrl)) {
   finish(2, `the app could not bind a port another process holds. Last output: ${output.slice(-800)}`, { reason: "port held by another process" });
 }
 if (!apiUrl) finish(1, `the API never answered ${API_PROBE.api}. Last output: ${output.slice(-1200)}`);
@@ -206,10 +232,16 @@ say(`API at ${apiUrl}; web at ${webUrl ?? "(none)"}`);
 const results = { api: { pass: 0, total: 0, failed: [] }, ui: { pass: 0, total: 0, failed: [] } };
 const apiTest = path.join(suite, "api.test.mjs");
 if (existsSync(apiTest)) {
-  const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "--test-concurrency=1", apiTest], { encoding: "utf-8", env: { ...SAFE_ENV, API_URL: apiUrl }, timeout: 10 * 60_000 });
+  const r = await run(process.execPath, ["--test", "--test-reporter=tap", "--test-concurrency=1", apiTest], { env: { ...SAFE_ENV, API_URL: apiUrl }, timeoutMs: 10 * 60_000 });
+  r.stdout = r.out;
   for (const m of (r.stdout ?? "").matchAll(/^(not ok|ok) \d+ - (.+)$/gm)) {
     results.api.total++;
     if (m[1] === "ok") results.api.pass++; else results.api.failed.push(m[2]);
+  }
+  const unreported = declared(apiTest) - results.api.total;
+  if (unreported > 0) {
+    results.api.total += unreported;
+    results.api.failed.push(`(${unreported} API test(s) never reported: ${r.timedOut ? "the suite hit its 10-minute limit" : `the runner exited ${r.code}`})`);
   }
   // Why each one failed: the first line of the assertion message in its TAP block.
   for (const m of (r.stdout ?? "").matchAll(/^not ok \d+ - (.+)\n((?:[ \t]+.*\n)*)/gm)) {
@@ -220,24 +252,32 @@ if (existsSync(apiTest)) {
 const uiDir = path.join(suite, "ui");
 if (existsSync(uiDir)) {
   const specFiles = readdirSync(uiDir).filter((f) => /\.spec\.[mc]?[jt]s$/.test(f));
+  const n = specFiles.reduce((k, f) => k + declared(path.join(uiDir, f)), 0);
+  const playwright = path.join(RUNNER, "node_modules", ".bin", "playwright");
+  if (!existsSync(playwright)) finish(2, `the UI test runner is not installed (${RUNNER}: npm ci && npx playwright install chromium)`, { reason: "setup" });
   if (!webUrl) {
-    const n = specFiles.reduce((k, f) => k + (readFileSync(path.join(uiDir, f), "utf-8").match(/^\s*test\(/gm) ?? []).length, 0);
     results.ui = { pass: 0, total: n, failed: ["(no web page came up)"] };
   } else {
     // A build's own `playwright install` can garbage-collect the browser this
     // runner's Playwright needs; make sure it is there (a no-op when it is).
-    const inst = sh(path.join(RUNNER, "node_modules", ".bin", "playwright"), ["install", "chromium"], { timeoutMs: 10 * 60_000 });
+    const inst = await run(playwright, ["install", "chromium"], { env: { ...SAFE_ENV, CI: "1" }, timeoutMs: 10 * 60_000 });
     if (inst.code !== 0) say(`playwright install failed: ${inst.out.slice(-300)}`);
     const work = path.join(RUNNER, "run", project);
     cpSync(uiDir, work, { recursive: true });
     writeFileSync(path.join(work, "playwright.config.mjs"),
       `export default { testDir: ".", timeout: 30000, workers: 1, retries: 0, use: { baseURL: ${JSON.stringify(webUrl)}, headless: true } };\n`);
     const report = path.join(work, "report.json");
-    spawnSync(path.join(RUNNER, "node_modules", ".bin", "playwright"), ["test", "--config", path.join(work, "playwright.config.mjs"), "--reporter=json"], {
-      cwd: work, encoding: "utf-8", env: { ...SAFE_ENV, API_URL: apiUrl, PLAYWRIGHT_JSON_OUTPUT_NAME: report }, timeout: 15 * 60_000,
+    // 30 s a test at most, so the limit leaves room for every test to time out.
+    const ui = await run(playwright, ["test", "--config", path.join(work, "playwright.config.mjs"), "--reporter=json"], {
+      cwd: work, env: { ...SAFE_ENV, API_URL: apiUrl, PLAYWRIGHT_JSON_OUTPUT_NAME: report }, timeoutMs: (n * 35 + 120) * 1000,
     });
     const walk = (s) => [...(s.specs ?? []), ...(s.suites ?? []).flatMap(walk)];
-    const specs = existsSync(report) ? (JSON.parse(readFileSync(report, "utf-8")).suites ?? []).flatMap(walk) : [];
+    let specs = null;
+    try { specs = (JSON.parse(readFileSync(report, "utf-8")).suites ?? []).flatMap(walk); } catch { /* no report, or half of one */ }
+    if (!specs) {
+      results.ui = { pass: 0, total: n, failed: [`(the UI suite wrote no report: ${ui.timedOut ? "it hit its time limit" : `Playwright exited ${ui.code}: ${ui.out.slice(-200)}`})`] };
+      specs = [];
+    }
     for (const sp of specs) {
       if ((sp.tests ?? []).every((t) => t.status === "skipped" || t.expectedStatus === "skipped")) continue;
       results.ui.total++;

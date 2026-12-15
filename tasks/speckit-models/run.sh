@@ -17,12 +17,16 @@ max=${MAX_WAIT_SECONDS:-21600}
 pause=${RETRY_PAUSE_SECONDS:-1800}
 waited=0
 cd "$root" || exit 2
+mark=$(mktemp)
+trap 'rm -f "$mark"' EXIT
 while :; do
   caffeinate -i pnpm -s agenteval run "tasks/speckit-models/$spec" --yes --html --reuse --plain "$@"
   code=$?
-  latest=$(ls -dt "$here"/runs/"$name"-2* 2>/dev/null | head -1)
-  echo "run.sh: agenteval exited $code; run: $latest"
-  if [ -n "$latest" ] && grep -rqs '"provider_error"' --include='scores.jsonl' --include='trials.partial.jsonl' "$latest"; then
+  # Only a run this invocation made: an older run's errors are not this one's.
+  latest=$(find "$here/runs" -maxdepth 1 -type d -name "$name-2*" -newer "$mark" 2>/dev/null | sort | tail -1)
+  echo "run.sh: agenteval exited $code; run: ${latest:-none made}"
+  # A chain step cut short is recorded in the chain's own file (e2e-*.json).
+  if [ -n "$latest" ] && grep -rqs '"provider_error"' --include='scores.jsonl' --include='trials.partial.jsonl' --include='e2e-*.json' "$latest"; then
     if [ "$waited" -ge "$max" ]; then echo "run.sh: still provider errors after waiting ${waited}s; giving up"; exit 3; fi
     echo "run.sh: provider errors (usage limit?); waiting ${pause}s, then --reuse (waited ${waited}s of ${max}s)"
     caffeinate -i sleep "$pause"

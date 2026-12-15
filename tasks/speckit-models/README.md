@@ -9,7 +9,7 @@ changes, one step at a time.
 | `specify` | `/speckit-constitution`, `/speckit-specify` | opus-5.5, sonnet-5.5, haiku-5.5, fable-5.2 | `spec-check`, then a pairwise judge |
 | `plan` | `/speckit-plan` | the same four | `plan-check`, then a pairwise judge |
 | `tasks` | `/speckit-tasks` | the same four | `tasks-check`, then a pairwise judge |
-| `implement` | `/speckit-implement` (again while tasks stay open) | opus-5.5, sonnet-5.5, haiku-5.5 | held-out acceptance tests |
+| `implement` | `/speckit-implement`, `/speckit-converge`, and `/speckit-implement` once more if tasks stay open | opus-5.5, sonnet-5.5, haiku-5.5 | held-out acceptance tests |
 
 Every candidate of a step starts from the same tree. That tree is sonnet's
 output of the step before (`fixture/<step>/<input>`, written by `adopt.sh`;
@@ -34,14 +34,20 @@ while a run is in flight.
 
 ## The grade
 
-- The three planning checks are deterministic: the trial ran its step's
-  skill (else void), the document exists and holds what the step must produce
-  (every acceptance criterion traced, the given stack and contract kept, tasks
-  in spec-kit's format). They are a floor. The pick among those that pass is
-  the pairwise judge's (`rubrics/<step>.md`, both orders of each pair).
+- The three planning checks are deterministic. To pass: the trial ran a
+  spec-kit skill (else void), and the step's document exists, has its
+  mandatory parts and is not spec-kit's template unchanged. That is a floor.
+  What the document holds (every acceptance criterion traced, the given stack
+  and contract kept, tasks in spec-kit's format) is the check's score, not
+  its pass.
+- The pick among those that pass goes by the check's score, then the pairwise
+  judge (`rubrics/<step>.md`, both orders of each pair), then cost when the
+  judge does not separate the leaders. The report says which decided.
 - `build-tests` installs the build, runs `db:fresh` and `dev`, and runs the
   held-out tests. A trial passes when the app comes up; the score is the share
-  of tests passed.
+  of tests passed. A test that never reported (the suite was cut short) counts
+  as failed. The grade is void, not failed, when a port the build needs is
+  held by another process.
 
 Cost is tokens at the list price of the model catalog; the Claude sessions
 themselves sign in with `CLAUDE_CODE_OAUTH_TOKEN`. The judge
@@ -58,13 +64,15 @@ change gives every trial a new version, so nothing is reused after it.
 
 To change in the same pass: the wrapper keeps the judge's and other providers'
 keys from the `claude` session by a list of names. It should pass a fixed set
-of variables instead. (`build-tests` already drops every credential-like
-variable before it installs and starts a build.)
+of variables instead. (`build-tests` drops variables whose names look like
+credentials before it installs and starts a build; that is a name pattern,
+not a guarantee.)
 
 ## Running it
 
-Needs Node 22+, `claude` signed in through `CLAUDE_CODE_OAUTH_TOKEN`,
-`OPENROUTER_API_KEY` for the judge, and once:
+Needs Node 22+, `pnpm`, `rsync`, macOS (`run.sh` uses `caffeinate`), `claude`
+signed in through `CLAUDE_CODE_OAUTH_TOKEN`, `OPENROUTER_API_KEY` for the
+judge, and once:
 
     (cd tasks/speckit-models/checks/heldout-runner && npm ci && npx playwright install chromium)
 
@@ -74,8 +82,10 @@ Then:
 
 `run-input.sh` runs the steps in order, adopts sonnet's output after each,
 and last runs the whole spec with `--reuse` to build and grade the two
-chains. A step whose output is already adopted is skipped; delete
-`fixture/<next step>/<input>` to run it again. `run.sh` keeps the machine
+chains. A step whose output is already adopted is skipped. To run a step
+again, move away `references/<step>/<input>` and `fixture/<next step>/<input>`,
+and the same two for every later step, since their fixtures were built on the
+old output. `adopt.sh` refuses a sonnet trial that did not succeed. `run.sh` keeps the machine
 awake and waits out a usage limit. Implement trials run one at a time: builds
 start dev servers on fixed ports.
 

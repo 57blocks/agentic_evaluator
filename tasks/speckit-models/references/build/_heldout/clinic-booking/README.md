@@ -11,12 +11,11 @@ They are written against the given inputs only (`docs/PRD.md`,
 to the contract's endpoints, elements found by the contract's `data-testid`
 anchors, no assertion on wording.
 
-**Status: written blind.** No build of this input existed when the tests were
-written; they have been syntax-checked and cross-checked against the contracts
-(every endpoint, field and anchor they use is there), and never run. Expect to
-adjudicate the first builds and record the outcome under History. Until the UI
-file has been adjudicated, a `scoring.json` of `{ "score": ["api"], "why": … }`
-keeps it out of the ranking while still running it.
+**Status: written blind, then adjudicated.** No build of this input existed
+when the tests were written; they were syntax-checked and cross-checked
+against the contracts (every endpoint, field and anchor they use is there).
+The first graded builds were then adjudicated, API and UI, and each change is
+under History. Both files count in the score.
 
 ## How a test signs in
 

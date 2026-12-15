@@ -19,6 +19,8 @@ export function finish(code, evidence, extra = {}) {
   process.stdout.write(JSON.stringify({ evidence: armFacts ? `arm: ${armFacts}. ${evidence}` : evidence, ...extra }));
   process.exit(code);
 }
+// A failure of the check itself is not the candidate's: void the trial.
+process.on("uncaughtException", (err) => finish(2, `the check failed: ${String(err?.stack ?? err).slice(0, 600)}`, { reason: "check error" }));
 
 /** First, did the trial really run this stage's spec-kit skill (arm-check.mjs)? If not it is void. */
 export function confirmArm() {
@@ -64,6 +66,16 @@ export function namesEndpoint(text, { method, endpoint }) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pathRe = endpoint.split("/").map((seg) => (seg.startsWith(":") || /^\{\w+\}$/.test(seg) ? "(?::\\w+|\\{\\w+\\}|\\[\\w+\\]|<\\w+>)" : esc(seg))).join("/");
   return new RegExp(`\\b${method}\\b[^\\n]{0,40}${pathRe}(?![\\w/])`, "i").test(text);
+}
+
+/**
+ * spec-kit's setup script copies the template into the feature directory
+ * before the model writes a word. A document still equal to it is no output.
+ */
+export function isUntouchedTemplate(text, templateName) {
+  const template = read(path.join(".specify", "templates", templateName));
+  const norm = (s) => s.replace(/\s+/g, " ").trim();
+  return template !== null && norm(text) === norm(template);
 }
 
 /** Template text spec-kit's templates ship and a finished document must not keep. */
