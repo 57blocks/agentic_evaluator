@@ -109,6 +109,7 @@ export interface EvalSpec {
         llm_fallback?: EndpointDecl & { model: string; judge?: "ambiguous" | "all" };
         argv?: string[];
         version_files?: string[];
+        home?: "host" | "isolated";
         timeout_seconds?: number;
         description?: string;
         report?: CheckReport;
@@ -544,6 +545,7 @@ function compileCheck(
     argv: [...def.argv],
     versionFiles: [...(def.version_files ?? [])],
     timeoutMs: (def.timeout_seconds ?? DEFAULT_CHECK_TIMEOUT_S) * 1000,
+    ...(def.home === "isolated" ? { home: "isolated" as const } : {}),
     ...trace,
   };
 }
@@ -552,7 +554,7 @@ type CheckDecl = NonNullable<EvalSpec["evaluators"]["required_checks"]>[string];
 
 /** kind: findings-match, compiled: the matcher is built in, so it takes options and no program. */
 function findingsMatchCheck(id: string, def: CheckDecl, specPath: string, trace: { trace?: TraceRules }): CheckConfig {
-  const foreign = (["argv", "version_files", "scaffold_dir", "timeout_seconds"] as const).filter((k) => def[k] !== undefined);
+  const foreign = (["argv", "version_files", "scaffold_dir", "timeout_seconds", "home"] as const).filter((k) => def[k] !== undefined);
   if (foreign.length > 0) {
     throw specError(specPath, `required check "${id}" is kind: findings-match, which is built in: drop ${foreign.join(", ")}`);
   }

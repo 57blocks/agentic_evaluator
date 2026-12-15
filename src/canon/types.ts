@@ -102,6 +102,12 @@ export interface AgentCliConfig {
    * `exit_code` says. Undeclared, no exit code excuses a trial.
    */
   provider_error_exit?: number;
+  /**
+   * `host` (default): the command runs with the host's HOME. `isolated`: an
+   * empty HOME per trial, without the variables that point into the host's
+   * (src/isolated-home.ts). Ignored under `image`, which has its own.
+   */
+  home?: "host" | "isolated";
   /** Set by the loader: a hash of `version_files`' content. */
   version_sha?: string;
 }

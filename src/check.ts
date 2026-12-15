@@ -18,6 +18,7 @@
 
 import { execFile } from "node:child_process";
 import { runProcess, type SpawnError } from "./proc.js";
+import { withHome } from "./isolated-home.js";
 import { referencesCopyFor } from "./core/answer-key.js";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
@@ -113,7 +114,7 @@ export async function requiredCheckVersion(check: CheckConfig, taskRoot: string)
       ? await checkVersion(await resolveTaskAsset(taskRoot, check.scaffoldDir))
       : check.kind === "findings-match"
         ? findingsMatchVersion(check)
-        : await commandCheckVersion(check.argv, check.versionFiles, taskRoot);
+        : await commandCheckVersion(check.argv, check.versionFiles, taskRoot, check.home);
   return withTraceRules(base, check.trace);
 }
 
@@ -326,6 +327,7 @@ export async function commandCheckVersion(
   argv: readonly string[],
   versionFiles: readonly string[],
   taskRoot: string,
+  home?: "isolated",
 ): Promise<string> {
   const parts = await Promise.all(
     [...versionFiles].sort().map(async (rel) => {
@@ -337,7 +339,9 @@ export async function commandCheckVersion(
   );
   const key = await treeHash(referencesCopyFor(taskRoot) ?? path.join(path.resolve(taskRoot), "references"));
   const all = key === null ? parts : [...parts, `references/:${key}`];
-  return `cmd-${short(sha256(argv.join(" ")))}+files-${short(sha256(all.join("\n")))}`;
+  const base = `cmd-${short(sha256(argv.join(" ")))}+files-${short(sha256(all.join("\n")))}`;
+  // A different environment is a different ruler: regraded on --reuse.
+  return home === "isolated" ? `${base}+home-isolated` : base;
 }
 
 /** Every file under `dir`, by relative path and content; null when there is no such directory. */
@@ -405,9 +409,11 @@ export async function runCommandCheck(params: {
   workDir: string;
   /** Task dir the check's argv and version files resolve against. */
   taskRoot: string;
+  /** `isolated`: run with an empty HOME (src/isolated-home.ts). */
+  home?: "isolated";
 }): Promise<CheckResult> {
   const taskRoot = params.taskRoot;
-  const version = await commandCheckVersion(params.argv, params.versionFiles, taskRoot);
+  const version = await commandCheckVersion(params.argv, params.versionFiles, taskRoot, params.home);
   const laid = placeFiles(params.workDir, params.files, version);
   if ("failed" in laid) return laid.failed;
   try {
@@ -451,7 +457,9 @@ export async function runCommandCheck(params: {
     // While a run hides the task's references/, a check reads its private copy.
     const references = referencesCopyFor(taskRoot);
     const env = references ? { ...process.env, EVAL_REFERENCES_DIR: references } : process.env;
-    ran = await runProcess(program, args, { cwd: params.workDir, env, timeoutMs: params.timeoutMs, tailBytes: 20 * 1024 * 1024 });
+    ran = await withHome(params.home, env, (homed) =>
+      runProcess(program, args, { cwd: params.workDir, env: homed, timeoutMs: params.timeoutMs, tailBytes: 20 * 1024 * 1024 }),
+    );
   } catch (err) {
     const e = err as SpawnError;
     const why = e.code === "ENOENT" ? `check program not found: ${program}` : `check could not start: ${e.message}`;

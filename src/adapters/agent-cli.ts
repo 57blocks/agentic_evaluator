@@ -14,6 +14,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { sha256 } from "../canon/hash.js";
 import { runProcess, type SpawnError } from "../proc.js";
+import { withHome, type HomeMode } from "../isolated-home.js";
 import { looksLikePath } from "../script-path.js";
 import { CONTAINER_WORKDIR, containerEnv, runInDocker, TASK_MOUNT, type Mount } from "./docker.js";
 import { readReportedTokens, readReportedUsage, UNOBSERVED, USAGE_FILE, type ReportedUsage } from "./reported-usage.js";
@@ -236,14 +237,14 @@ async function collectFiles(root: string): Promise<{ files: ArtifactFile[]; skip
 async function runCommand(
   cmd: string,
   args: string[],
-  opts: { cwd: string; timeoutMs: number; env?: Record<string, string> },
+  opts: { cwd: string; timeoutMs: number; env?: Record<string, string>; home?: HomeMode },
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   // The same rule as the container: an empty declared value means the host's.
   const env = opts.env ? { ...process.env, ...containerEnv(opts.env).env } : process.env;
   const t0 = Date.now();
   let ran;
   try {
-    ran = await runProcess(cmd, args, { cwd: opts.cwd, env, timeoutMs: opts.timeoutMs });
+    ran = await withHome(opts.home, env, (homed) => runProcess(cmd, args, { cwd: opts.cwd, env: homed, timeoutMs: opts.timeoutMs }));
   } catch (err) {
     const e = err as SpawnError;
     if (e.code === "ENOENT") throw new AdapterError(`command not found: ${cmd}`, { kind: "spawn", ms: e.ms });
@@ -322,6 +323,7 @@ export const agentCliAdapter: CandidateAdapter = {
               cwd: context.workDir,
               timeoutMs: request.timeoutMs,
               env,
+              home: cli.home,
             });
       } catch (err) {
         // A stopped command keeps what it had written: its usage file and

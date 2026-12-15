@@ -39,6 +39,7 @@ async function runStepCheck(suite: Suite, input: { slug: string; text: string },
   return runCommandCheck({
     argv: check.argv,
     versionFiles: check.versionFiles,
+    ...(check.home ? { home: check.home } : {}),
     taskRoot: suite.taskRoot,
     timeoutMs: check.timeoutMs,
     files: answer.files,

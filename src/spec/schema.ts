@@ -259,6 +259,7 @@ export const SPEC_SCHEMA = {
               version_files: { type: "array", items: { type: "string", minLength: 1 } },
               exit_code: { type: "string", enum: ["fail", "ignore"] },
               provider_error_exit: { type: "integer", minimum: 1, maximum: 255 },
+              home: { type: "string", enum: ["host", "isolated"] },
             },
           },
         },
@@ -282,6 +283,8 @@ export const SPEC_SCHEMA = {
               argv: { type: "array", minItems: 1, items: { type: "string" } },
               /** command only: files hashed into the evaluator version. */
               version_files: { type: "array", items: { type: "string" } },
+              /** command only: `isolated` runs the check with an empty HOME (src/isolated-home.ts). */
+              home: { type: "string", enum: ["host", "isolated"] },
               timeout_seconds: { type: "number", exclusiveMinimum: 0 },
               /** findings-match only: lines a finding may sit from a defect's range and still match (default 3). */
               line_tolerance: { type: "integer", minimum: 0 },

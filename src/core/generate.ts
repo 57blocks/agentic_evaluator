@@ -226,6 +226,7 @@ async function regradeIfChanged(
         : await runCommandCheck({
             argv: check.argv,
             versionFiles: check.versionFiles,
+            ...(check.home ? { home: check.home } : {}),
             taskRoot: suite.taskRoot,
             timeoutMs: check.timeoutMs,
             files: [],
@@ -390,6 +391,7 @@ async function generateIn(workDir: string, params: Parameters<typeof generateOne
         : await runCommandCheck({
           argv: suite.check.argv,
           versionFiles: suite.check.versionFiles,
+          ...(suite.check.home ? { home: suite.check.home } : {}),
           taskRoot: suite.taskRoot,
           timeoutMs: suite.check.timeoutMs,
           files: result.artifacts,

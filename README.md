@@ -868,6 +868,21 @@ graded, out of the denominators, counted toward the run's halt and generated
 again by `--reuse`, whatever `exit_code` says. Undeclared, no exit code
 excuses a trial.
 
+A command run on this machine inherits your HOME, and with it your personal
+setup: skills under `~/.agents` or `~/.codex`, your git identity, shell rc
+files. A harness that lists installed skills will offer yours to the
+candidate, and nobody else can reproduce the trial. Declare `home: isolated`
+under `cli:` and each trial gets an empty HOME of its own, without the
+variables that point back into yours (`CODEX_HOME`, the XDG dirs, what
+pnpm/npm export about the script that started agenteval). The Playwright
+browsers, the pnpm store, npm's cache and Docker's client config are kept, so
+nothing is downloaded again; a git identity (`agenteval`) is written so the
+agent can commit. A command check takes the same `home: isolated`, so a
+check that runs the harness's own linter sees what the candidate saw. Both
+are part of the identity: changing one generates (or regrades) again. It
+keeps your setup out of the trial; it is not a sandbox, since the command can
+still read any path it names. `cli.image` is the boundary for that.
+
 A command can also leave its **trace**: how the agent worked between input
 and output. Declare `trace: atif` under `cli:` and have the command leave
 `.eval-trace.json`, an ATIF document (Harbor's Agent Trajectory Interchange

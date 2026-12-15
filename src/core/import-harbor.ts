@@ -332,7 +332,7 @@ export async function importHarborJob(jobDir: string, opts: ImportOptions): Prom
   const startedAt = found.map((f) => f.trial.started_at).filter((s): s is string => typeof s === "string").sort()[0] ?? new Date().toISOString();
   const check = suite.check;
   if (!check || check.kind !== "command") throw new Error("the generated spec declares a command check; this is a harness bug");
-  const checkVersion = await commandCheckVersion(check.argv, check.versionFiles, suite.taskRoot);
+  const checkVersion = await commandCheckVersion(check.argv, check.versionFiles, suite.taskRoot, check.home);
   for (const { dir, trial } of found) {
     const candidate = candidateIdOf(trial);
     const input = trial.task_name!;

@@ -72,6 +72,8 @@ export type CheckConfig =
       /** Task-relative files hashed into the evaluator version. */
       versionFiles: string[];
       timeoutMs: number;
+      /** `isolated`: the check runs with an empty HOME (src/isolated-home.ts). */
+      home?: "isolated";
       trace?: TraceRules;
     }
   | {
