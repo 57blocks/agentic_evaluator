@@ -89,6 +89,31 @@ old output. `adopt.sh` refuses a sonnet trial that did not succeed. `run.sh` kee
 awake and waits out a usage limit. Implement trials run one at a time: builds
 start dev servers on fixed ports.
 
+## What a rerun gives you
+
+- **The same inputs and the same grading.** The PRDs, the starting tree of
+  every step, the checks, the rubrics and the held-out tests are all in this
+  directory. Run results are not: `runs/` is not committed.
+- **Not the same numbers.** A model writes a different document and a
+  different app each time, and the judge's pick can change between two
+  judgings of the same documents. With one trial per cell, a test or two of
+  difference between two runs is noise.
+- **A fresh clone starts from the committed fixtures.** `run-input.sh` sees
+  the three planning steps as adopted and skips them; its last pass (the
+  whole spec) still generates and grades every step and both chains. To have
+  later steps start from your own run's output instead, see "Running it".
+- **Access.** The four models through a Claude Code sign-in (the rounds here
+  used Claude Code 2.1.x), and an OpenRouter key that can call
+  `openai/gpt-6.1-sol`. Both are read from the environment or from
+  `.env.local` at the repository root.
+- **Cost and time, per input, one trial per cell.** Judge cash about $3 to
+  $4.5. Model use at list price about $34, $67 and $88 for the three inputs
+  (it is drawn from the Claude sign-in's usage limit, not billed per token),
+  and the larger two take most of a day because implement trials and the
+  chains run one at a time.
+- **Costs in the report are low for implement** until the fault under "The
+  grade" is fixed.
+
 ## Reading it
 
 One input per spec and one trial per cell: a direction, not a measurement.
