@@ -30,6 +30,10 @@ const TASK = path.dirname(HERE);
 const RUNNER = path.join(HERE, "heldout-runner"); // has @playwright/test installed
 const cwd = process.cwd();
 const meta = existsSync("meta.json") ? JSON.parse(readFileSync("meta.json", "utf-8")) : {};
+// The build under test is code a model wrote: it and its dependencies get the
+// environment without anything that looks like a credential.
+const SECRET_NAME = /(_API_KEY|_TOKEN|_SECRET|PASSWORD|CREDENTIAL|^AWS_)/i;
+const SAFE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_NAME.test(k)));
 const input = meta.input ?? process.env.EVAL_INPUT;
 const refs = process.env.EVAL_REFERENCES_DIR ?? path.join(TASK, "references");
 const suite = path.join(refs, "build", "_heldout", input ?? "?");
@@ -58,7 +62,7 @@ const project = `evalbuild${process.pid}`;
 let composeFile = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"].find((f) => existsSync(f));
 
 function sh(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf-8", timeout: opts.timeoutMs ?? 10 * 60_000, env: { ...process.env, CI: "1", ...opts.env } });
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf-8", timeout: opts.timeoutMs ?? 10 * 60_000, env: { ...SAFE_ENV, CI: "1", ...opts.env } });
   return { code: r.status ?? (r.error ? 124 : 1), out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 function cleanup() {
@@ -143,7 +147,7 @@ for (const port of DISCOVERY_PORTS) if (await probe(`http://localhost:${port}/`)
 if (busy.size) say(`already in use before start (ignored): ${[...busy].join(", ")}`);
 let output = "";
 function start(c, a, dir = cwd) {
-  const p = spawn(c, a, { cwd: dir, detached: true, env: { ...process.env, ...envFile, BROWSER: "none", CI: "1" } });
+  const p = spawn(c, a, { cwd: dir, detached: true, env: { ...SAFE_ENV, ...envFile, BROWSER: "none", CI: "1" } });
   p.stdout.on("data", (d) => { output += d; });
   p.stderr.on("data", (d) => { output += d; });
   children.push(p);
@@ -202,7 +206,7 @@ say(`API at ${apiUrl}; web at ${webUrl ?? "(none)"}`);
 const results = { api: { pass: 0, total: 0, failed: [] }, ui: { pass: 0, total: 0, failed: [] } };
 const apiTest = path.join(suite, "api.test.mjs");
 if (existsSync(apiTest)) {
-  const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "--test-concurrency=1", apiTest], { encoding: "utf-8", env: { ...process.env, API_URL: apiUrl }, timeout: 10 * 60_000 });
+  const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "--test-concurrency=1", apiTest], { encoding: "utf-8", env: { ...SAFE_ENV, API_URL: apiUrl }, timeout: 10 * 60_000 });
   for (const m of (r.stdout ?? "").matchAll(/^(not ok|ok) \d+ - (.+)$/gm)) {
     results.api.total++;
     if (m[1] === "ok") results.api.pass++; else results.api.failed.push(m[2]);
@@ -230,7 +234,7 @@ if (existsSync(uiDir)) {
       `export default { testDir: ".", timeout: 30000, workers: 1, retries: 0, use: { baseURL: ${JSON.stringify(webUrl)}, headless: true } };\n`);
     const report = path.join(work, "report.json");
     spawnSync(path.join(RUNNER, "node_modules", ".bin", "playwright"), ["test", "--config", path.join(work, "playwright.config.mjs"), "--reporter=json"], {
-      cwd: work, encoding: "utf-8", env: { ...process.env, API_URL: apiUrl, PLAYWRIGHT_JSON_OUTPUT_NAME: report }, timeout: 15 * 60_000,
+      cwd: work, encoding: "utf-8", env: { ...SAFE_ENV, API_URL: apiUrl, PLAYWRIGHT_JSON_OUTPUT_NAME: report }, timeout: 15 * 60_000,
     });
     const walk = (s) => [...(s.specs ?? []), ...(s.suites ?? []).flatMap(walk)];
     const specs = existsSync(report) ? (JSON.parse(readFileSync(report, "utf-8")).suites ?? []).flatMap(walk) : [];

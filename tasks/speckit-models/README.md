@@ -56,6 +56,11 @@ inputs is undercounted (up to 10x). The session's `modelUsage` in
 `.eval-trace.jsonl` has the full count. Fix it before the next round: the
 change gives every trial a new version, so nothing is reused after it.
 
+To change in the same pass: the wrapper keeps the judge's and other providers'
+keys from the `claude` session by a list of names. It should pass a fixed set
+of variables instead. (`build-tests` already drops every credential-like
+variable before it installs and starts a build.)
+
 ## Running it
 
 Needs Node 22+, `claude` signed in through `CLAUDE_CODE_OAUTH_TOKEN`,
