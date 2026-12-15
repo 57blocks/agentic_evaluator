@@ -13,7 +13,7 @@
  */
 
 import { escapeHtml } from "./html.js";
-import { fmtDuration, fmtPct } from "./report-format.js";
+import { fmtDuration, fmtPct, TIED_LEADERS } from "./report-format.js";
 
 export interface RankRow {
   id: string;
@@ -55,7 +55,8 @@ const bar = (pct: number | null, label: string, sub = ""): string =>
     ? `<td class="note">—</td>`
     : `<td><span class="bar"><span style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></span></span><span class="val">${label}</span>${sub ? ` <span class="hint">${sub}</span>` : ""}</td>`;
 
-export function renderRanking(input: readonly RankRow[]): string {
+/** `pickedOnCost`: the selector found the leaders level and picked on cost (canon/select.ts). */
+export function renderRanking(input: readonly RankRow[], pickedOnCost = false): string {
   if (input.length < 2) return "";
   const rows = rankOnQuality(input);
   const scored = rows.some((r) => r.checkScore !== null);
@@ -70,11 +71,11 @@ export function renderRanking(input: readonly RankRow[]): string {
         ? `<span class="pill miss">gated out</span>`
         : !r.chosen
           ? ""
-          : level
-            ? `<span class="pill warn">cheapest of a level field</span>`
+          : level || pickedOnCost
+            ? `<span class="pill warn">${TIED_LEADERS}</span>`
             : `<span class="pill pass">recommended</span>`;
       const cost = r.costPerSuccess === null ? null : maxCost > 0 ? (r.costPerSuccess / maxCost) * 100 : 0;
-      return `<tr class="${r.chosen && !level ? "chosen" : ""}${r.gated ? " gated" : ""}">
+      return `<tr class="${r.chosen && !level && !pickedOnCost ? "chosen" : ""}${r.gated ? " gated" : ""}">
         <td class="num">${r.gated ? "—" : level ? "=" : i + 1}</td>
         <td class="cand">${escapeHtml(r.id)} ${mark}</td>
         ${bar(r.checkExecuted > 0 ? passRate(r) * 100 : null, `${r.checkPass}/${r.checkExecuted}`)}
@@ -94,7 +95,7 @@ export function renderRanking(input: readonly RankRow[]): string {
     </table></div>
     <p class="note">${level
       ? "The candidates are level on quality: the same required-check passes, check score and judge record. Their order is cost alone, and the pick is the cheapest, not the better one."
-      : "Quality bars are longer for better; the cost bar is longer for dearer, relative to the dearest candidate. Cost orders only candidates level on every quality measure."} The recommendation also applies the eligibility gates and the operating mode (see Selection), so it is marked on its row rather than assumed to be the first.</p>
+      : `Quality bars are longer for better; the cost bar is longer for dearer, relative to the dearest candidate. Cost orders only candidates level on every quality measure.${pickedOnCost ? " Here nothing measured told the leading candidates apart, so the pick is the cheapest of them, not the better one." : ""}`} The recommendation also applies the eligibility gates and the operating mode (see Selection), so it is marked on its row rather than assumed to be the first.</p>
   </section>`;
 }
 

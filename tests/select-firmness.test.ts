@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recommend } from "../src/canon/select.js";
+import { pickedOnCost, recommend } from "../src/canon/select.js";
 import { ratesFor } from "../src/canon/rates.js";
 import type { TrialRow } from "../src/canon/rows.js";
 import type { TaskOutcome } from "../src/canon/types.js";
@@ -85,6 +85,14 @@ test("highest-assurance: a tie broken by cost is directional, not firm", () => {
   assert.equal(rec.chosen, "y");
   assert.equal(rec.firmness, "directional");
   assert.equal(rec.evidence!.versus_runner_up!.same, 80);
+  assert.equal(pickedOnCost(rec), true, "the report must be able to tell it was cost, not quality");
+});
+
+test("highest-assurance: a pick on reliability is not a pick on cost", () => {
+  const trials = [...rows("x", 80, 80, 1, 0.02), ...rows("y", 80, 40, 1, 0.01)];
+  const rec = decide("highest-assurance", trials, 0.4);
+  assert.equal(rec.chosen, "x");
+  assert.equal(pickedOnCost(rec), false);
 });
 
 // ── Like for like: a pick compares candidates on the same inputs ─────────────

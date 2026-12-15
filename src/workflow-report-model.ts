@@ -67,7 +67,7 @@ export interface WorkflowDigest {
   headline: string;
   findings: Finding[];
   advice: AdviceRow[];
-  /** Steps whose candidates the evidence does not tell apart on quality (`qualitySeparates`): a pick there is the cheapest. */
+  /** Steps where the evidence does not tell the leading candidates apart on quality (`qualitySeparates`): a pick there is the cheapest of them. */
   unseparated: string[];
 }
 
@@ -168,12 +168,15 @@ function thinSample(steps: readonly WorkflowStep[]): Finding[] {
 }
 
 /**
- * Whether the step's evidence tells its candidates apart on quality:
+ * Whether the step's evidence tells its leading candidates apart on quality:
  * successes, the required check's score, or the judge's duels. Where it does
  * not, a pick came from cost alone, and the page must not show it as the
- * better candidate. One candidate, or none, is nothing to separate.
+ * better candidate. That holds when every candidate is level, and also when
+ * the evidence put some below and left the leaders tied (the selector says
+ * so: `pickedOnCost`). One candidate, or none, is nothing to separate.
  */
 export function qualitySeparates(step: WorkflowStep): boolean {
+  if (step.report?.verdict.pickedOnCost) return false;
   const rows = (step.report?.candidates ?? []).filter((c) => !c.gated);
   if (rows.length < 2) return true;
   const keys = new Set(rows.map((c) => [c.outcomes.success, c.outcomes.failure, c.checkScore, c.record.wins, c.record.losses, c.record.ties].join("|")));

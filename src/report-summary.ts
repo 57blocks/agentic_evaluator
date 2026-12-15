@@ -15,7 +15,7 @@
  */
 
 import { escapeHtml } from "./html.js";
-import { fmtDuration, fmtPct, plural, SCORECARD_PICK } from "./report-format.js";
+import { fmtDuration, fmtPct, plural, SCORECARD_PICK, TIED_LEADERS } from "./report-format.js";
 import { PAGE_STYLE } from "./report-style.js";
 import type { StepReport } from "./report-model.js";
 
@@ -54,7 +54,7 @@ export interface SummaryCell {
   firmness: StepReport["verdict"]["firmness"];
   firmnessLabel: string;
   modeLabel: string;
-  /** False when the evidence does not tell the eligible candidates apart on quality: the pick is then the cheapest. */
+  /** False when the evidence does not tell the leading candidates apart on quality: the pick is then the cheapest of them. */
   separated: boolean;
   inputs: number;
   trialsPer: number;
@@ -68,7 +68,7 @@ export const SUMMARY_MARK = `<meta name="generator" content="agenteval summary">
 
 /** Above this many trials a candidate's row shows its count, not a mark per trial. */
 const MAX_TRIAL_MARKS = 24;
-const LEVEL_FIELD = "cheapest of a level field";
+const LEVEL_FIELD = TIED_LEADERS;
 
 export function summaryCellOf(r: StepReport, at: { label: string; link: string | null; separated: boolean; runName?: string }): SummaryCell {
   const said = (t: StepReport["trials"][number]): string => Object.values(t.checks).flatMap((k) => (k.reason ? [k.reason] : [])).join("; ");
@@ -226,7 +226,7 @@ ${SUMMARY_MARK}
       <thead><tr><th>Task</th><th>Recommended</th><th class="num">Cost per success</th><th class="num">Evidence</th><th>Run</th></tr></thead>
       <tbody>${cells.map(pickRow).join("")}</tbody>
     </table></div>
-    ${level.length > 0 ? `<p class="note">On ${escapeHtml(level.join(", "))} the eligible candidates are level on passes, check score and duels, so the pick there is the cheapest, not the better one.</p>` : ""}
+    ${level.length > 0 ? `<p class="note">On ${escapeHtml(level.join(", "))} the leading candidates are level on passes, check score and duels, so the pick there is the cheapest of them, not the better one.</p>` : ""}
   </section>
   <section class="card">
     <h2>Every trial <span class="hint">one mark per trial · hover a mark for the input and the reason</span></h2>

@@ -55,6 +55,8 @@ export const NO_PICK = "no recommendation";
 
 /** A step that declared `decision: scorecard`: it reports, and picks nobody by design. */
 export const SCORECARD_PICK = "no pick (scorecard)";
+/** What a pick is called where nothing but cost told the leading candidates apart. */
+export const TIED_LEADERS = "cheapest of the tied leaders";
 
 /**
  * A recommendation in a few words, as the terminal and the pages print it:

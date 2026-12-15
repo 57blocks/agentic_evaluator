@@ -66,7 +66,7 @@ test("a scorecard task and a level field are not shown as a recommendation", () 
   ]);
 
   assert.match(html, /no pick \(scorecard\)/);
-  assert.match(html, /cheapest of a level field/);
+  assert.match(html, /cheapest of the tied leaders/);
   assert.equal((html.match(/pill pass">recommended/g) ?? []).length, 0);
 });
 

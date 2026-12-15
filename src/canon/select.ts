@@ -458,6 +458,18 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`;
 /** How a highest-assurance reason names the check score when it broke the tie (the report reads it). */
 export const CHECK_SCORE_BREAKER = "the required check's score";
 
+/** How a highest-assurance reason says that nothing measured told the leaders apart, so cost did (the report reads it). */
+export const COST_BREAKER = "generation cost per success, the judge not separating them";
+
+/**
+ * Whether the pick fell to cost between candidates level on everything
+ * measured: the chosen one is then the cheapest of the leaders, not the
+ * better one, even when the check's score or the judge ranked others below.
+ */
+export function pickedOnCost(rec: { chosen: string | null; reasons: readonly string[] }): boolean {
+  return rec.chosen !== null && rec.reasons.some((r) => r.includes(COST_BREAKER));
+}
+
 /**
  * Highest reliability, then required-check pass rate. Among candidates still
  * tied on both — common: every eligible one passed everything — the check's
@@ -551,7 +563,7 @@ function pickHighestAssurance(
     const byJudge = jBest !== null && jNext !== null && jBest !== jNext;
     breaker = afterScore + scoresEqualWithin + (byJudge
       ? `the judge's ${isCompleteDesign(pairing) ? "pairwise" : "Bradley-Terry"} score (${best.candidate} ${pct(jBest as number)}, next ${next.candidate} ${pct(jNext as number)})`
-      : `generation cost per success, the judge not separating them${jBest === null ? " (no pairwise judging)" : ""}`);
+      : `${COST_BREAKER}${jBest === null ? " (no pairwise judging)" : ""}`);
   }
   return {
     chosen: best.candidate,

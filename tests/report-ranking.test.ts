@@ -35,6 +35,20 @@ test("the ranking shows a bar per measure the step has, and leaves out a measure
   assert.doesNotMatch(plain, /pill pass">recommended/, "the cheapest of a level field is not shown as the better candidate");
 });
 
+test("a pick that fell to cost between tied leaders is not shown as the better candidate", () => {
+  const rows = [
+    row("opus", { winRate: 33, record: { wins: 0, losses: 1, ties: 2 } }),
+    row("haiku", { winRate: 67, record: { wins: 1, losses: 0, ties: 2 }, costPerSuccess: 0.07, chosen: true }),
+    row("fable", { winRate: 67, record: { wins: 1, losses: 0, ties: 2 }, costPerSuccess: 3.5 }),
+  ];
+
+  assert.match(renderRanking(rows), /pill pass">recommended/, "the rows alone do not say the leaders tied");
+  const html = renderRanking(rows, true);
+  assert.match(html, /cheapest of the tied leaders/);
+  assert.doesNotMatch(html, /pill pass">recommended/);
+  assert.match(html, /the cheapest of them, not the better one/);
+});
+
 test("one candidate is nothing to rank", () => {
   assert.equal(renderRanking([row("only")]), "");
 });
