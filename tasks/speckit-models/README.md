@@ -1,0 +1,82 @@
+# speckit-models
+
+Which model for which [spec-kit](https://github.com/github/spec-kit) step?
+The spec-kit install is fixed (1.4.9 core, Claude integration) and the model
+changes, one step at a time.
+
+| Step | Commands (one `claude -p` session each) | Candidates | Graded by |
+|---|---|---|---|
+| `specify` | `/speckit-constitution`, `/speckit-specify` | opus-5.5, sonnet-5.5, haiku-5.5, fable-5.2 | `spec-check`, then a pairwise judge |
+| `plan` | `/speckit-plan` | the same four | `plan-check`, then a pairwise judge |
+| `tasks` | `/speckit-tasks` | the same four | `tasks-check`, then a pairwise judge |
+| `implement` | `/speckit-implement` (again while tasks stay open) | opus-5.5, sonnet-5.5, haiku-5.5 | held-out acceptance tests |
+
+Every candidate of a step starts from the same tree. That tree is sonnet's
+output of the step before (`fixture/<step>/<input>`, written by `adopt.sh`;
+`ADOPTED.md` in it says which run it came from), so a step's result does not
+depend on which model did the earlier steps.
+
+After the four steps the whole chain is built twice, sonnet throughout and
+each step's pick, and both builds take the held-out tests.
+
+## The inputs
+
+Three fictional PRDs written for this task: `bookclub-signup` (19 acceptance
+criteria, 46 held-out tests), `gear-lending` (34, 86) and `clinic-booking`
+(47, 113). One spec file each. `fixture/specify/<input>` holds what a trial is
+given: the PRD, the design decisions, the API contract and the UI anchors. The
+last three are given so that one set of tests fits every build.
+
+The held-out tests live in `references/build/_heldout/<input>`; the README
+there says what they cover, what they leave out, and every change made to a
+test after a run (with the reason). agenteval keeps `references/` out of reach
+while a run is in flight.
+
+## The grade
+
+- The three planning checks are deterministic: the trial ran its step's
+  skill (else void), the document exists and holds what the step must produce
+  (every acceptance criterion traced, the given stack and contract kept, tasks
+  in spec-kit's format). They are a floor. The pick among those that pass is
+  the pairwise judge's (`rubrics/<step>.md`, both orders of each pair).
+- `build-tests` installs the build, runs `db:fresh` and `dev`, and runs the
+  held-out tests. A trial passes when the app comes up; the score is the share
+  of tests passed.
+
+Cost is tokens at the list price of the model catalog; the Claude sessions
+themselves sign in with `CLAUDE_CODE_OAUTH_TOKEN`. The judge
+(`openai/gpt-6.1-sol` through OpenRouter) is paid in cash: about $0.9 per
+planning step on the small input and $1.2 to $1.5 on the larger two, each time
+a step is judged (the last whole-spec pass judges all three again).
+
+Known fault in the cost figures: `agents/speckit-step.mjs` adds up each
+result's `usage`, which leaves out what a session's subagents used. The
+planning steps do not delegate and are right; implement on the two larger
+inputs is undercounted (up to 10x). The session's `modelUsage` in
+`.eval-trace.jsonl` has the full count. Fix it before the next round: the
+change gives every trial a new version, so nothing is reused after it.
+
+## Running it
+
+Needs Node 22+, `claude` signed in through `CLAUDE_CODE_OAUTH_TOKEN`,
+`OPENROUTER_API_KEY` for the judge, and once:
+
+    (cd tasks/speckit-models/checks/heldout-runner && npm ci && npx playwright install chromium)
+
+Then:
+
+    tasks/speckit-models/run-input.sh bookclub-signup
+
+`run-input.sh` runs the steps in order, adopts sonnet's output after each,
+and last runs the whole spec with `--reuse` to build and grade the two
+chains. A step whose output is already adopted is skipped; delete
+`fixture/<next step>/<input>` to run it again. `run.sh` keeps the machine
+awake and waits out a usage limit. Implement trials run one at a time: builds
+start dev servers on fixed ports.
+
+## Reading it
+
+One input per spec and one trial per cell: a direction, not a measurement.
+The judge's pick for a step can change between two judgings of the same
+documents, so read a pick as "ahead in this round", and the held-out scores as
+the firmer evidence.

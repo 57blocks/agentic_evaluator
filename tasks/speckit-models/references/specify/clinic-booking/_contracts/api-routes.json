@@ -1,0 +1,713 @@
+{
+  "notes": [
+    "All bodies are JSON. Timestamps are ISO 8601 strings in UTC. A date is YYYY-MM-DD and a clock time HH:MM (24-hour), both in the clinics' time zone (DEC-008). Ids are opaque strings (DEC-013).",
+    "auth: public = no session needed; signed-in = any session; patient = a signed-in patient; front_desk, doctor, clinic_manager, head_office_admin = a signed-in back-office account of that role. Several roles separated by commas = any of them. A front_desk or clinic_manager account acts only on its own clinic: the same request for another clinic answers 403 (or 404 where the path names a thing of that clinic and not the clinic itself).",
+    "Errors follow DEC-011: { error: { code, message, details? } }. errorCodes lists the codes a client relies on; where a code is followed by a brace, those are the keys of details. Every endpoint can also answer 401 (no session) and 403 (wrong role, wrong clinic, or password_change_required).",
+    "Every limit, window, default and allowed range is the PRD's (or the current global rule's, GET /api/rules). The contract names the rule, never the number.",
+    "Period = \"morning\" | \"afternoon\" | \"evening\"",
+    "Weekday = \"mon\" | \"tue\" | \"wed\" | \"thu\" | \"fri\" | \"sat\" | \"sun\"",
+    "PatientAccount = { id: string; role: \"patient\"; phone: string; reminderTexts: boolean; noShowCount: number; restriction: { until: string; reason: string } | null }. noShowCount is the count the PRD shows a patient in My appointments. restriction is null unless online booking is restricted now.",
+    "StaffAccount = { id: string; role: \"front_desk\" | \"doctor\" | \"clinic_manager\" | \"head_office_admin\"; username: string; displayName: string; clinicId: string | null; doctorId: string | null; active: boolean; locked: boolean; mustChangePassword: boolean }. clinicId is set for front_desk and clinic_manager; doctorId for doctor.",
+    "Visitor = { id: string; name: string; sex: \"female\" | \"male\" | \"other\"; dateOfBirth: string; relationship: \"self\" | \"child\" | \"parent\" | \"spouse\" | \"other\"; idType: string | null; idNumber: string | null }",
+    "VisitorInput = { name: string; sex: \"female\" | \"male\" | \"other\"; dateOfBirth: string; relationship: \"self\" | \"child\" | \"parent\" | \"spouse\" | \"other\"; idType?: string | null; idNumber?: string | null }",
+    "Department = { id: string; code: string; name: string }",
+    "OpeningHours = { [day in Weekday]: { open: string; close: string } | null }. null = closed that day.",
+    "Clinic = { id: string; name: string; address: string; latitude: number; longitude: number; phone: string; openingHours: OpeningHours; status: \"open\" | \"disabled\"; departmentIds: string[]; distanceKm: number | null }. distanceKm is set only when the request gave lat and lng.",
+    "ClinicInput = { name: string; address: string; latitude: number; longitude: number; phone: string; openingHours: OpeningHours; departmentIds: string[] }",
+    "Doctor = { id: string; name: string; title: string | null; photoUrl: string | null; departmentId: string; bio: string | null; specialities: string | null; status: \"active\" | \"left\"; clinicIds: string[] }",
+    "DoctorInput = { name: string; title?: string | null; photoUrl?: string | null; departmentId: string; bio?: string | null; specialities?: string | null }",
+    "ClinicDoctor = { doctorId: string; clinicId: string; name: string; departmentId: string; slotMinutes: number; capacityPerSlot: number; walkInLimitPerSession: number }. The slot rule of PRD 8.2 for this doctor at this clinic.",
+    "Session = { id: string; doctorId: string; clinicId: string; date: string; period: Period; startTime: string; endTime: string; startsAt: string; endsAt: string; status: \"normal\" | \"suspended\"; generatedFromTemplate: boolean }",
+    "Slot = { id: string; sessionId: string; clinicId: string; doctorId: string; departmentId: string; date: string; period: Period; startsAt: string; endsAt: string; state: \"bookable\" | \"full\" | \"past\" | \"suspended\" }. The patient's view: the four states of PRD 6.5.",
+    "StaffSlot = { id: string; sessionId: string; doctorId: string; startsAt: string; endsAt: string; capacity: number; bookedCount: number; heldCount: number; suspended: boolean }. The back office's view of the same slots (a slot has one id, the same in both views). bookedCount = active appointments taking online capacity (walk-ins are not counted); heldCount = places held for a waitlist offer.",
+    "AppointmentStatus = \"booked\" | \"checked_in\" | \"in_visit\" | \"completed\" | \"cancelled\" | \"no_show\"",
+    "CancelReason = \"patient_request\" | \"doctor_unavailable\" | \"duplicate_booking\" | \"other\"",
+    "Appointment = { id: string; appointmentNo: string; patientId: string; visitorId: string; visitor: { name: string; sex: string; dateOfBirth: string }; clinicId: string; departmentId: string; doctorId: string; slotStart: string; slotEnd: string; status: AppointmentStatus; source: \"patient\" | \"front_desk\" | \"walk_in\" | \"from_waitlist\" | \"from_reschedule\"; reasonForVisit: string | null; rescheduleCount: number; rescheduledFrom: string | null; rescheduledTo: string | null; cancelReason: CancelReason | null; cancelNote: string | null; cancelledBy: \"patient\" | \"front_desk\" | \"system\" | null; toHandle: boolean; checkedInAt: string | null; startedAt: string | null; finishedAt: string | null; createdAt: string; canCancel: boolean; canReschedule: boolean; phoneMasked: string | null }. visitor is the snapshot of PRD 8.1. rescheduledFrom / rescheduledTo are appointment ids. toHandle is the \"To handle\" flag of PRD 6.9. canCancel / canReschedule say whether the caller may do that to this appointment now. phoneMasked (DEC-007) is set for front_desk, clinic_manager and head_office_admin callers and null for everyone else. An Appointment never carries the full phone number or an ID number.",
+    "DoctorAppointment = { id: string; slotStart: string; slotEnd: string; status: AppointmentStatus; visitorName: string; sex: string; age: number; reasonForVisit: string | null; pastVisits: number; checkedInAt: string | null }. What PRD 7 lets a doctor see, and nothing else.",
+    "WaitlistEntry = { id: string; visitorId: string; clinicId: string; doctorId: string; date: string; acceptedPeriods: Period[]; status: \"waiting\" | \"offered\" | \"converted\" | \"expired\" | \"withdrawn\" | \"lapsed\"; offeredSlotId: string | null; offeredSlotStart: string | null; offerExpiresAt: string | null; joinedAt: string }",
+    "Rules = { bookingHorizonDays: number; bookingLeadMinutes: number; selfCancelCutoffHours: number; maxReschedules: number; maxUnfinishedPerAccount: number; autoNoShowDelayMinutes: number; noShowWindowDays: number; noShowThreshold: number; noShowRestrictionDays: number; waitlistConfirmMinutes: number; waitlistMaxLength: number }. The global rules of PRD 8.5, in the PRD's order."
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "endpoint": "/api/config",
+      "auth": "public",
+      "prdJustification": "DEC-008: the clinics' time zone, so that a client can turn an instant into a clinic-local date and time.",
+      "requestSchema": "none",
+      "responseSchema": "{ timeZone: string }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/request-code",
+      "auth": "public",
+      "prdJustification": "F-001; PRD 6.1; AC-002. Writes the code to the outbox (DEC-005, DEC-006).",
+      "requestSchema": "{ phone: string }",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "400": ["invalid_phone"], "429": ["code_requested_too_soon { retryAfterSeconds: number }", "daily_code_limit", "phone_locked"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/verify-code",
+      "auth": "public",
+      "prdJustification": "F-001; AC-001, AC-003. Starts the session (sets the cookie); created is true when this sign-in created the account.",
+      "requestSchema": "{ phone: string; code: string }",
+      "responseSchema": "{ account: PatientAccount; created: boolean }",
+      "errorCodes": { "400": ["invalid_code"], "429": ["phone_locked"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/login",
+      "auth": "public",
+      "prdJustification": "F-012; PRD 6.1: back-office sign-in, lock after wrong passwords (DEC-006).",
+      "requestSchema": "{ username: string; password: string }",
+      "responseSchema": "{ account: StaffAccount }",
+      "errorCodes": { "401": ["invalid_credentials"], "403": ["account_disabled"], "429": ["account_locked"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/change-password",
+      "auth": "front_desk, doctor, clinic_manager, head_office_admin",
+      "prdJustification": "PRD 6.1: password rule, change on first sign-in (DEC-006).",
+      "requestSchema": "{ currentPassword: string; newPassword: string }",
+      "responseSchema": "{ account: StaffAccount }",
+      "errorCodes": { "400": ["weak_password"], "401": ["invalid_credentials"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/logout",
+      "auth": "signed-in",
+      "prdJustification": "F-001, F-012",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me",
+      "auth": "signed-in",
+      "prdJustification": "Who is signed in; Me page; no-show count and restriction (PRD 6.8; AC-026)",
+      "requestSchema": "none",
+      "responseSchema": "PatientAccount | StaffAccount"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/me",
+      "auth": "patient",
+      "prdJustification": "Me, notification settings: PRD 6.10; AC-039",
+      "requestSchema": "{ reminderTexts?: boolean }",
+      "responseSchema": "PatientAccount"
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/me",
+      "auth": "patient",
+      "prdJustification": "PRD 9 Privacy; AC-047. What is kept after a deletion is the PRD's.",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "409": ["has_unfinished_appointments"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me/messages",
+      "auth": "patient",
+      "prdJustification": "F-011: in-app messages, newest first (DEC-005)",
+      "requestSchema": "none",
+      "responseSchema": "{ messages: { id: string; type: \"booking_confirmed\" | \"visit_reminder\" | \"appointment_cancelled\" | \"rescheduled\" | \"doctor_unavailable\" | \"waitlist_offer\" | \"waitlist_offer_expired\" | \"no_show_restriction\"; appointmentId: string | null; waitlistEntryId: string | null; createdAt: string }[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/visitors",
+      "auth": "patient",
+      "prdJustification": "F-002",
+      "requestSchema": "none",
+      "responseSchema": "{ visitors: Visitor[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/visitors",
+      "auth": "patient",
+      "prdJustification": "F-002; PRD 6.2; AC-004",
+      "requestSchema": "VisitorInput",
+      "responseSchema": "Visitor (201)",
+      "errorCodes": { "400": ["invalid_visitor"], "409": ["visitor_limit { limit: number }", "self_exists"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/visitors/:visitorId",
+      "auth": "patient",
+      "prdJustification": "F-002; PRD 6.2 (existing appointments keep their snapshot)",
+      "requestSchema": "Partial<VisitorInput>",
+      "responseSchema": "Visitor",
+      "errorCodes": { "400": ["invalid_visitor"], "404": ["not_found"], "409": ["self_exists"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/visitors/:visitorId",
+      "auth": "patient",
+      "prdJustification": "F-002; AC-005",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "404": ["not_found"], "409": ["has_unfinished_appointments"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/departments",
+      "auth": "signed-in",
+      "prdJustification": "F-003; PRD 6.3: the global department list (DEC-004)",
+      "requestSchema": "none",
+      "responseSchema": "{ departments: Department[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/departments",
+      "auth": "head_office_admin",
+      "prdJustification": "Head-office Departments page",
+      "requestSchema": "{ code: string; name: string }",
+      "responseSchema": "Department (201)",
+      "errorCodes": { "400": ["invalid_department"], "409": ["code_exists"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics",
+      "auth": "signed-in",
+      "prdJustification": "F-003: clinic list by name or distance. A patient gets open clinics only. With q, clinics whose name contains it; with lat and lng, nearest first and distanceKm set; otherwise by name. A head_office_admin gets disabled clinics too.",
+      "requestSchema": "query: q?: string; lat?: number; lng?: number",
+      "responseSchema": "{ clinics: Clinic[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics",
+      "auth": "head_office_admin",
+      "prdJustification": "Head-office Clinics page; PRD 6.3. Created open.",
+      "requestSchema": "ClinicInput",
+      "responseSchema": "Clinic (201)",
+      "errorCodes": { "400": ["invalid_clinic"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId",
+      "auth": "signed-in",
+      "prdJustification": "F-003: clinic detail with its departments and doctors. A disabled clinic answers 404 to a patient.",
+      "requestSchema": "none",
+      "responseSchema": "Clinic & { departments: Department[]; doctors: Doctor[] }",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/clinics/:clinicId",
+      "auth": "head_office_admin",
+      "prdJustification": "Head-office Clinics page: edit, disable, enable; PRD 6.3; AC-043",
+      "requestSchema": "Partial<ClinicInput> & { status?: \"open\" | \"disabled\" }",
+      "responseSchema": "Clinic",
+      "errorCodes": { "400": ["invalid_clinic"], "409": ["has_future_appointments { count: number }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/doctors",
+      "auth": "clinic_manager, head_office_admin",
+      "prdJustification": "Head-office Doctor directory; a clinic manager reads it to link an existing doctor (PRD 6.1)",
+      "requestSchema": "query: q?: string",
+      "responseSchema": "{ doctors: Doctor[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/doctors",
+      "auth": "head_office_admin",
+      "prdJustification": "PRD 6.1, 6.3: the directory entry and the doctor's sign-in account, created together (DEC-006)",
+      "requestSchema": "DoctorInput & { username: string; initialPassword: string }",
+      "responseSchema": "{ doctor: Doctor; account: StaffAccount } (201)",
+      "errorCodes": { "400": ["invalid_doctor", "weak_password"], "409": ["username_exists"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/doctors/:doctorId",
+      "auth": "signed-in",
+      "prdJustification": "Patient Doctor detail page. With clinicId, bookableDates lists the dates in the PRD's booking horizon on which this doctor has at least one bookable slot at that clinic.",
+      "requestSchema": "query: clinicId?: string",
+      "responseSchema": "Doctor & { bookableDates: string[] }",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/doctors/:doctorId",
+      "auth": "head_office_admin",
+      "prdJustification": "Doctor directory: edit, mark as left (PRD 6.3)",
+      "requestSchema": "Partial<DoctorInput> & { status?: \"active\" | \"left\" }",
+      "responseSchema": "Doctor",
+      "errorCodes": { "400": ["invalid_doctor"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/doctors",
+      "auth": "front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "Clinic Doctors page: the doctors practising at this clinic with their slot rule",
+      "requestSchema": "none",
+      "responseSchema": "{ doctors: ClinicDoctor[] }"
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/clinics/:clinicId/doctors/:doctorId",
+      "auth": "clinic_manager",
+      "prdJustification": "PRD 6.1, 6.3, 6.5, 8.2: link an existing doctor to the manager's own clinic and set the slot rule. An omitted field takes the PRD's default; slotMinutes is one of the lengths the PRD allows.",
+      "requestSchema": "{ slotMinutes?: number; capacityPerSlot?: number; walkInLimitPerSession?: number }",
+      "responseSchema": "ClinicDoctor",
+      "errorCodes": { "400": ["invalid_slot_rule"], "404": ["not_found"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/doctors/:doctorId/template",
+      "auth": "clinic_manager",
+      "prdJustification": "F-007: the doctor's weekly template at this clinic",
+      "requestSchema": "none",
+      "responseSchema": "{ days: { [day in Weekday]: Period[] } }"
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/clinics/:clinicId/doctors/:doctorId/template",
+      "auth": "clinic_manager",
+      "prdJustification": "F-007; PRD 6.4: set the weekly template. Sessions are generated from it when and as PRD 6.4 says; AC-035.",
+      "requestSchema": "{ days: { [day in Weekday]: Period[] } }",
+      "responseSchema": "{ days: { [day in Weekday]: Period[] } }",
+      "errorCodes": { "400": ["invalid_template"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/sessions",
+      "auth": "front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "Schedule calendar: sessions of this clinic between two dates (inclusive), by date then start time",
+      "requestSchema": "query: from: string; to: string; doctorId?: string",
+      "responseSchema": "{ sessions: Session[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/sessions",
+      "auth": "clinic_manager",
+      "prdJustification": "F-007; PRD 6.4: add a session by hand (DEC-009); AC-030. The doctor must be linked to this clinic.",
+      "requestSchema": "{ doctorId: string; date: string; period: Period; startTime: string; endTime: string }",
+      "responseSchema": "Session (201)",
+      "errorCodes": { "400": ["invalid_session"], "409": ["date_in_past", "outside_opening_hours", "doctor_not_linked", "session_overlap { clinicId: string; sessionId: string }"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/clinics/:clinicId/sessions/:sessionId",
+      "auth": "clinic_manager",
+      "prdJustification": "F-007; PRD 6.4: change a session's start or end time; AC-030, AC-031",
+      "requestSchema": "{ startTime?: string; endTime?: string }",
+      "responseSchema": "Session",
+      "errorCodes": { "400": ["invalid_session"], "404": ["not_found"], "409": ["date_in_past", "outside_opening_hours", "session_overlap { clinicId: string; sessionId: string }", "has_appointments { affected: number }"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/clinics/:clinicId/sessions/:sessionId",
+      "auth": "clinic_manager",
+      "prdJustification": "F-007; PRD 6.4: remove a session; AC-031",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "404": ["not_found"], "409": ["has_appointments { affected: number }", "session_started", "date_in_past"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/slots",
+      "auth": "front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "F-008, F-009: the back office's view of one doctor's slots on one date, in time order (booking on behalf, walk-ins, waitlists)",
+      "requestSchema": "query: doctorId: string; date: string",
+      "responseSchema": "{ slots: StaffSlot[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/slots",
+      "auth": "patient",
+      "prdJustification": "F-004, F-008; PRD 6.5; AC-036: slots of one clinic on one date, in time order, narrowed by doctor or department. Every slot of the date is listed, whatever its state.",
+      "requestSchema": "query: clinicId: string; date: string; doctorId?: string; departmentId?: string",
+      "responseSchema": "{ slots: Slot[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments",
+      "auth": "patient",
+      "prdJustification": "F-005; PRD 6.6.1; AC-006 to AC-010, AC-026. noticeAccepted must be true.",
+      "requestSchema": "{ slotId: string; visitorId: string; reasonForVisit?: string; noticeAccepted: boolean }",
+      "responseSchema": "Appointment (201)",
+      "errorCodes": { "400": ["invalid_booking"], "404": ["not_found"], "409": ["slot_full", "slot_past", "slot_suspended", "outside_horizon", "same_day_department", "overlap", "too_many_appointments { limit: number }", "no_show_restriction { until: string }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/appointments",
+      "auth": "patient",
+      "prdJustification": "F-006: My appointments, one tab at a time (default upcoming), soonest first for upcoming and latest first otherwise",
+      "requestSchema": "query: tab?: \"upcoming\" | \"completed\" | \"cancelled\"",
+      "responseSchema": "{ appointments: Appointment[]; noShowCount: number }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/appointments/:appointmentId",
+      "auth": "patient, front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "Appointment detail. A patient sees their own; the back office sees those the permission matrix lets it see.",
+      "requestSchema": "none",
+      "responseSchema": "Appointment",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/cancel",
+      "auth": "patient, front_desk, clinic_manager",
+      "prdJustification": "F-006, F-009; PRD 6.6.2, 6.6.3; AC-011, AC-012. A patient sends no body. The back office sends a reason, and a note when the reason is other.",
+      "requestSchema": "{ reason?: CancelReason; note?: string }",
+      "responseSchema": "Appointment",
+      "errorCodes": { "400": ["reason_required", "note_required"], "404": ["not_found"], "409": ["too_late_to_cancel", "not_cancellable"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/reschedule",
+      "auth": "patient, front_desk, clinic_manager",
+      "prdJustification": "F-006; PRD 6.6.4; AC-013, AC-014, AC-015. Answers the new appointment; the original is cancelled in the same transaction.",
+      "requestSchema": "{ slotId: string }",
+      "responseSchema": "Appointment (201)",
+      "errorCodes": { "404": ["not_found"], "409": ["slot_full", "slot_past", "slot_suspended", "outside_horizon", "reschedule_limit { limit: number }", "too_late_to_reschedule", "different_clinic_or_department", "not_reschedulable", "overlap"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/appointments",
+      "auth": "front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "F-009: Today's appointments (date = today) and Appointment search; AC-040. In slot order.",
+      "requestSchema": "query: date?: string; from?: string; to?: string; phone?: string; doctorId?: string; status?: AppointmentStatus; toHandle?: boolean",
+      "responseSchema": "{ appointments: Appointment[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/appointments",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "F-009: book for a patient, found or created by phone number (DEC-010); AC-027. Give visitorId for one of the patient's visitors, or visitor to add one.",
+      "requestSchema": "{ phone: string; slotId: string; visitorId?: string; visitor?: VisitorInput; reasonForVisit?: string }",
+      "responseSchema": "Appointment (201)",
+      "errorCodes": { "400": ["invalid_booking", "invalid_phone", "invalid_visitor"], "404": ["not_found"], "409": ["slot_full", "slot_suspended", "same_day_department", "overlap", "too_many_appointments { limit: number }", "visitor_limit { limit: number }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/patients",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "Book for a patient: find a patient by phone number; PRD 7 (the count of unfinished appointments at other clinics, and only the count)",
+      "requestSchema": "query: phone: string",
+      "responseSchema": "{ patient: { id: string; phoneMasked: string; visitors: Visitor[]; unfinishedHere: number; unfinishedElsewhere: number; restricted: boolean } | null }",
+      "errorCodes": { "400": ["invalid_phone"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/sessions/:sessionId/walk-ins",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "F-009; PRD 6.5; AC-037: add one walk-in to a session. Same patient and visitor fields as booking on behalf.",
+      "requestSchema": "{ phone: string; visitorId?: string; visitor?: VisitorInput; reasonForVisit?: string }",
+      "responseSchema": "Appointment (201)",
+      "errorCodes": { "400": ["invalid_booking", "invalid_phone", "invalid_visitor"], "404": ["not_found"], "409": ["walk_in_limit { limit: number }", "session_not_full", "session_suspended"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/check-in",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "F-009; PRD 6.6.2, 6.8; AC-022, AC-024. On a no_show appointment this is the PRD's late check-in.",
+      "requestSchema": "none",
+      "responseSchema": "Appointment",
+      "errorCodes": { "404": ["not_found"], "409": ["too_early", "not_checkable"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/no-show",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "F-009, F-014; PRD 6.8: mark a no-show by hand; AC-025",
+      "requestSchema": "none",
+      "responseSchema": "Appointment",
+      "errorCodes": { "404": ["not_found"], "409": ["not_markable"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/reveal-phone",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "PRD 7: \"Show full number\"; AC-042. Writes an audit entry.",
+      "requestSchema": "none",
+      "responseSchema": "{ phone: string }",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/workspace",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "F-009: Workspace, today's totals",
+      "requestSchema": "none",
+      "responseSchema": "{ date: string; booked: number; checkedIn: number; awaited: number; noShow: number }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/doctor/appointments",
+      "auth": "doctor",
+      "prdJustification": "F-010; PRD 6.8: the signed-in doctor's patients on one date (default today), in the PRD's order; AC-041",
+      "requestSchema": "query: date?: string",
+      "responseSchema": "{ date: string; appointments: DoctorAppointment[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/doctor/appointments/:appointmentId",
+      "auth": "doctor",
+      "prdJustification": "Doctor's Appointment detail page; PRD 7; AC-041. Only for a visitor booked with this doctor.",
+      "requestSchema": "none",
+      "responseSchema": "DoctorAppointment",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/doctor/schedule",
+      "auth": "doctor",
+      "prdJustification": "My schedule: the signed-in doctor's sessions from today on, as far ahead as the PRD's page says, at every clinic, by date then start time",
+      "requestSchema": "none",
+      "responseSchema": "{ sessions: Session[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/start",
+      "auth": "doctor",
+      "prdJustification": "F-010; PRD 6.8; AC-029: Start visit, on a checked-in appointment of this doctor",
+      "requestSchema": "none",
+      "responseSchema": "DoctorAppointment",
+      "errorCodes": { "404": ["not_found"], "409": ["another_in_visit { appointmentId: string }", "not_checked_in"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/appointments/:appointmentId/complete",
+      "auth": "doctor",
+      "prdJustification": "F-010; PRD 6.8: Complete, on this doctor's appointment in visit",
+      "requestSchema": "none",
+      "responseSchema": "DoctorAppointment",
+      "errorCodes": { "404": ["not_found"], "409": ["not_in_visit"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/waitlist",
+      "auth": "patient",
+      "prdJustification": "F-013; PRD 6.7; AC-016, AC-021, AC-026",
+      "requestSchema": "{ clinicId: string; doctorId: string; date: string; visitorId: string; acceptedPeriods: Period[] }",
+      "responseSchema": "WaitlistEntry (201)",
+      "errorCodes": { "400": ["invalid_waitlist_entry"], "404": ["not_found"], "409": ["not_full", "already_has_appointment", "waitlist_account_limit { limit: number }", "waitlist_full { limit: number }", "no_show_restriction { until: string }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/waitlist",
+      "auth": "patient",
+      "prdJustification": "My waitlists: every entry of this account, newest first",
+      "requestSchema": "none",
+      "responseSchema": "{ entries: WaitlistEntry[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/waitlist/:entryId/confirm",
+      "auth": "patient",
+      "prdJustification": "PRD 6.7; AC-018: take the offered place",
+      "requestSchema": "none",
+      "responseSchema": "{ entry: WaitlistEntry; appointment: Appointment }",
+      "errorCodes": { "404": ["not_found"], "409": ["not_offered", "offer_expired"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/waitlist/:entryId/decline",
+      "auth": "patient",
+      "prdJustification": "PRD 6.7; AC-019: decline the offered place",
+      "requestSchema": "none",
+      "responseSchema": "WaitlistEntry",
+      "errorCodes": { "404": ["not_found"], "409": ["not_offered"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/waitlist/:entryId",
+      "auth": "patient",
+      "prdJustification": "PRD 6.7: leave a waitlist (the entry becomes withdrawn)",
+      "requestSchema": "none",
+      "responseSchema": "WaitlistEntry",
+      "errorCodes": { "404": ["not_found"], "409": ["not_in_progress"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/waitlist",
+      "auth": "front_desk, clinic_manager",
+      "prdJustification": "Clinic Waitlists page: the entries for one doctor and date, in joining order",
+      "requestSchema": "query: doctorId: string; date: string",
+      "responseSchema": "{ entries: (WaitlistEntry & { phoneMasked: string; visitorName: string })[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/restrictions",
+      "auth": "front_desk, clinic_manager, head_office_admin",
+      "prdJustification": "F-014: No-show list, the patients restricted now",
+      "requestSchema": "none",
+      "responseSchema": "{ restrictions: { patientId: string; phoneMasked: string; until: string; startedAt: string }[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/restrictions/:patientId/lift",
+      "auth": "clinic_manager, and whoever else the PRD lets lift a restriction",
+      "prdJustification": "F-014; PRD 6.8; AC-028. Writes an audit entry.",
+      "requestSchema": "{ reason: string }",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "400": ["reason_required"], "404": ["not_found"], "409": ["not_restricted"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/suspensions",
+      "auth": "clinic_manager",
+      "prdJustification": "Suspend sessions page: this clinic's suspensions, newest first",
+      "requestSchema": "none",
+      "responseSchema": "{ suspensions: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string }[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/suspensions",
+      "auth": "clinic_manager",
+      "prdJustification": "PRD 6.4, 6.9 (F-103): suspend a doctor's sessions, picked by id or by date range. The sessions become suspended at once; affected lists their active appointments, each now flagged toHandle until it is cancelled or moved.",
+      "requestSchema": "{ doctorId: string; sessionIds?: string[]; from?: string; to?: string }",
+      "responseSchema": "{ suspension: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string }; affected: Appointment[] } (201)",
+      "errorCodes": { "400": ["invalid_suspension"], "404": ["not_found"], "409": ["nothing_to_suspend"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/suspensions/:suspensionId/handle",
+      "auth": "clinic_manager",
+      "prdJustification": "PRD 6.9; AC-032, AC-033: handle affected appointments in bulk. action cancel = cancel and notify; move = move to targetDoctorId at the same time; keep = keep for manual contact. Each result carries the outcome and the appointment the visitor now holds (for cancelled, the cancelled one).",
+      "requestSchema": "{ action: \"cancel\" | \"move\" | \"keep\"; appointmentIds: string[]; targetDoctorId?: string }",
+      "responseSchema": "{ results: { appointmentId: string; outcome: \"cancelled\" | \"moved\" | \"to_handle\"; appointment: Appointment }[] }",
+      "errorCodes": { "400": ["invalid_handling"], "404": ["not_found"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/suspensions/:suspensionId/reverse",
+      "auth": "clinic_manager",
+      "prdJustification": "PRD 6.9; AC-034: reverse a suspension",
+      "requestSchema": "none",
+      "responseSchema": "{ suspension: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string } }",
+      "errorCodes": { "404": ["not_found"], "409": ["already_reversed"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/accounts",
+      "auth": "head_office_admin",
+      "prdJustification": "Head-office Accounts page: back-office accounts",
+      "requestSchema": "query: role?: string",
+      "responseSchema": "{ accounts: StaffAccount[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/accounts",
+      "auth": "head_office_admin",
+      "prdJustification": "F-012: create a clinic manager (clinicId required) or a head-office admin (DEC-006)",
+      "requestSchema": "{ role: \"clinic_manager\" | \"head_office_admin\"; username: string; displayName: string; initialPassword: string; clinicId?: string }",
+      "responseSchema": "StaffAccount (201)",
+      "errorCodes": { "400": ["invalid_account", "weak_password"], "409": ["username_exists"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/accounts/:accountId",
+      "auth": "head_office_admin",
+      "prdJustification": "F-012: disable or enable a back-office account. A disabled account's sessions end.",
+      "requestSchema": "{ active?: boolean; displayName?: string }",
+      "responseSchema": "StaffAccount",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/accounts/:accountId/unlock",
+      "auth": "head_office_admin",
+      "prdJustification": "PRD 6.1: unlock a locked back-office account by hand",
+      "requestSchema": "none",
+      "responseSchema": "StaffAccount",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/clinics/:clinicId/front-desk-accounts",
+      "auth": "clinic_manager, and whoever else the PRD lets manage front-desk accounts",
+      "prdJustification": "Front-desk accounts page",
+      "requestSchema": "none",
+      "responseSchema": "{ accounts: StaffAccount[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/clinics/:clinicId/front-desk-accounts",
+      "auth": "clinic_manager, and whoever else the PRD lets manage front-desk accounts",
+      "prdJustification": "F-012: add a front-desk account to this clinic (DEC-006)",
+      "requestSchema": "{ username: string; displayName: string; initialPassword: string }",
+      "responseSchema": "StaffAccount (201)",
+      "errorCodes": { "400": ["invalid_account", "weak_password"], "409": ["username_exists"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/clinics/:clinicId/front-desk-accounts/:accountId",
+      "auth": "clinic_manager, and whoever else the PRD lets manage front-desk accounts",
+      "prdJustification": "F-012: disable or enable a front-desk account. A disabled account's sessions end.",
+      "requestSchema": "{ active: boolean }",
+      "responseSchema": "StaffAccount",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/rules",
+      "auth": "signed-in",
+      "prdJustification": "PRD 8.5: the global rules in force now",
+      "requestSchema": "none",
+      "responseSchema": "Rules"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/rules",
+      "auth": "head_office_admin",
+      "prdJustification": "Head-office Global rules page; PRD 8.5 (each value inside the PRD's allowed range); AC-044",
+      "requestSchema": "Partial<Rules>",
+      "responseSchema": "Rules",
+      "errorCodes": { "400": ["rule_out_of_range { rule: string }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/reports/summary",
+      "auth": "clinic_manager, head_office_admin",
+      "prdJustification": "F-101 (P1); PRD 6.11; AC-045. A clinic manager gets their own clinic only.",
+      "requestSchema": "query: from: string; to: string; clinicId?: string; groupBy?: \"clinic\" | \"department\" | \"doctor\" | \"day\" | \"week\" | \"month\"",
+      "responseSchema": "{ rows: { key: string; bookings: number; effectiveBookings: number; attended: number; noShows: number; cancelled: number; attendanceRate: number | null; noShowRate: number | null; cancellationRate: number | null; utilization: number | null; onlineShare: number | null; waitlistConversion: number | null }[]; refreshedAt: string }",
+      "errorCodes": { "400": ["range_too_long { maxDays: number }", "invalid_range"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/reports/export.csv",
+      "auth": "clinic_manager, head_office_admin",
+      "prdJustification": "F-105 (P1); AC-046. kind = the report or the appointment list.",
+      "requestSchema": "query: kind: \"report\" | \"appointments\"; from: string; to: string; clinicId?: string",
+      "responseSchema": "text/csv",
+      "errorCodes": { "400": ["range_too_long { maxDays: number }", "too_many_rows { maxRows: number }"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/audit-log",
+      "auth": "clinic_manager, head_office_admin",
+      "prdJustification": "F-102 (P1); PRD 6.12; AC-028, AC-042. Newest first. A clinic manager gets their own clinic's entries only. clinicId is the acting account's clinic (null for head office). targetType / targetId name what was acted on: the appointment for an appointment action (appointmentNo is then set), the patient account for restriction_lifted, the session, suspension, account or rule otherwise. action is one of: session_added, session_changed, session_removed, suspension_created, suspension_reversed, booked_on_behalf, appointment_cancelled, appointment_rescheduled, checked_in, late_checked_in, no_show_marked, restriction_lifted, phone_revealed, account_added, account_removed, account_disabled, rule_changed.",
+      "requestSchema": "query: clinicId?: string; actorId?: string; action?: string; from?: string; to?: string; appointmentNo?: string",
+      "responseSchema": "{ entries: { id: string; at: string; actorId: string; actorRole: string; clinicId: string | null; action: string; targetType: string; targetId: string; appointmentNo: string | null; before: object | null; after: object | null }[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/holidays",
+      "auth": "clinic_manager, head_office_admin",
+      "prdJustification": "F-104 (P1): public holidays and substitute working days",
+      "requestSchema": "query: year?: number",
+      "responseSchema": "{ holidays: { date: string; kind: \"holiday\" | \"substitute_working_day\"; name: string | null }[] }"
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/holidays/:date",
+      "auth": "head_office_admin",
+      "prdJustification": "F-104 (P1): set or clear (kind null) one date",
+      "requestSchema": "{ kind: \"holiday\" | \"substitute_working_day\" | null; name?: string | null }",
+      "responseSchema": "{ ok: true }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dev/outbox",
+      "auth": "public",
+      "prdJustification": "DEC-005. Not in production. Oldest first; ?to= filters by recipient phone number.",
+      "requestSchema": "query: to?: string",
+      "responseSchema": "{ texts: { id: string; to: string; type: \"sign_in_code\" | \"booking_confirmed\" | \"visit_reminder\" | \"appointment_cancelled\" | \"rescheduled\" | \"doctor_unavailable\" | \"waitlist_offer\" | \"no_show_restriction\"; body: string; code: string | null; appointmentId: string | null; createdAt: string }[] }"
+    }
+  ]
+}
