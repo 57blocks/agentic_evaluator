@@ -113,8 +113,10 @@ let usageLimited = false;
 let traceText = "";
 // The sign-in token is in the session's environment; a command that printed
 // it must not carry it into the trace.
+// Whatever this wrapper saves or prints goes through redact().
 const TOKEN = env.CLAUDE_CODE_OAUTH_TOKEN;
-const writeTrace = () => writeFileSync(path.join(cwd, ".eval-trace.jsonl"), traceText.split(TOKEN).join("[redacted]"));
+const redact = (s) => String(s).split(TOKEN).join("[redacted]");
+const writeTrace = () => writeFileSync(path.join(cwd, ".eval-trace.jsonl"), redact(traceText));
 const writePhases = () => writeFileSync(path.join(cwd, ".eval-phases.json"), JSON.stringify({ snapshot: snapshotName, model, phases }, null, 2) + "\n");
 const writeUsage = () => writeFileSync(path.join(cwd, ".eval-usage.json"), JSON.stringify({
   prompt_tokens: used.input, completion_tokens: used.output, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite,
@@ -158,7 +160,8 @@ function session(name) {
     "--append-system-prompt", UNATTENDED,
     "--permission-mode", "acceptEdits",
     "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "Bash",
-  ], { cwd, env, encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 512 * 1024 * 1024 });
+  ], { cwd, env, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 512 * 1024 * 1024 });
+  if (r.stderr) process.stderr.write(redact(r.stderr));
   const stdout = r.stdout ?? "";
   traceText += stdout.endsWith("\n") || stdout === "" ? stdout : stdout + "\n";
   writeTrace();
@@ -168,13 +171,13 @@ function session(name) {
   const results = events.filter((e) => e?.type === "result");
   const out = results[results.length - 1];
   if (!out) {
-    console.error(`${name}: claude printed no result: ${stdout.slice(-1000)}`);
+    console.error(`${name}: claude printed no result: ${redact(stdout).slice(-1000)}`);
     phases.push({ phase: name, ok: false, ms: Date.now() - started });
     writePhases();
     return false;
   }
   if (/hit your .{0,40}limit|usage limit reached/i.test(String(out.result ?? ""))) {
-    console.error(`usage-limit: ${String(out.result).slice(0, 200)}`);
+    console.error(`usage-limit: ${redact(out.result).slice(0, 200)}`);
     usageLimited = true;
   }
   const { tokens: mine, models, counted } = sessionTokens(results);
@@ -185,7 +188,7 @@ function session(name) {
   const ok = r.status === 0 && out.is_error !== true;
   phases.push({ phase: name, ok, ms: Date.now() - started, turns: out.num_turns ?? null, tokens: mine, models, counted, list_price_usd: Math.round(cost * 10000) / 10000 });
   writePhases();
-  console.log(`${name}: ${out.subtype ?? "?"}, ${out.num_turns ?? "?"} turns. ${String(out.result ?? "").slice(0, 1200)}`);
+  console.log(`${name}: ${out.subtype ?? "?"}, ${out.num_turns ?? "?"} turns. ${redact(out.result ?? "").slice(0, 1200)}`);
   return ok;
 }
 
