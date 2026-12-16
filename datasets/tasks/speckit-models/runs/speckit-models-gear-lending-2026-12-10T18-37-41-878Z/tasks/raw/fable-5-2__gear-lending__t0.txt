@@ -1,0 +1,460 @@
+```file:specs/001-app/tasks.md
+---
+
+description: "Task list for Gearshelf — Equipment Lending"
+---
+
+# Tasks: Gearshelf — Equipment Lending
+
+**Input**: Design documents from `/specs/001-app/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/api.md, contracts/ui-routes.md, quickstart.md; fixed inputs `docs/PRD.md`, `docs/DESIGN.md`, `_contracts/api-routes.json`, `UI_CONTRACT.md` (never edited by any task)
+
+**Tests**: Requested. Every PRD acceptance criterion AC-01…AC-34 has its own test task in its own file (Constitution IV); the spec's acceptance scenarios without an AC id are covered by one further test task per story. Tests are written first and must fail before the implementation they verify.
+
+**Organization**: Tasks are grouped by user story (US1…US9 of spec.md) so each story can be implemented and tested on its own.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependency on an incomplete task)
+- **[Story]**: The user story of spec.md the task belongs to
+- **Endpoint / page naming**: every task names the endpoint (`METHOD /api/...`, with its number `#N` in `contracts/api.md`) or the page (route of `UI_CONTRACT.md`) it implements or tests. Infrastructure tasks that implement neither say `Infrastructure (no endpoint or page)` and name what they serve.
+- **Contracts**: request/response shapes and error codes come from `contracts/api.md` (mirror of `_contracts/api-routes.json`, which wins); anchors come from `UI_CONTRACT.md` and are rendered exactly as named. Tasks cite them and do not copy them.
+- **Field constraints**: cited as `data-model.md` `table.field`; the constraint text lives there.
+
+## Path Conventions
+
+Web app per plan.md: `server/src/`, `server/tests/{contract,api,unit}/`, `client/src/{pages,components,api,tests}/`, root `package.json`.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Project initialization (DEC-001, DEC-002, Constitution V)
+
+- [ ] T001 Infrastructure (no endpoint or page): create root `package.json` with npm workspaces `client` and `server`, scripts `dev` (API + web together via `concurrently`), `db:fresh`, `test`, and `.gitignore` covering `server/data/`, `server/uploads/`, `.env`, `node_modules/` (DEC-002)
+- [ ] T002 [P] Infrastructure (no endpoint or page; hosts every `/api/*` route): scaffold `server/package.json`, `server/tsconfig.json`, `server/src/index.ts` and `server/src/app.ts` (Express app factory `createApp(db, clock)`) with dependencies express, zod, better-sqlite3, multer, cookie parsing (research R1, R2, R4a)
+- [ ] T003 [P] Infrastructure (no endpoint or page; hosts every page of `UI_CONTRACT.md`): scaffold `client/package.json`, `client/tsconfig.json`, `client/index.html`, `client/src/main.tsx` (React 18, react-router, @tanstack/react-query) and `client/vite.config.ts` with the dev proxy forwarding `/api` and `/uploads` to the server (DEC-002, research R5)
+- [ ] T004 [P] Infrastructure (no endpoint or page): write `.env.example` with values that work unmodified: `PORT`, `APP_URL`, `WORKSHOP_TIME_ZONE`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `DATABASE_FILE=server/data/gearshelf.db`, `NODE_ENV=development` (DEC-002, DEC-004, DEC-007)
+- [ ] T005 [P] Infrastructure (no endpoint or page): configure Vitest in `server/vitest.config.ts` (node, Supertest) and `client/vitest.config.ts` (jsdom, Testing Library, setup file `client/src/tests/setup.ts`) so root `npm test` runs both (research R6)
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Database, sessions, errors, time, outbox, reconcile, test harness and client shell that every story needs
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+- [ ] T006 Infrastructure (no endpoint or page): implement `server/src/db/connection.ts`: open better-sqlite3 (file from `DATABASE_FILE`, or temporary for tests), WAL mode, a `tx()` helper using `BEGIN IMMEDIATE`, and a loader applying `server/src/db/schema/*.sql` in file-name order (research R1, DEC-010)
+- [ ] T007 [P] Infrastructure (no endpoint or page; tables behind `/api/auth/*`, `/api/me`, `/api/settings`, `/api/dev/outbox`): create `server/src/db/schema/01-core.sql` with the tables and constraints of data-model.md: `members.member_number`, `members.email`, `members.password_hash`, `members.role`, `members.active`, `members.notify_due_tomorrow`, `members.failed_attempts`, `members.locked_until`, `members.created_at`; `sessions.id_hash`, `sessions.member_id`, `sessions.last_seen_at`, `sessions.expires_at`; `auth_tokens.token_hash`, `auth_tokens.kind`, `auth_tokens.expires_at`, `auth_tokens.used_at`; `suspensions.member_id`, `suspensions.reason`, `suspensions.starts_on`, `suspensions.ends_on`, `suspensions.source`, `suspensions.lifted_at`, `suspensions.lift_reason`; `settings.key`, `settings.value`; `outbox.type`, `outbox.link`, `outbox.reservation_id`, `outbox.loan_ids` (one row per recipient)
+- [ ] T008 [P] Infrastructure (no endpoint or page; tables behind `/api/catalog`, `/api/items`, `/api/reservations`, `/api/loans`, `/api/desk/*`): create `server/src/db/schema/02-lending.sql` with the tables and constraints of data-model.md: `categories.name`, `categories.parent_id`; `items.asset_tag`, `items.name`, `items.category_id`, `items.tags`, `items.description`, `items.replacement_value`, `items.loan_period_days`, `items.condition`, `items.status`, `items.shelf_location`, `items.available_after`, `items.retired_at`; `item_kit_parts.item_id`, `item_kit_parts.name`, `item_kit_parts.quantity`, `item_kit_parts.missing`; `item_photos.item_id`, `item_photos.file_path`; `reservations.pickup_date`, `reservations.return_date`, `reservations.status`, `reservations.high_value`, `reservations.purpose_note`, `reservations.decline_reason`, `reservations.flagged_for_review`, `reservations.decided_by`, `reservations.decided_at`, `reservations.created_at`; `loans.reservation_id`, `loans.checked_out_at`, `loans.due_date`, `loans.due_at`, `loans.returned_at`, `loans.status`, `loans.returned_late`, `loans.extended`, `loans.checkout_notes`, `loans.return_condition`, `loans.return_notes`, `loans.checked_out_by`, `loans.returned_by`; `loan_missing_parts.part_name`; `loan_photos.file_path`
+- [ ] T009 Infrastructure (no endpoint or page; `npm run db:fresh`): implement `server/src/db/seed.ts` and `server/src/db/fresh.ts`: delete the DB, create tables, seed the one admin of DEC-004 (role per data-model.md `members.role`) and one `settings` row per PRD Settings default (data-model.md `settings.key`; high-value threshold 300, opening hours Tue–Fri 12:00–20:00 and Sat 10:00–17:00 per spec Assumptions); also seed when the server starts on an empty database
+- [ ] T010 [P] Infrastructure (no endpoint or page; error bodies of every `/api/*` route): implement `server/src/middleware/errors.ts`: `AppError(status, code, message)`, zod-failure mapping to the endpoint's 400 code, JSON 404 for unknown `/api` paths, bodies `{ error: { code, message } }` (DEC-009)
+- [ ] T011 [P] Infrastructure (no endpoint or page; day logic for `GET /api/calendar` #8 and all date rules): implement `server/src/lib/time.ts`: injectable clock, `WORKSHOP_TIME_ZONE` conversion between UTC timestamps and `YYYY-MM-DD` days, `isOpenDay`, `closingTimeOn`, `nextOpenDay`, `addDays` (DEC-007)
+- [ ] T012 Infrastructure (no endpoint or page; read side of `GET /api/settings` #46): implement `server/src/services/settings.ts` returning the typed `Settings` of contracts/api.md from data-model.md `settings.key` / `settings.value`, read fresh for each rule evaluation (FR-064 "applies to what happens after it")
+- [ ] T013 Infrastructure (no endpoint or page; auth lines of every endpoint in contracts/api.md): implement `server/src/middleware/session.ts`: resolve the HTTP-only cookie to data-model.md `sessions.id_hash`, load role, active flag and suspension from the DB on every request (DEC-003), and export `requireAuth('member'|'desk'|'coordinator'|'admin')` answering 401 without a session and 403 for an excluded role; export `createSession(memberId)` for the login route and tests
+- [ ] T014 Infrastructure (no endpoint or page; used by `POST /api/reservations` #21, `/api/desk/checkout` #30, `/api/members/:memberId/suspension` #44): implement `server/src/services/suspensions.ts`: current suspension of a member, `start(member, reason, endsOn|null, source)` refusing a second active one, `end(member, liftReason?)`, writing `suspension_started` / `suspension_ended` outbox rows; fields per data-model.md `suspensions.ends_on`, `suspensions.source`, `suspensions.lifted_at`, `suspensions.lift_reason`
+- [ ] T015 Implement `GET /api/me` (#5) in `server/src/routes/me.ts` and the `Member` serializer `toMember(row, viewer)` in `server/src/services/members.ts` (suspension null when not suspended now; `email` per data-model.md `members.email`, hidden-email rule added in T079)
+- [ ] T016 Implement `GET /api/dev/outbox` (#55) in `server/src/dev/outbox.ts` and the writer `server/src/services/outbox.ts` (one row per recipient, type per data-model.md `outbox.type` and the contract's type list, `?to=` filter, oldest first); the route is mounted only when `NODE_ENV` is not `production` (DEC-005)
+- [ ] T017 Implement `POST /api/dev/loans/:loanId/age` (#56) and `POST /api/dev/reservations/:reservationId/age` (#57) in `server/src/dev/age.ts`, moving exactly the stored dates DEC-008 lists (data-model.md `loans.checked_out_at`, `loans.due_at`, `loans.due_date`; `reservations.created_at`, `reservations.decided_at`, `reservations.pickup_date`, `reservations.return_date`), `days` 1–400, non-production only
+- [ ] T018 Infrastructure (no endpoint or page; runs before every `/api/*` route that reads reservations, loans, members or items): implement `server/src/services/reconcile.ts` (idempotent `reconcile(now)` running registered steps in one transaction, outbox rows in the same transaction) and `server/src/middleware/reconcile.ts` (DEC-007, research R3); steps are added by T092, T105, T107, T135
+- [ ] T019 [P] Implement the photo file route `GET /uploads/:fileName` (signed-in only; research R4a) and the multer configuration (one file field `photo`, 5 MB limit, images only, errors `invalid_photo` / `photo_too_large`) in `server/src/lib/uploads.ts`, storing files under `server/uploads/` (DEC-001)
+- [ ] T020 Infrastructure (no endpoint or page; mounts every `/api/*` router): wire `server/src/app.ts`: JSON body limit 2 MB (DEC-011), cookies, session, reconcile, routers, dev routes outside production, error handler last
+- [ ] T021 [P] Infrastructure (no endpoint or page; used by every API test): create `server/tests/helpers/app.ts` (app on a temporary SQLite file per test file, Supertest agents signed in as member / desk / coordinator / admin via `createSession`) and `server/tests/helpers/factories.ts` (member, suspension, category, item with kit parts, reservation, loan, settings override, outbox reader, direct date rewinds for sessions and tokens)
+- [ ] T022 [P] Contract test for all 57 endpoints of `_contracts/api-routes.json` in `server/tests/contract/api-routes.test.ts`: every method + path is mounted, non-public endpoints answer 401 without a session and 403 to an excluded role (research R6; fully green only after Phase 11)
+- [ ] T023 [P] API test for `GET /api/dev/outbox` (#55), `POST /api/dev/loans/:loanId/age` (#56) and `POST /api/dev/reservations/:reservationId/age` (#57) in `server/tests/api/dev-routes.test.ts`: shapes, `invalid_days`, `not_found`, and all three absent (404) when `NODE_ENV=production`
+- [ ] T024 [P] Infrastructure (no endpoint or page; client access to every `/api/*` endpoint): implement `client/src/api/client.ts` (same-origin fetch with cookies, DEC-009 error parsing into `{ code, message }`) and `client/src/api/types.ts` (shared types of contracts/api.md)
+- [ ] T025 Implement the signed-in shell for every page of `UI_CONTRACT.md` in `client/src/App.tsx`, `client/src/components/Layout.tsx`, `client/src/components/RequireRole.tsx` and `client/src/components/ManageNav.tsx`: route table of contracts/ui-routes.md, the "On every signed-in page" anchors, redirect of signed-out visitors to `/sign-in`, the `forbidden` anchor for a role the page excludes, and the `manage-*-link` anchors on every `/manage/…` page (FR-007, FR-071)
+- [ ] T026 [P] Client test for the shell on `/`, `/desk` and `/manage/items` in `client/src/tests/shell.test.tsx`: signed-out redirect to `/sign-in`, `forbidden` shown with none of the page's anchors for a member, `nav-desk-link` / `nav-manage-link` / `manage-members-link` rendered only for the roles `UI_CONTRACT.md` names (FR-007)
+
+**Checkpoint**: Foundation ready — `npm run db:fresh` and `npm run dev` work; user stories can begin
+
+---
+
+## Phase 3: User Story 1 - Sign in with an invited account (Priority: P1) 🎯 MVP
+
+**Goal**: Invited members set a password, sign in, sign out, reset a password, and see their account (F-01, FR-001–FR-008, FR-047)
+
+**Independent Test**: Issue an invitation for a member, read it from `GET /api/dev/outbox`, open `/set-password?token=…`, set a password, sign out, sign in again at `/sign-in`
+
+### Tests for User Story 1 ⚠️ write first, must fail
+
+- [ ] T027 [P] [US1] AC-01 test for `POST /api/auth/set-password` (#4) and `POST /api/auth/request-link` (#3) in `server/tests/api/ac-01-expired-invitation.test.ts`: an invitation issued 8 days ago answers 400 `expired_token`; requesting a new link puts a fresh `invitation` with a `/set-password?token=` link in the outbox
+- [ ] T028 [P] [US1] AC-34 test for `GET /api/me` (#5) in `server/tests/api/ac-34-desk-idle.test.ts`: a desk session idle 30 minutes answers 401; one idle 29 minutes still works; a member session idle 30 minutes still works and ends after 14 days
+- [ ] T029 [P] [US1] Scenario tests (US1 scenarios 2–4, FR-002–FR-004, FR-006) for `POST /api/auth/login` (#1), `POST /api/auth/logout` (#2), `POST /api/auth/request-link` (#3), `POST /api/auth/set-password` (#4) and `PATCH /api/me` (#6) in `server/tests/api/us1-auth.test.ts`: valid token + 10-character password signs in; `weak_password`; `invalid_token`; token single use; sixth attempt after five failures answers 429 `account_locked` even with the right password; deactivated member refused; request-link answers identically for unknown emails; reset link expires after 1 hour; seeded admin of DEC-004 can sign in; `notifyDueTomorrow` saved
+- [ ] T030 [P] [US1] Client tests for pages `/sign-in`, `/forgot-password`, `/set-password` and `/account` in `client/src/tests/us1-auth-pages.test.tsx`: every anchor of those pages in `UI_CONTRACT.md`; AC-01 `set-password-error` on an expired link with a way to `/forgot-password`; `signin-error` on refusal; `forgot-confirmation` the same for every email; redirect to `/` after sign-in and after set-password; `account-due-reminder-toggle` saves on change
+
+### Implementation for User Story 1
+
+- [ ] T031 [US1] Infrastructure for `POST /api/auth/login` (#1), `/api/auth/request-link` (#3) and `/api/auth/set-password` (#4): implement `server/src/services/auth.ts`: scrypt salted password hashing (data-model.md `members.password_hash`), random 32-byte tokens stored hashed and single use (data-model.md `auth_tokens.token_hash`, `auth_tokens.used_at`, `auth_tokens.kind`), lifetimes per data-model.md `auth_tokens.expires_at` with invitations valid 7 days (FR-001), lockout via data-model.md `members.failed_attempts` and `members.locked_until` (FR-003), and `issueLink(member)` choosing `invitation` or `password_reset`
+- [ ] T032 [US1] Implement `POST /api/auth/login` (#1), `POST /api/auth/logout` (#2), `POST /api/auth/request-link` (#3) and `POST /api/auth/set-password` (#4) in `server/src/routes/auth.ts` with the contract's error codes; inactive members (data-model.md `members.active`) cannot sign in (FR-006)
+- [ ] T033 [US1] Session lifetime for every signed-in endpoint, verified on `GET /api/me` (#5): extend `server/src/middleware/session.ts` with data-model.md `sessions.expires_at` (14 days) and sliding `sessions.last_seen_at`, ending the session of a member whose current role is `desk` after 30 minutes of inactivity (FR-005, research R4)
+- [ ] T034 [US1] Implement `PATCH /api/me` (#6) in `server/src/routes/me.ts`, saving data-model.md `members.notify_due_tomorrow` (FR-047)
+- [ ] T035 [P] [US1] Implement page `/sign-in` in `client/src/pages/SignIn.tsx` using `POST /api/auth/login` (#1) with the Sign in anchors of `UI_CONTRACT.md`
+- [ ] T036 [P] [US1] Implement page `/forgot-password` in `client/src/pages/ForgotPassword.tsx` using `POST /api/auth/request-link` (#3)
+- [ ] T037 [P] [US1] Implement page `/set-password?token=…` in `client/src/pages/SetPassword.tsx` using `POST /api/auth/set-password` (#4), showing `set-password-error` for refused passwords and invalid or expired links (AC-01)
+- [ ] T038 [P] [US1] Implement page `/account` in `client/src/pages/Account.tsx` using `GET /api/me` (#5) and `PATCH /api/me` (#6), including `suspension-notice` with `data-ends-on` (FR-047)
+
+**Checkpoint**: Sign-in, set-password, forgot-password and account work end to end
+
+---
+
+## Phase 4: User Story 2 - Browse the catalog and reserve an item (Priority: P1)
+
+**Goal**: Members search the grouped catalog, open item detail, reserve with computed return date, and see or cancel reservations (F-02, F-03, F-04, F-07; FR-010–FR-025, FR-045)
+
+**Independent Test**: With one item inserted (factory or US6), sign in as a member, reserve it 5 days ahead on `/items/:itemId/reserve`, and confirm another member is refused for that range plus the buffer
+
+### Tests for User Story 2 ⚠️ write first, must fail
+
+- [ ] T039 [P] [US2] AC-02 test for `POST /api/reservations` (#21) in `server/tests/api/ac-02-reserve-confirmed.test.ts`: pickup 5 days ahead answers 201 `confirmed` with a `reservation_confirmed` email; another member gets 409 `item_unavailable` for any pickup inside the range plus the 1-day buffer and succeeds the day after it
+- [ ] T040 [P] [US2] AC-03 test for `POST /api/reservations` (#21) in `server/tests/api/ac-03-horizon.test.ts`: pickup 22 days ahead answers 409 `outside_horizon`; 21 days ahead (on an open day) succeeds
+- [ ] T041 [P] [US2] AC-04 test for `POST /api/reservations` (#21) in `server/tests/api/ac-04-return-closed-day.test.ts`: a computed return date on a closed weekday or closed date moves to the next open day
+- [ ] T042 [P] [US2] AC-05 test for `POST /api/reservations` (#21) in `server/tests/api/ac-05-item-limit.test.ts`: a member with 5 items reserved or on loan gets 409 `item_limit` whose message states the limit
+- [ ] T043 [P] [US2] AC-06 test for `POST /api/reservations` (#21) in `server/tests/api/ac-06-high-value-limit.test.ts`: a member with one high-value item reserved or on loan gets 409 `high_value_limit` for a second
+- [ ] T044 [P] [US2] AC-26 test for `POST /api/reservations` (#21) and `GET /api/me` (#5) in `server/tests/api/ac-26-suspended-reserve.test.ts`: a suspended member gets 409 `suspended`, and `suspension.endsOn` is available for the notice (a day, or null for no end date)
+- [ ] T045 [P] [US2] Scenario tests (US2 scenario 7, edge cases, SC-008) for `POST /api/reservations` (#21), `GET /api/reservations/:reservationId` (#22), `POST /api/reservations/:reservationId/cancel` (#23) and `GET /api/me/loans` (#7) in `server/tests/api/us2-reservations.test.ts`: cancel frees the item; `not_cancellable` after pickup; other members get 404; group reservation by `name` + `categoryId` assigns a free item or answers `item_unavailable`; pickup on a closed day answers `closed_day`; two simultaneous requests for one item yield exactly one reservation; `/api/me/loans` returns current / reservations / history as the contract describes
+- [ ] T046 [P] [US2] API tests for `GET /api/catalog` (#13), `GET /api/items/:itemId` (#14), `GET /api/categories` (#9) and `GET /api/calendar` (#8) in `server/tests/api/us2-catalog.test.ts`: grouping by name and category with `available` / `total`, search over name, tags and description, available-first order, `categoryId` and `available=true` filters, retired items hidden and 404 for members, `unavailable` ranges and `nextAvailableDate`, calendar open days and hours, and search under 1 second with 1,000 items (FR-011, SC-007)
+- [ ] T047 [P] [US2] Client tests for pages `/`, `/items/:itemId`, `/items/:itemId/reserve` and `/my-loans` in `client/src/tests/us2-catalog-reserve-pages.test.tsx`: every anchor of those pages in `UI_CONTRACT.md`; `catalog-empty`; `item-not-found`; `reserve-return-date` with `data-date` after choosing a pickup date; `reserve-error` showing the limit (AC-05); `suspension-notice` with `data-ends-on` (AC-26); the three tabs, `my-loans-empty`, and `cancel-reservation-button`
+
+### Implementation for User Story 2
+
+- [ ] T048 [US2] Infrastructure for `POST /api/reservations` (#21), `GET /api/items/:itemId` (#14) and `GET /api/catalog` (#13): implement `server/src/services/availability.ts`: occupied day ranges of an item from open reservations and loans plus the inspection buffer after each return (data-model.md `reservations.pickup_date`, `reservations.return_date`, `reservations.status`, `loans.due_date`, `loans.status`, `items.available_after`), `isFree(item, from, to)`, `nextAvailableDate`, and the derived item status (data-model.md `items.status`) (FR-019)
+- [ ] T049 [P] [US2] Implement `GET /api/categories` (#9) in `server/src/routes/categories.ts`
+- [ ] T050 [US2] Implement `GET /api/catalog` (#13) in `server/src/routes/catalog.ts` and `server/src/services/catalog.ts`: `CatalogGroup` per name and category, search, filters, available-first order, leaving out what members may not see (FR-010–FR-012)
+- [ ] T051 [US2] Implement `GET /api/items/:itemId` (#14) in `server/src/routes/items.ts` with the `Item` serializer in `server/src/services/items.ts` (`highValue` from data-model.md `items.replacement_value` against the threshold, `kitContents` from `item_kit_parts.name` / `item_kit_parts.quantity` / `item_kit_parts.missing`, `unavailable` ranges; 404 to members for retired items) (FR-013)
+- [ ] T052 [P] [US2] Implement `GET /api/calendar` (#8) in `server/src/routes/calendar.ts` from opening hours and closed dates (DEC-007)
+- [ ] T053 [US2] Implement `POST /api/reservations` (#21) in `server/src/routes/reservations.ts` and `server/src/services/reservations.ts`, in one `BEGIN IMMEDIATE` transaction (DEC-010): horizon, open pickup day, return date = pickup + data-model.md `items.loan_period_days` moved to the next open day, overlap + buffer check, item and high-value limits, suspension refusal, group assignment, snapshot data-model.md `reservations.high_value`, initial data-model.md `reservations.status` (`pending_approval` when the snapshot is high-value, else `confirmed` with a `reservation_confirmed` email) (FR-017–FR-020, FR-023, FR-024)
+- [ ] T054 [US2] Implement `GET /api/reservations/:reservationId` (#22) and `POST /api/reservations/:reservationId/cancel` (#23) in `server/src/routes/reservations.ts` (owner or desk and above; transitions per data-model.md `reservations.status`) (FR-022)
+- [ ] T055 [US2] Implement `GET /api/me/loans` (#7) in `server/src/routes/me.ts` with the `Reservation` and `Loan` serializers in `server/src/services/reservations.ts` and `server/src/services/loans.ts` (`dueAt` = closing time on data-model.md `loans.due_date`; `canExtend` false until T103) (FR-045)
+- [ ] T056 [P] [US2] Implement page `/` (Catalog) in `client/src/pages/Catalog.tsx` using `GET /api/catalog` (#13) and `GET /api/categories` (#9)
+- [ ] T057 [P] [US2] Implement page `/items/:itemId` (Item detail) in `client/src/pages/ItemDetail.tsx` using `GET /api/items/:itemId` (#14)
+- [ ] T058 [P] [US2] Implement page `/items/:itemId/reserve` (Reserve) in `client/src/pages/Reserve.tsx` using `GET /api/calendar` (#8), `GET /api/me` (#5) and `POST /api/reservations` (#21): computed return date, purpose textarea for high-value items, `suspension-notice`, redirect to `/my-loans` (FR-025)
+- [ ] T059 [P] [US2] Implement page `/my-loans` (My loans) in `client/src/pages/MyLoans.tsx` using `GET /api/me/loans` (#7) and `POST /api/reservations/:reservationId/cancel` (#23): three tabs, empty states, `my-loans-error` (FR-045)
+
+**Checkpoint**: A member can find, reserve and cancel; US1 and US2 work independently
+
+---
+
+## Phase 5: User Story 3 - Desk checks items out and in (Priority: P1)
+
+**Goal**: Desk volunteers check out and return items by scanner input, with kit checks, receipts, and member lookup (F-05, F-06; FR-032–FR-046, FR-062, FR-063)
+
+**Independent Test**: Reserve an item as a member; as a desk volunteer check it out on `/desk/checkout` with keyboard/scanner input only, then return it on `/desk/return`
+
+### Tests for User Story 3 ⚠️ write first, must fail
+
+- [ ] T060 [P] [US3] AC-11 test for `POST /api/desk/checkout` (#30) in `server/tests/api/ac-11-checkout-reserved.test.ts`: the reserved item goes to the right member as a loan with `dueDate` / `dueAt` at closing time, the reservation becomes `picked_up`, and one `checkout_receipt` email lists the visit's loans
+- [ ] T061 [P] [US3] AC-12 test for `POST /api/desk/checkout` (#30) and `GET /api/desk/items/:assetTag` (#29) in `server/tests/api/ac-12-reserved-by-other.test.ts`: an item another member reserved for tomorrow answers 409 `reserved_by_other` and creates no loan
+- [ ] T062 [P] [US3] AC-13 test for `POST /api/desk/checkout` (#30) in `server/tests/api/ac-13-own-checkout.test.ts`: a volunteer checking out to their own member number gets 409 `own_checkout`; a second volunteer succeeds
+- [ ] T063 [P] [US3] AC-14 test for `POST /api/desk/checkout` (#30) in `server/tests/api/ac-14-high-value-walk-in.test.ts`: a high-value item with no approved reservation answers 409 `approval_required` with a message telling the volunteer to ask a coordinator (SC-005)
+- [ ] T064 [P] [US3] AC-15 test for `POST /api/desk/checkout` (#30) in `server/tests/api/ac-15-concurrent-checkout.test.ts`: two parallel confirmations of the same item against a file DB give one 201 and one 409 `already_on_loan`, and exactly one loan row (research R7)
+- [ ] T065 [P] [US3] AC-16 test for `POST /api/desk/checkout` (#30) in `server/tests/api/ac-16-kit-incomplete.test.ts`: an unticked part not recorded missing answers 409 `kit_incomplete`; a part already recorded missing needs no tick; all-or-nothing leaves the visit's other items off loan
+- [ ] T066 [P] [US3] AC-17 test for `POST /api/desk/returns` (#31) in `server/tests/api/ac-17-return-good.test.ts`: Good condition without `inspectedNow` closes the loan as `returned` and the item is reservable only after the 1-day buffer; with `inspectedNow` it is available at once
+- [ ] T067 [P] [US3] AC-18 test for `POST /api/desk/returns` (#31) in `server/tests/api/ac-18-needs-repair.test.ts`: `needs_repair` sets the item `under_repair`, flags (does not cancel) reservations in the next 14 days, leaves later ones unflagged, and emails coordinators `needs_repair`
+- [ ] T068 [P] [US3] AC-19 test for `POST /api/desk/returns` (#31) in `server/tests/api/ac-19-returned-incomplete.test.ts`: a missing kit part closes the loan as `returned_incomplete` with `missingParts`, marks the part missing on the item, and emails coordinators `returned_incomplete`
+- [ ] T069 [P] [US3] AC-27 test for `POST /api/desk/returns` (#31) in `server/tests/api/ac-27-suspended-return.test.ts`: the return of a suspended member's item, and of a deactivated member's item, is accepted
+- [ ] T070 [P] [US3] AC-33 test for `GET /api/members` (#38), `GET /api/members/:memberId` (#39) and `GET /api/desk/members/:memberNumber` (#28) in `server/tests/api/ac-33-desk-email-hidden.test.ts`: `email` is null for a desk volunteer and present for coordinators and admins
+- [ ] T071 [P] [US3] Scenario tests (FR-032, FR-033, FR-036, FR-039, FR-062, edge cases) for `GET /api/desk/home` (#27), `GET /api/desk/members/:memberNumber` (#28), `GET /api/desk/items/:assetTag` (#29), `POST /api/desk/checkout` (#30), `GET /api/loans` (#32), `GET /api/loans/:loanId` (#33) and `POST /api/loans/:loanId/photos` (#37) in `server/tests/api/us3-desk.test.ts`: pickups today / due today / overdue lists; walk-in loan only when free for the whole loan period; `member_suspended`, `member_inactive`, `item_limit`, `item_unavailable` for under repair / missing / retired; `member_not_found` / `item_not_found`; `not_on_loan`; fourth return photo `too_many_photos`; `photo_too_large`; loan detail 404 for other members
+- [ ] T072 [P] [US3] Client tests for pages `/desk`, `/desk/checkout`, `/desk/return`, `/desk/members` and `/loans/:loanId` in `client/src/tests/us3-desk-pages.test.tsx`: every anchor of those pages in `UI_CONTRACT.md`; whole checkout by typed input + Enter only (FR-032, SC-002); `desk-scan-input` routing a member number to checkout and an on-loan asset tag to return; missing kit parts rendered without a checkbox; `checkout-error` / `return-error`; `member-result-email` absent for a desk volunteer (AC-33); `forbidden` for a member
+
+### Implementation for User Story 3
+
+- [ ] T073 [US3] Implement `POST /api/desk/checkout` (#30) in `server/src/services/checkout.ts`: one transaction for the whole visit (DEC-010) re-checking member state, own checkout, item limit, item status, reservation match (to `picked_up`) or walk-in freedom, high-value approval, kit ticks against data-model.md `item_kit_parts.missing`; writes data-model.md `loans.due_date`, `loans.due_at`, `loans.checkout_notes`, `loans.checked_out_by`, `loans.reservation_id`, `loans.status`; one `checkout_receipt` email with every loan of the visit (FR-033–FR-038)
+- [ ] T074 [US3] Implement `POST /api/desk/returns` (#31) in `server/src/services/returns.ts`: one transaction closing the open loan with data-model.md `loans.returned_at`, `loans.return_condition`, `loans.return_notes`, `loans.returned_by`, `loans.status`; missing parts to data-model.md `loan_missing_parts.part_name` and `item_kit_parts.missing`; `needs_repair` sets the item under repair and sets data-model.md `reservations.flagged_for_review` for the next 14 days; otherwise data-model.md `items.available_after` = buffer or now when `inspectedNow`; coordinator emails `returned_incomplete` / `needs_repair`; accepted whatever the borrower's suspension or active state (FR-039–FR-043)
+- [ ] T075 [US3] Implement `GET /api/desk/home` (#27), `GET /api/desk/members/:memberNumber` (#28) and `GET /api/desk/items/:assetTag` (#29), and mount `POST /api/desk/checkout` (#30) and `POST /api/desk/returns` (#31), in `server/src/routes/desk.ts` (FR-062)
+- [ ] T076 [US3] Implement `GET /api/loans` (#32) and `GET /api/loans/:loanId` (#33) in `server/src/routes/loans.ts` (detail for the borrower or desk and above; filters `memberId`, `itemId`, `status`)
+- [ ] T077 [US3] Implement `POST /api/loans/:loanId/photos` (#37) in `server/src/routes/loans.ts` using `server/src/lib/uploads.ts`, limit per data-model.md `loan_photos` (`loan_photos.file_path`) (FR-039)
+- [ ] T078 [US3] Implement `GET /api/members` (#38) and `GET /api/members/:memberId` (#39) in `server/src/routes/members.ts`: search by name, email or member number, current loans
+- [ ] T079 [US3] Hide member emails on `GET /api/members` (#38), `GET /api/members/:memberId` (#39), `GET /api/desk/members/:memberNumber` (#28) and `GET /api/approvals` (#24): make `toMember` in `server/src/services/members.ts` return `email: null` to a viewer whose role is `desk` (data-model.md `members.email`, FR-063, AC-33)
+- [ ] T080 [P] [US3] Implement page `/desk` (Desk home) in `client/src/pages/DeskHome.tsx` using `GET /api/desk/home` (#27), `GET /api/desk/members/:memberNumber` (#28) and `GET /api/desk/items/:assetTag` (#29) for the scan field
+- [ ] T081 [P] [US3] Implement page `/desk/checkout` (Checkout) in `client/src/pages/DeskCheckout.tsx` using `GET /api/desk/members/:memberNumber` (#28), `GET /api/desk/items/:assetTag` (#29) and `POST /api/desk/checkout` (#30); scanner input alone completes the visit
+- [ ] T082 [P] [US3] Implement page `/desk/return` (Return) in `client/src/pages/DeskReturn.tsx` using `GET /api/desk/items/:assetTag` (#29), `POST /api/desk/returns` (#31) and `POST /api/loans/:loanId/photos` (#37)
+- [ ] T083 [P] [US3] Implement page `/desk/members` (Member lookup) in `client/src/pages/DeskMembers.tsx` using `GET /api/members` (#38) and `GET /api/members/:memberId` (#39)
+- [ ] T084 [P] [US3] Implement page `/loans/:loanId` (Loan detail) in `client/src/pages/LoanDetail.tsx` using `GET /api/loans/:loanId` (#33): item, dates, status, checkout and return notes (FR-046; `extend-button` added in T109)
+
+**Checkpoint**: The P1 lending loop (sign in → reserve → check out → return) works
+
+---
+
+## Phase 6: User Story 4 - High-value approval (Priority: P2)
+
+**Goal**: High-value reservations need a purpose note and a coordinator's decision; undecided requests time out (F-10; FR-026–FR-031)
+
+**Independent Test**: Reserve a $450 item, see `pending_approval`, approve it on `/manage/approvals` as a different coordinator, then check it out
+
+### Tests for User Story 4 ⚠️ write first, must fail
+
+- [ ] T085 [P] [US4] AC-07 test for `POST /api/reservations` (#21) in `server/tests/api/ac-07-pending-approval.test.ts`: a $450 item answers 400 `purpose_note_required` without a note of at least 20 characters, and 201 `pending_approval` with one, emailing coordinators `approval_needed`
+- [ ] T086 [P] [US4] AC-08 test for `POST /api/reservations/:reservationId/approve` (#25) and `POST /api/reservations/:reservationId/decline` (#26) in `server/tests/api/ac-08-own-request.test.ts`: the requesting coordinator gets 409 `own_request` on both; the other coordinator can approve
+- [ ] T087 [P] [US4] AC-09 test for `GET /api/reservations/:reservationId` (#22) and `GET /api/dev/outbox` (#55) in `server/tests/api/ac-09-approval-timeout.test.ts`: a request aged 2 days via `POST /api/dev/reservations/:reservationId/age` (#57), or past noon on its pickup date, reads as `declined` with reason "not reviewed in time", with `approval_timed_out` emails to the member and every coordinator, written once
+- [ ] T088 [P] [US4] Scenario tests (US4 scenario 4, FR-028) for `GET /api/approvals` (#24), `POST /api/reservations/:reservationId/approve` (#25) and `POST /api/reservations/:reservationId/decline` (#26) in `server/tests/api/us4-approvals.test.ts`: the item is held (`item_unavailable` to others) while pending; approve gives `confirmed` + `reservation_confirmed`; decline needs a reason (`reason_required`) the member sees + `reservation_declined`; `not_pending`; list carries member and `memberHistory`; an approved reservation can be checked out via `POST /api/desk/checkout` (#30)
+- [ ] T089 [P] [US4] Client tests for page `/manage/approvals` in `client/src/tests/us4-approvals-page.test.tsx`: every Approvals anchor of `UI_CONTRACT.md`, `approvals-empty`, `approvals-error` on `own_request`, `forbidden` for desk volunteers and members
+
+### Implementation for User Story 4
+
+- [ ] T090 [US4] Extend `POST /api/reservations` (#21) in `server/src/services/reservations.ts`: require data-model.md `reservations.purpose_note` (minimum length per data-model.md Validation highlights) when the snapshot data-model.md `reservations.high_value` is true, and email every coordinator `approval_needed` (FR-027)
+- [ ] T091 [US4] Implement `GET /api/approvals` (#24), `POST /api/reservations/:reservationId/approve` (#25) and `POST /api/reservations/:reservationId/decline` (#26) in `server/src/routes/approvals.ts` and `server/src/services/approvals.ts`: own-request refusal, data-model.md `reservations.decided_by`, `reservations.decided_at`, `reservations.decline_reason`, status transitions per data-model.md `reservations.status`, member emails (FR-028, FR-030)
+- [ ] T092 [US4] Approval timeout applied before `GET /api/approvals` (#24), `GET /api/reservations/:reservationId` (#22) and `GET /api/me/loans` (#7): add a reconcile step in `server/src/services/reconcile.ts` declining `pending_approval` reservations 48 hours after data-model.md `reservations.created_at` or at noon on data-model.md `reservations.pickup_date`, whichever is earlier, with data-model.md `reservations.decline_reason` "not reviewed in time" and `approval_timed_out` emails (FR-029)
+- [ ] T093 [US4] Implement page `/manage/approvals` (Approvals) in `client/src/pages/ManageApprovals.tsx` using `GET /api/approvals` (#24), `POST /api/reservations/:reservationId/approve` (#25) and `POST /api/reservations/:reservationId/decline` (#26)
+
+**Checkpoint**: High-value items can be catalogued safely; US1–US4 work
+
+---
+
+## Phase 7: User Story 5 - Extensions, overdue handling and suspension (Priority: P2)
+
+**Goal**: Members extend once inside the window; late loans become Overdue then Lost with reminders; repeated lateness suspends (F-08, F-09; FR-048–FR-055)
+
+**Independent Test**: Age a loan with `POST /api/dev/loans/:loanId/age` and watch extension availability on `/loans/:loanId`, Overdue status, reminders in the outbox and the suspension
+
+### Tests for User Story 5 ⚠️ write first, must fail
+
+- [ ] T094 [P] [US5] AC-20 test for `GET /api/loans/:loanId` (#33) and `POST /api/loans/:loanId/extend` (#34) in `server/tests/api/ac-20-extend-too-early.test.ts`: 3 days before due `canExtend` is false and extending answers 409 `too_early`
+- [ ] T095 [P] [US5] AC-21 test for `POST /api/loans/:loanId/extend` (#34) in `server/tests/api/ac-21-extend-approved.test.ts`: within 2 days of due with no conflict the due date moves by the loan period, `extended` is true, and total days out never exceeds 14 (capped case included)
+- [ ] T096 [P] [US5] AC-22 test for `POST /api/loans/:loanId/extend` (#34) in `server/tests/api/ac-22-extend-reserved.test.ts`: another member's reservation inside the extended range (buffer included) answers 409 `reserved_by_other` with a reason message and leaves the due date unchanged
+- [ ] T097 [P] [US5] AC-23 test for `POST /api/loans/:loanId/extend` (#34) in `server/tests/api/ac-23-second-extension.test.ts`: a second extension answers 409 `already_extended`
+- [ ] T098 [P] [US5] AC-24 test for `GET /api/loans/:loanId` (#33), `GET /api/desk/home` (#27) and `GET /api/dev/outbox` (#55) in `server/tests/api/ac-24-overdue-reminders.test.ts`: a loan past closing time on its due date reads `overdue` and is on the overdue list; the reminder check sends `due_tomorrow`, `due_today` and `overdue_reminder` on days 1, 3 and 7 exactly once each, coordinators copied from day 7, `due_tomorrow` skipped when the member turned it off
+- [ ] T099 [P] [US5] AC-25 test for `POST /api/desk/returns` (#31) and `GET /api/members/:memberId` (#39) in `server/tests/api/ac-25-third-late-return.test.ts`: the third return more than 1 day late within 90 days suspends the member for 30 days with a `suspension_started` email; two late returns, or a third outside 90 days, do not
+- [ ] T100 [P] [US5] AC-28 test for `GET /api/loans/:loanId` (#33), `GET /api/desk/items/:assetTag` (#29) and `GET /api/members/:memberId` (#39) in `server/tests/api/ac-28-lost.test.ts`: a loan aged to 30 days overdue reads `lost`, its item `missing`, the member suspended with `endsOn` null, and `loan_lost` emails go to the member and coordinators
+- [ ] T101 [P] [US5] Scenario tests (FR-050, FR-053, FR-055, edge cases) for `POST /api/loans/:loanId/extend` (#34), `PATCH /api/loans/:loanId` (#35), `POST /api/loans/:loanId/mark-lost` (#36) and `POST /api/desk/returns` (#31) in `server/tests/api/us5-loans.test.ts`: extend refused with `high_value`, `overdue`, `suspended`, `not_open`, and 404 for a non-borrower; coordinator due-date change with `invalid_due_date` / `not_open`; manual mark-lost; return after Lost gives `returned` with `returnedLate` true and the item leaves `missing`; an ended suspension reads as null with one `suspension_ended` email; suspended member blocked at `POST /api/desk/checkout` (#30)
+- [ ] T102 [P] [US5] Client tests for page `/loans/:loanId` in `client/src/tests/us5-loan-detail-page.test.tsx`: `extend-button` absent when `canExtend` is false (AC-20) and present when true; `loan-error` shows the refusal reason (AC-22); `loan-due-date` `data-date` updates after extending; `loan-status` `data-status` `overdue`
+
+### Implementation for User Story 5
+
+- [ ] T103 [US5] Implement `POST /api/loans/:loanId/extend` (#34) in `server/src/services/extensions.ts` and `server/src/routes/loans.ts`, in one transaction (DEC-010): window, single extension via data-model.md `loans.extended`, cap from the max-total-days-out setting, overlap + buffer check, refusals for high-value, overdue (data-model.md `loans.status`) and suspended; and compute `canExtend` in `server/src/services/loans.ts` for `GET /api/loans/:loanId` (#33) from the same rule (FR-048–FR-050)
+- [ ] T104 [US5] Implement `PATCH /api/loans/:loanId` (#35) and `POST /api/loans/:loanId/mark-lost` (#36) in `server/src/routes/loans.ts` and `server/src/services/loans.ts`: coordinator due-date change (data-model.md `loans.due_date`, `loans.due_at`), and a shared `markLost(loan)` setting loan `lost`, item `missing`, an open-ended suspension via `server/src/services/suspensions.ts`, and `loan_lost` emails (FR-050, FR-053, FR-054)
+- [ ] T105 [US5] Overdue and Lost applied before `GET /api/loans` (#32), `GET /api/loans/:loanId` (#33), `GET /api/me/loans` (#7) and `GET /api/desk/home` (#27): add reconcile steps in `server/src/services/reconcile.ts` moving loans past data-model.md `loans.due_at` to `overdue` and calling `markLost` at the days-overdue-before-Lost setting (transitions per data-model.md `loans.status`) (FR-051, FR-053)
+- [ ] T106 [US5] Late-return counting on `POST /api/desk/returns` (#31): extend `server/src/services/returns.ts` to set data-model.md `loans.returned_late` when returned after the late-grace setting, start a suspension of the configured length at the configured number of late returns in the rolling window, and accept the return of a `lost` loan (loan `returned`, late; item leaves `missing`) (FR-053, FR-054)
+- [ ] T107 [US5] Suspension end applied before `GET /api/me` (#5), `POST /api/reservations` (#21) and `GET /api/suspensions` (#43): add a reconcile step in `server/src/services/reconcile.ts` ending suspensions whose data-model.md `suspensions.ends_on` has passed, with a `suspension_ended` email (FR-056)
+- [ ] T108 [US5] Reminder emails readable at `GET /api/dev/outbox` (#55): create `server/src/db/schema/03-reminders.sql` (data-model.md `reminder_log.loan_id`, `reminder_log.kind`, `reminder_log.sent_at`, unique pair) and `server/src/services/reminders.ts` (`runReminders(now)` for due tomorrow / due today / overdue day 1, 3, 7, honouring data-model.md `members.notify_due_tomorrow`, coordinators copied from day 7), started by `setInterval` in `server/src/index.ts` (FR-052, DEC-007)
+- [ ] T109 [US5] Extend page `/loans/:loanId` (Loan detail) in `client/src/pages/LoanDetail.tsx` with `extend-button` (only while `canExtend`) and `loan-error`, using `POST /api/loans/:loanId/extend` (#34) (FR-046)
+
+**Checkpoint**: Time-driven loan rules work and are testable with the ageing routes
+
+---
+
+## Phase 8: User Story 6 - Catalog and category management (Priority: P2)
+
+**Goal**: Coordinators add, edit, retire and photograph items, print labels, and manage the two-level category tree (F-11; FR-009, FR-012, FR-014–FR-016)
+
+**Independent Test**: On `/manage/categories` create a category; on `/manage/items/new` create an item; edit it, open its label, and try to retire it with and without an open reservation
+
+### Tests for User Story 6 ⚠️ write first, must fail
+
+- [ ] T110 [P] [US6] AC-31 test for `POST /api/items/:itemId/retire` (#18) in `server/tests/api/ac-31-retire-in-use.test.ts`: an item with a future reservation, or with an open loan, answers 409 `item_in_use` and stays unretired
+- [ ] T111 [P] [US6] Scenario tests (US6 scenario 2, FR-009, FR-014, FR-015) for `GET /api/items` (#15), `POST /api/items` (#16), `PATCH /api/items/:itemId` (#17), `POST /api/items/:itemId/retire` (#18), `POST /api/items/:itemId/photos` (#19) and `DELETE /api/items/:itemId/photos/:photoId` (#20) in `server/tests/api/us6-items.test.ts`: `invalid_item` for each field rule of FR-009; `duplicate_asset_tag`; defaults for loan period and condition; kit part recorded missing and found; retired item hidden from `GET /api/catalog` (#13) and 404 on `GET /api/items/:itemId` (#14) for members but listed for coordinators; `already_retired`; seventh photo `too_many_photos`; `photo_too_large`; a value change across the threshold leaves existing reservations' `highValue` unchanged; 403 for desk and member
+- [ ] T112 [P] [US6] Scenario tests (FR-016) for `POST /api/categories` (#10), `PATCH /api/categories/:categoryId` (#11) and `DELETE /api/categories/:categoryId` (#12) in `server/tests/api/us6-categories.test.ts`: third level answers `too_deep`; `invalid_category`; rename; delete refused with `category_in_use` for a category holding items or children
+- [ ] T113 [P] [US6] Client tests for pages `/manage/items`, `/manage/items/new`, `/manage/items/:itemId/edit` and `/manage/categories` in `client/src/tests/us6-manage-items-pages.test.tsx`: every anchor of those pages in `UI_CONTRACT.md`; kit rows add / remove; `item-form-error` on refusal (AC-31 on retire); `item-print-label-button` opens a printable label; redirect to `/manage/items` after save; `forbidden` for desk volunteers
+
+### Implementation for User Story 6
+
+- [ ] T114 [US6] Implement `GET /api/items` (#15), `POST /api/items` (#16) and `PATCH /api/items/:itemId` (#17) in `server/src/routes/items.ts` and `server/src/services/items.ts`: zod validation of `ItemInput` against data-model.md `items.asset_tag`, `items.name`, `items.category_id`, `items.replacement_value`, `items.loan_period_days`, `items.condition`, `items.tags`, `items.description`, `items.shelf_location` and `item_kit_parts.name` (unique per item) with the tag, description and loan-period ranges of spec FR-009; search over asset tag, name, tags and description; `kitContents` replaces the whole list; existing reservations keep their snapshot (FR-014, FR-015)
+- [ ] T115 [US6] Implement `POST /api/items/:itemId/retire` (#18) in `server/src/routes/items.ts` and `server/src/services/items.ts`: refuse with an open loan or open reservation, set data-model.md `items.retired_at` and `items.status` (FR-012)
+- [ ] T116 [US6] Implement `POST /api/items/:itemId/photos` (#19) and `DELETE /api/items/:itemId/photos/:photoId` (#20) in `server/src/routes/items.ts` using `server/src/lib/uploads.ts`, limits per data-model.md `item_photos` (`item_photos.file_path`)
+- [ ] T117 [P] [US6] Implement `POST /api/categories` (#10), `PATCH /api/categories/:categoryId` (#11) and `DELETE /api/categories/:categoryId` (#12) in `server/src/routes/categories.ts`, depth rule per data-model.md `categories.parent_id` (FR-016)
+- [ ] T118 [P] [US6] Implement page `/manage/items` (Items) in `client/src/pages/ManageItems.tsx` using `GET /api/items` (#15)
+- [ ] T119 [P] [US6] Implement pages `/manage/items/new` and `/manage/items/:itemId/edit` (Item editor) in `client/src/pages/ItemEditor.tsx` using `POST /api/items` (#16), `PATCH /api/items/:itemId` (#17), `POST /api/items/:itemId/retire` (#18), `POST /api/items/:itemId/photos` (#19), `DELETE /api/items/:itemId/photos/:photoId` (#20) and `GET /api/categories` (#9), with a printable barcode label view in `client/src/components/BarcodeLabel.tsx` (FR-015)
+- [ ] T120 [P] [US6] Implement page `/manage/categories` (Categories and tags) in `client/src/pages/ManageCategories.tsx` using `GET /api/categories` (#9), `POST /api/categories` (#10), `PATCH /api/categories/:categoryId` (#11) and `DELETE /api/categories/:categoryId` (#12)
+
+**Checkpoint**: The catalog can be built through the app instead of fixtures
+
+---
+
+## Phase 9: User Story 7 - Member import and roles (Priority: P2)
+
+**Goal**: Admins preview and confirm CSV imports, assign roles and edit settings (F-12; FR-057–FR-061, FR-064)
+
+**Independent Test**: On `/manage/members` preview then confirm a 200-row CSV with one bad email; check the counts and the invitations in the outbox
+
+### Tests for User Story 7 ⚠️ write first, must fail
+
+- [ ] T121 [P] [US7] AC-29 test for `POST /api/members/import/preview` (#41) and `POST /api/members/import/:importId/confirm` (#42) in `server/tests/api/ac-29-import-invalid-email.test.ts`: 200 rows with one invalid email preview as 199 to create and 1 error with its line number; nothing changes before confirm; after confirm 199 members exist with 199 `invitation` emails and `errors` is 1
+- [ ] T122 [P] [US7] AC-30 test for `POST /api/members/import/:importId/confirm` (#42), `POST /api/auth/login` (#1) and `GET /api/desk/home` (#27) in `server/tests/api/ac-30-full-sync-open-loan.test.ts`: a full-sync file omitting a member with an open loan deactivates the account (sign-in refused) while the loan stays open and appears on the overdue list once overdue
+- [ ] T123 [P] [US7] Scenario tests (FR-057, FR-058, FR-061, FR-008) for `POST /api/members/import/preview` (#41), `POST /api/members/import/:importId/confirm` (#42) and `PATCH /api/members/:memberId` (#40) in `server/tests/api/us7-members.test.ts`: `invalid_csv` for a wrong header; `file_too_large` over 2 MB or 5,000 rows; duplicate emails rejected per row; existing member number updates name and email with `email_change_confirmation` to the new address; `status` inactive deactivates; the admin running the import is never deactivated; `already_confirmed`; role change applies to an existing session; `invalid_role`; 403 for coordinators
+- [ ] T124 [P] [US7] Scenario tests (FR-064) for `GET /api/settings` (#46) and `PATCH /api/settings` (#47) in `server/tests/api/us7-settings.test.ts`: defaults equal the PRD Settings table; partial update; `invalid_settings`; a changed horizon, item limit, threshold, opening hours or closed date applies to the next `POST /api/reservations` (#21) and `GET /api/calendar` (#8) and not to existing reservations; 403 for coordinators
+- [ ] T125 [P] [US7] Client tests for pages `/manage/members` and `/manage/settings` in `client/src/tests/us7-admin-pages.test.tsx`: every anchor of those pages in `UI_CONTRACT.md`; preview counts in `data-count` and `import-error-row` (AC-29); `import-done` after confirm; `member-role-select` saves on change; `settings-saved` / `settings-error`; `forbidden` for coordinators
+
+### Implementation for User Story 7
+
+- [ ] T126 [US7] Infrastructure for `POST /api/members/import/preview` (#41): create `server/src/db/schema/04-imports.sql` with data-model.md `member_imports.admin_id`, `member_imports.rows`, `member_imports.counts`, `member_imports.confirmed_at`, `member_imports.created_at`
+- [ ] T127 [US7] Implement `POST /api/members/import/preview` (#41) and `POST /api/members/import/:importId/confirm` (#42) in `server/src/routes/memberImport.ts`, `server/src/services/memberImport.ts` and `server/src/lib/csv.ts`: header and size checks, per-row validation against data-model.md `members.member_number` and `members.email`, preview stored in data-model.md `member_imports.rows` without changing members, confirm once (data-model.md `member_imports.confirmed_at`) creating members with invitations via `issueLink`, updating names and emails, deactivating by status or full sync (data-model.md `members.active`) except the running admin, loans untouched (FR-057–FR-060, DEC-004, DEC-011)
+- [ ] T128 [US7] Implement `PATCH /api/members/:memberId` (#40) in `server/src/routes/members.ts`, value per data-model.md `members.role` (FR-061)
+- [ ] T129 [US7] Implement `GET /api/settings` (#46) and `PATCH /api/settings` (#47) in `server/src/routes/settings.ts` and `server/src/services/settings.ts`, validating every field of the contract's `Settings` and storing per data-model.md `settings.key` / `settings.value` (FR-064)
+- [ ] T130 [P] [US7] Implement page `/manage/members` (Members) in `client/src/pages/ManageMembers.tsx` using `GET /api/members` (#38), `PATCH /api/members/:memberId` (#40), `POST /api/members/import/preview` (#41) and `POST /api/members/import/:importId/confirm` (#42); the chosen file is read as text and sent in JSON (DEC-011)
+- [ ] T131 [P] [US7] Implement page `/manage/settings` (Settings) in `client/src/pages/ManageSettings.tsx` using `GET /api/settings` (#46) and `PATCH /api/settings` (#47)
+
+**Checkpoint**: Real members can be onboarded; quickstart scenario 2 passes
+
+---
+
+## Phase 10: User Story 8 - Suspension management and no-shows (Priority: P3)
+
+**Goal**: Coordinators list, lift and start suspensions; unclaimed reservations become no-shows (F-09; FR-021, FR-056)
+
+**Independent Test**: Suspend a member on `/manage/suspensions`, lift it, and age a reservation with `POST /api/dev/reservations/:reservationId/age` to produce a no-show
+
+### Tests for User Story 8 ⚠️ write first, must fail
+
+- [ ] T132 [P] [US8] AC-10 test for `GET /api/reservations/:reservationId` (#22) and `POST /api/reservations` (#21) in `server/tests/api/ac-10-no-show.test.ts`: a confirmed reservation whose pickup day has closed reads `no_show` with one `reservation_auto_cancelled` email, and another member can reserve the item for those days
+- [ ] T133 [P] [US8] Scenario tests (US8 scenario 2, FR-021, FR-056) for `GET /api/suspensions` (#43), `POST /api/members/:memberId/suspension` (#44) and `POST /api/members/:memberId/suspension/lift` (#45) in `server/tests/api/us8-suspensions.test.ts`: manual suspension with reason and end date + `suspension_started`; `invalid_suspension`; `already_suspended`; lift needs a reason (`reason_required`), emails `suspension_ended`, and the member can reserve again; `not_suspended`; list shows only members suspended now; three no-shows within 60 days count as one late return toward the suspension rule; 403 for desk
+- [ ] T134 [P] [US8] Client tests for page `/manage/suspensions` in `client/src/tests/us8-suspensions-page.test.tsx`: every Suspensions anchor of `UI_CONTRACT.md`, `data-ends-on` a day or `none`, `suspensions-error` on refusal, `forbidden` for desk volunteers
+
+### Implementation for User Story 8
+
+- [ ] T135 [US8] No-shows applied before `GET /api/reservations/:reservationId` (#22), `GET /api/me/loans` (#7), `GET /api/desk/home` (#27) and `POST /api/reservations` (#21): add a reconcile step in `server/src/services/reconcile.ts` moving `confirmed` reservations past closing time on data-model.md `reservations.pickup_date` to `no_show` (data-model.md `reservations.status`) with a `reservation_auto_cancelled` email, and count every three no-shows in 60 days as one late return in the late-return rule of `server/src/services/returns.ts` (FR-021)
+- [ ] T136 [US8] Implement `GET /api/suspensions` (#43), `POST /api/members/:memberId/suspension` (#44) and `POST /api/members/:memberId/suspension/lift` (#45) in `server/src/routes/suspensions.ts` on top of `server/src/services/suspensions.ts` (data-model.md `suspensions.source` `manual`, `suspensions.ends_on`, `suspensions.lift_reason`) (FR-056)
+- [ ] T137 [US8] Implement page `/manage/suspensions` (Suspensions) in `client/src/pages/ManageSuspensions.tsx` using `GET /api/suspensions` (#43), `POST /api/members/:memberId/suspension` (#44), `POST /api/members/:memberId/suspension/lift` (#45) and `GET /api/desk/members/:memberNumber` (#28) to resolve the typed member number
+
+**Checkpoint**: All P0 features of the PRD are complete
+
+---
+
+## Phase 11: User Story 9 - Stock count, maintenance, reports and audit log (Priority: P3; PRD P1 features)
+
+**Goal**: Scan-based stock count with discrepancy report, repair workflow and log, reports with CSV export, read-only audit log (F-13–F-16; FR-066–FR-070)
+
+**Independent Test**: On `/stock-count` start a count, scan all but 3 items, close it, and see the 3 listed with their statuses unchanged
+
+### Tests for User Story 9 ⚠️ write first, must fail
+
+- [ ] T138 [P] [US9] AC-32 test for `POST /api/stock-counts` (#48), `POST /api/stock-counts/:countId/scans` (#49) and `POST /api/stock-counts/:countId/close` (#50) in `server/tests/api/ac-32-stock-count.test.ts`: closing with 3 items unscanned lists exactly those in `notSeen`, and every item's status is unchanged after the close
+- [ ] T139 [P] [US9] Scenario tests (FR-066, FR-067) for `POST /api/stock-counts` (#48), `POST /api/stock-counts/:countId/scans` (#49) and `POST /api/stock-counts/:countId/close` (#50) in `server/tests/api/us9-stock-count.test.ts`: whole inventory, `categoryId` and `shelfPrefix` scopes with `expected` excluding items on loan; second session `session_open`; unknown tag recorded with `known` false and listed in `unknownTags`; `wrongShelf` and `seenOnLoan`; scan or close after close `session_closed`; allowed for desk, 403 for members
+- [ ] T140 [P] [US9] Scenario tests (FR-068) for `POST /api/items/:itemId/repair` (#51), `POST /api/items/:itemId/return-to-service` (#52), `GET /api/items/:itemId/repair-log` (#53) and `POST /api/items/:itemId/repair-log` (#54) in `server/tests/api/us9-maintenance.test.ts`: repair sets `under_repair` and flags reservations in the next 14 days; return to service sets the condition and makes the item available; log entries carry date, who, work, optional cost and parts; 403 for desk
+- [ ] T141 [P] [US9] Scenario tests (FR-069, FR-070, FR-073) for `GET /api/reports/utilization`, `GET /api/reports/overdue-rate`, `GET /api/reports/most-borrowed`, `GET /api/reports/never-borrowed`, `GET /api/reports/no-show-rate` and `GET /api/audit-log` in `server/tests/api/us9-reports-audit.test.ts`: each figure against a known fixture; `?format=csv` answers `text/csv` with the same rows; no report carries member names or emails; one audit entry with actor, time, action and target for each action FR-070 lists; filters by actor, action, target and date; no write route exists; 403 for desk and member
+- [ ] T142 [P] [US9] Client tests for pages `/stock-count`, `/manage/maintenance`, `/manage/reports` and `/manage/audit-log` in `client/src/tests/us9-p1-pages.test.tsx`: start / scan by Enter / close and the four discrepancy lists; under-repair list with repair log and return to service; report tables with a CSV export control; filterable audit list; `forbidden` for the roles the PRD permission table excludes (`/stock-count` open to desk volunteers)
+
+### Implementation for User Story 9
+
+- [ ] T143 [US9] Infrastructure for `/api/stock-counts` (#48–#50), `/api/items/:itemId/repair-log` (#53, #54) and `GET /api/audit-log`: create `server/src/db/schema/05-p1.sql` with data-model.md `stock_count_sessions.scope`, `stock_count_sessions.status`, `stock_count_sessions.started_by`, `stock_count_sessions.closed_at`, `stock_count_scans.session_id`, `stock_count_scans.asset_tag`, `stock_count_scans.scanned_at`; `repair_log.item_id`, `repair_log.note`, `repair_log.entered_by`, `repair_log.created_at`, `repair_log.kind` (plus nullable cost and parts-replaced columns the contract's entry shape needs); `audit_log.actor_id`, `audit_log.at`, `audit_log.action`, `audit_log.target_type`, `audit_log.target_id`, `audit_log.detail`
+- [ ] T144 [US9] Implement `POST /api/stock-counts` (#48), `POST /api/stock-counts/:countId/scans` (#49) and `POST /api/stock-counts/:countId/close` (#50) in `server/src/routes/stockCounts.ts` and `server/src/services/stockCounts.ts`, open to desk, coordinator and admin; one open session; the scanner recorded per scan; close computes the report and changes no item (FR-066, FR-067)
+- [ ] T145 [US9] Implement `POST /api/items/:itemId/repair` (#51), `POST /api/items/:itemId/return-to-service` (#52), `GET /api/items/:itemId/repair-log` (#53) and `POST /api/items/:itemId/repair-log` (#54) in `server/src/routes/maintenance.ts` and `server/src/services/maintenance.ts`, reusing the 14-day flagging of `server/src/services/returns.ts` (FR-068)
+- [ ] T146 [US9] Implement `GET /api/reports/utilization`, `GET /api/reports/overdue-rate`, `GET /api/reports/most-borrowed`, `GET /api/reports/never-borrowed` and `GET /api/reports/no-show-rate` (coordinator; `?format=csv` answers `text/csv` per DEC-011) in `server/src/routes/reports.ts` and `server/src/services/reports.ts`, with no member names or emails in any output (FR-069, FR-073)
+- [ ] T147 [US9] Implement `GET /api/audit-log` (coordinator; filters `actorId`, `action`, `targetType`, `targetId`, `from`, `to`) in `server/src/routes/auditLog.ts` and `server/src/services/audit.ts`, and call `audit.record()` from the services behind `POST /api/desk/checkout` (#30), `POST /api/desk/returns` (#31), `POST /api/loans/:loanId/extend` (#34), `PATCH /api/loans/:loanId` (#35), approve / decline (#25, #26), suspension start / lift (#44, #45 and automatic), item create / edit / retire / status changes (#16, #17, #18, #51, #52), import confirm (#42) and `PATCH /api/settings` (#47); entries older than 3 years are removed by the reconcile pass (FR-070)
+- [ ] T148 [P] [US9] Implement page `/stock-count` (Stock count) in `client/src/pages/StockCount.tsx` using `POST /api/stock-counts` (#48), `POST /api/stock-counts/:countId/scans` (#49) and `POST /api/stock-counts/:countId/close` (#50), with a `nav` entry for desk and above
+- [ ] T149 [P] [US9] Implement page `/manage/maintenance` (Maintenance) in `client/src/pages/Maintenance.tsx` using `GET /api/items?status=under_repair` (#15), `POST /api/items/:itemId/repair` (#51), `POST /api/items/:itemId/return-to-service` (#52) and the repair-log endpoints (#53, #54)
+- [ ] T150 [P] [US9] Implement page `/manage/reports` (Reports) in `client/src/pages/Reports.tsx` using the five `GET /api/reports/*` endpoints of T146, each table with a CSV export link
+- [ ] T151 [P] [US9] Implement page `/manage/audit-log` (Audit log) in `client/src/pages/AuditLog.tsx` using `GET /api/audit-log`
+
+**Checkpoint**: All user stories are functional; the contract test of T022 is fully green
+
+---
+
+## Phase 12: Polish & Cross-Cutting Concerns
+
+**Purpose**: Non-functional requirements and final validation
+
+- [ ] T152 [P] Infrastructure (no endpoint or page; member data behind `GET /api/members` #38): implement `server/src/services/retention.ts` deleting member data 24 months after deactivation unless a loan is still open, run from the reconcile pass, with a test in `server/tests/unit/retention.test.ts` (FR-073)
+- [ ] T153 [P] Infrastructure (no endpoint or page): implement a daily SQLite backup into `server/data/backups/` with the in-process periodic check of `server/src/services/backup.ts` (better-sqlite3 backup API, no extra service), with a test in `server/tests/unit/backup.test.ts` (FR-073, DEC-001)
+- [ ] T154 [P] Phone usability for every page of `UI_CONTRACT.md`: responsive plain CSS in `client/src/styles.css` (single-column layouts, tap-sized controls, scrollable tables) (FR-072)
+- [ ] T155 Infrastructure (no endpoint or page; guards AC-01…AC-34): add `server/tests/contract/ac-coverage.test.ts` asserting a test file named `ac-NN-*.test.ts` exists under `server/tests/api/` for every AC id of `docs/PRD.md` (Constitution IV, SC-009)
+- [ ] T156 Validate all 57 endpoints and every page: run `npm test` (fully green, including `server/tests/contract/api-routes.test.ts`) and the seven scenarios of `specs/001-app/quickstart.md` from a fresh clone (`npm install`, `cp .env.example .env`, `npm run db:fresh`, `npm run dev`), fixing what fails (Constitution IV, V)
+
+---
+
+## Acceptance Criterion → Test Task
+
+| AC | Task | AC | Task | AC | Task | AC | Task |
+|---|---|---|---|---|---|---|---|
+| AC-01 | T027 (+T030) | AC-10 | T132 | AC-19 | T068 | AC-28 | T100 |
+| AC-02 | T039 | AC-11 | T060 | AC-20 | T094 (+T102) | AC-29 | T121 (+T125) |
+| AC-03 | T040 | AC-12 | T061 | AC-21 | T095 | AC-30 | T122 |
+| AC-04 | T041 | AC-13 | T062 | AC-22 | T096 (+T102) | AC-31 | T110 (+T113) |
+| AC-05 | T042 (+T047) | AC-14 | T063 | AC-23 | T097 | AC-32 | T138 |
+| AC-06 | T043 | AC-15 | T064 | AC-24 | T098 | AC-33 | T070 (+T072) |
+| AC-07 | T085 | AC-16 | T065 | AC-25 | T099 | AC-34 | T028 |
+| AC-08 | T086 | AC-17 | T066 | AC-26 | T044 (+T047) | | |
+| AC-09 | T087 | AC-18 | T067 | AC-27 | T069 | | |
+
+Acceptance scenarios of spec.md without an AC id: US1 → T029; US2 → T045; US4 → T088; US6 → T111; US8 → T133.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: no dependencies
+- **Foundational (Phase 2)**: depends on Setup; blocks every story
+- **User stories (Phases 3–11)**: each depends on Foundational only for its tests, because the test factories of T021 insert members, items, reservations and loans directly
+- **Polish (Phase 12)**: after the stories to be shipped; T156 after everything
+
+### User Story Dependencies
+
+- **US1 (P1)**: Foundational only
+- **US2 (P1)**: Foundational only (items come from factories until US6)
+- **US3 (P1)**: Foundational; uses T048 (availability) and T055 (loan serializer) of US2
+- **US4 (P2)**: US2 (T053 reservation creation) and, for the checkout assertion of T088, US3
+- **US5 (P2)**: US3 (T074 returns, T076 loan routes, T084 loan page)
+- **US6 (P2)**: Foundational; T051 of US2 for the `Item` serializer
+- **US7 (P2)**: US1 (T031 `issueLink`); T078 of US3 for the members router
+- **US8 (P3)**: US2 (reservations); the no-show count hooks into T106 of US5
+- **US9 (P3)**: US3 (T074) and US6 (T114); T147 touches the services of US3–US8
+
+Suggested order: US1 → US2 → US3 → US4 → US5 → US6 → US7 → US8 → US9. US6 and US7 can run alongside US4/US5 with a second developer.
+
+### Within Each User Story
+
+- Tests first, failing; then services, then routes, then pages
+- Reconcile steps (T092, T105, T107, T135) and edits of `server/src/routes/loans.ts`, `server/src/routes/items.ts`, `server/src/services/returns.ts` are sequential: same files
+
+### Parallel Opportunities
+
+- Phase 1: T002–T005 together after T001
+- Phase 2: T007, T008, T010, T011 together; then T019, T021–T024, T026 together
+- Every story: all test tasks are [P] (one file each); all page tasks are [P] (one file each)
+- With staff: after US3, US4 + US5 on one track and US6 + US7 on another
+
+---
+
+## Parallel Example: User Story 3
+
+```bash
+# All US3 tests together (one file each):
+Task: "AC-11 test for POST /api/desk/checkout in server/tests/api/ac-11-checkout-reserved.test.ts"
+Task: "AC-15 test for POST /api/desk/checkout in server/tests/api/ac-15-concurrent-checkout.test.ts"
+Task: "AC-17 test for POST /api/desk/returns in server/tests/api/ac-17-return-good.test.ts"
+Task: "Client tests for /desk, /desk/checkout, /desk/return, /desk/members in client/src/tests/us3-desk-pages.test.tsx"
+
+# After T073–T079, all US3 pages together:
+Task: "Page /desk in client/src/pages/DeskHome.tsx"
+Task: "Page /desk/checkout in client/src/pages/DeskCheckout.tsx"
+Task: "Page /desk/return in client/src/pages/DeskReturn.tsx"
+Task: "Page /desk/members in client/src/pages/DeskMembers.tsx"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First
+
+1. Phases 1–2, then US1 (Phase 3): the seeded admin signs in — first demoable increment
+2. US2 + US3 complete the P1 lending loop (reserve → check out → return); validate with quickstart scenarios 1, 3, 4 using factory or API-created data
+3. Before real use, US4 must be in place before any item at or above the high-value threshold is catalogued: until T090–T092, a high-value reservation stays `pending_approval` with no way to approve it
+
+### Incremental Delivery
+
+US4 → US5 (rules over time) → US6 + US7 (catalog and members through the UI, making the app self-sufficient) → US8 → US9 (PRD P1 features) → Polish. Each story ends at a checkpoint where its own tests pass and earlier stories still do.
+
+---
+
+## Assumptions and Open Points (recorded for this unattended run)
+
+- **Desk session (AC-34)**: the 30-minute idle rule applies to sessions of members whose role is `desk` (research R4); coordinator and admin sessions follow the 14-day rule.
+- **High-value initial status**: `POST /api/reservations` already answers `pending_approval` for high-value items in US2 (T053) so that no high-value reservation is ever auto-confirmed; the purpose note, approvals and timeout arrive with US4.
+- **Email change**: the contract has no endpoint that consumes an email-change token, so T127 sends `email_change_confirmation` to the new address as a notice with `link` null and applies the change at confirm; data-model.md `auth_tokens.kind` `email_change` stays unused unless the contract gains a route.
+- **Stock-count resolution**: "mark Missing" for an item with no open loan has no route in `_contracts/api-routes.json` (`ItemInput` carries no status). T148 resolves lines with the existing actions (shelf fix via `PATCH /api/items/:itemId`, unrecorded return via `POST /api/desk/returns`); marking Missing is left unbuilt rather than inventing a route (Constitution I, III) and needs a contract decision.
+- **Settings "email templates"**: listed on the PRD's Settings page row but absent from the contract's `Settings` type and from `UI_CONTRACT.md`; not built.
+- **P1 routes**: report and audit routes are named in T146/T147 under `/api/reports` and `/api/audit-log`, as the contract notes allow; P1 page anchors are free.
+- **Photo files**: served at `GET /uploads/:fileName` outside `/api` (research R4a); the contract fixes only the `url` field, not its path.
+- **Repair log columns**: data-model.md lists `repair_log.note` / `repair_log.kind`; the contract's entry shape also needs cost and parts replaced, so T143 adds nullable columns for them.
+
+## Notes
+
+- Every test names its AC or FR in its title (Constitution IV)
+- No task edits `docs/PRD.md`, `docs/DESIGN.md`, `_contracts/api-routes.json` or `UI_CONTRACT.md`
+- Commit after each task or logical group; stop at any checkpoint to validate the story on its own
+
+```

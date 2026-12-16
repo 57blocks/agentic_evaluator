@@ -1,0 +1,1490 @@
+```file:specs/001-app/contracts/api-routes.json
+{
+  "notes": [
+    "All bodies are JSON. Timestamps are ISO 8601 strings in UTC.",
+    "auth: public = no session needed; member = any signed-in active member; organizer = a signed-in organizer.",
+    "Errors follow DEC-008: { error: { code, message } }. errorCodes lists the codes a client relies on.",
+    "Member = { id: string; email: string; displayName: string | null; role: \"member\" | \"organizer\"; active: boolean; notifyNewMeetings: boolean }",
+    "MeetingSummary = { id: string; bookTitle: string; author: string | null; startsAt: string; durationMinutes: number; neighbourhood: string; capacity: number; goingCount: number; seatsLeft: number; waitlistCount: number; status: \"draft\" | \"published\" | \"cancelled\" | \"past\"; signupOpensAt: string | null; signupClosesAt: string; myStatus: \"going\" | \"waitlisted\" | null; myWaitlistPosition: number | null }",
+    "MeetingDetail = MeetingSummary & { address: string | null; hostId: string; hostName: string | null; hostNote: string | null; attendees: { memberId: string; firstName: string }[] | null }. address and attendees are null unless the caller is going to the meeting or is an organizer.",
+    "MeetingInput = { bookTitle: string; author?: string | null; startsAt: string; durationMinutes?: number; neighbourhood: string; address: string; capacity: number; hostId: string; hostNote?: string | null; signupOpensAt?: string | null; signupClosesAt?: string }"
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/request-link",
+      "auth": "public",
+      "prdJustification": "F-1; AC-1. Answers the same whether or not the email is invited.",
+      "requestSchema": "{ email: string }",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "400": ["invalid_email"], "429": ["too_many_links"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/verify",
+      "auth": "public",
+      "prdJustification": "F-1; AC-2. Starts the session (sets the cookie).",
+      "requestSchema": "{ token: string }",
+      "responseSchema": "{ member: Member }",
+      "errorCodes": { "400": ["invalid_token"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/logout",
+      "auth": "member",
+      "prdJustification": "F-1",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me",
+      "auth": "member",
+      "prdJustification": "Profile page; who is signed in",
+      "requestSchema": "none",
+      "responseSchema": "Member"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/me",
+      "auth": "member",
+      "prdJustification": "Profile page: display name (2-40 characters), notification preference; AC-19",
+      "requestSchema": "{ displayName?: string; notifyNewMeetings?: boolean }",
+      "responseSchema": "Member",
+      "errorCodes": { "400": ["invalid_display_name"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me/meetings",
+      "auth": "member",
+      "prdJustification": "My meetings page; F-9",
+      "requestSchema": "none",
+      "responseSchema": "{ upcoming: MeetingSummary[]; past: { meetingId: string; bookTitle: string; startsAt: string; outcome: \"attended\" | \"missed\" | \"cancelled\" }[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings",
+      "auth": "member",
+      "prdJustification": "Upcoming meetings page: published meetings that have not ended, soonest first. With ?scope=all an organizer gets every meeting in every status.",
+      "requestSchema": "query: scope?: \"all\"",
+      "responseSchema": "{ meetings: MeetingSummary[] }",
+      "errorCodes": { "403": ["organizer_only"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings",
+      "auth": "organizer",
+      "prdJustification": "F-5. Creates a draft.",
+      "requestSchema": "MeetingInput",
+      "responseSchema": "MeetingDetail (201)",
+      "errorCodes": { "400": ["invalid_meeting"], "403": ["organizer_only"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId",
+      "auth": "member",
+      "prdJustification": "Meeting detail page; AC-14. A draft answers 404 to a member who is not an organizer.",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/meetings/:meetingId",
+      "auth": "organizer",
+      "prdJustification": "F-5; AC-11, AC-12, AC-13",
+      "requestSchema": "Partial<MeetingInput>",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "400": ["invalid_meeting"], "409": ["capacity_below_going", "meeting_cancelled"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/publish",
+      "auth": "organizer",
+      "prdJustification": "F-5; AC-3",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "409": ["not_a_draft"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/cancel",
+      "auth": "organizer",
+      "prdJustification": "F-5: cancel a meeting",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "409": ["meeting_cancelled"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/signup",
+      "auth": "member",
+      "prdJustification": "F-3; AC-4, AC-5, AC-6, AC-15",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"going\" }",
+      "errorCodes": { "409": ["full", "overlap", "signup_closed", "signup_not_open", "already_going", "not_published"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/signup",
+      "auth": "member",
+      "prdJustification": "F-3: cancel my seat; AC-8, AC-9",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"cancelled\"; late: boolean }",
+      "errorCodes": { "409": ["not_going", "meeting_started"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/waitlist",
+      "auth": "member",
+      "prdJustification": "F-4; AC-7",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"waitlisted\"; position: number }",
+      "errorCodes": { "409": ["not_full", "signup_closed", "already_going", "already_waitlisted", "not_published"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/waitlist",
+      "auth": "member",
+      "prdJustification": "F-4: leave the waitlist",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "409": ["not_waitlisted"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId/attendees",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: going list, waitlist in order",
+      "requestSchema": "none",
+      "responseSchema": "{ going: { memberId: string; displayName: string | null; attended: boolean; flagged: boolean }[]; waitlist: { memberId: string; displayName: string | null; position: number }[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/attendees",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: add a member manually",
+      "requestSchema": "{ memberId: string }",
+      "responseSchema": "{ memberId: string; status: \"going\" } (201)",
+      "errorCodes": { "409": ["full", "already_going"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/attendees/:memberId",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: remove a member",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/meetings/:meetingId/attendees/:memberId/attendance",
+      "auth": "organizer, and whoever else the PRD lets tick attendance",
+      "prdJustification": "F-6 check-in; AC-16",
+      "requestSchema": "{ attended: boolean }",
+      "responseSchema": "{ memberId: string; attended: boolean }",
+      "errorCodes": { "409": ["outside_checkin_window", "not_going"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId/calendar.ics",
+      "auth": "member",
+      "prdJustification": "F-10 (P1)",
+      "requestSchema": "none",
+      "responseSchema": "text/calendar"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/members",
+      "auth": "organizer",
+      "prdJustification": "Members page: role and attendance counts, flag",
+      "requestSchema": "none",
+      "responseSchema": "{ members: (Member & { attendedCount: number; missedCount: number; lateCancellationCount: number; flagged: boolean })[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/members/invitations",
+      "auth": "organizer",
+      "prdJustification": "F-8: invite by email. An email that is already a member is returned as it is, without a second invitation.",
+      "requestSchema": "{ emails: string[] }",
+      "responseSchema": "{ invited: Member[] } (201)",
+      "errorCodes": { "400": ["invalid_email"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/members/:memberId",
+      "auth": "organizer",
+      "prdJustification": "F-8: change role, deactivate or reactivate; AC-17, AC-18",
+      "requestSchema": "{ role?: \"member\" | \"organizer\"; active?: boolean }",
+      "responseSchema": "Member",
+      "errorCodes": { "409": ["last_organizer"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dev/outbox",
+      "auth": "public",
+      "prdJustification": "DEC-005. Not in production. Oldest first; ?to= filters by recipient.",
+      "requestSchema": "query: to?: string",
+      "responseSchema": "{ emails: { id: string; to: string; type: \"invitation\" | \"sign_in_link\" | \"meeting_published\" | \"signed_up\" | \"waitlisted\" | \"promoted\" | \"reminder\" | \"meeting_changed\" | \"meeting_cancelled\" | \"removed\"; meetingId: string | null; link: string | null; createdAt: string }[] }"
+    }
+  ]
+}
+
+```
+
+```file:specs/001-app/contracts/api.md
+# API Contract: Pagegather
+
+The API is `_contracts/api-routes.json`. It is fixed. `api-routes.json` in this
+directory is a byte-for-byte copy of it and is the source for paths, methods, auth,
+request fields, response fields and error codes. If this file and that one ever
+disagree, `api-routes.json` is right.
+
+This file repeats each of the 25 endpoints in the same order and adds only behaviour:
+what the endpoint does, the order in which refusals are checked, and which emails are
+queued. Types `Member`, `MeetingSummary`, `MeetingDetail` and `MeetingInput` are those
+of the contract's `notes`.
+
+## Rules for every endpoint
+
+- Bodies are JSON; timestamps are ISO 8601 UTC strings.
+- Success is 200 unless the contract says 201.
+- Refusals are `{ "error": { "code": string, "message": string } }` (DEC-008).
+- `auth: member`: no valid session, or the member is deactivated → 401 `unauthenticated`.
+- `auth: organizer`: 401 as above; signed in but not an organizer → 403 `organizer_only`.
+- Unknown `:meetingId` or `:memberId` → 404 `not_found`. A draft is unknown to a
+  non-organizer.
+- Malformed body or parameter → 400 with the endpoint's listed 400 code, or
+  `invalid_request` where it lists none.
+- Checks run in this order: 401, 403, 400, 404, then the 409 codes in the order given
+  for the endpoint.
+- `unauthenticated` and `invalid_request` are the only codes not named in the contract
+  (research R-16); clients rely on the status for them. Where a general refusal reuses
+  a contract code on an endpoint that does not list it (`organizer_only`, `not_found`,
+  and `not_published` on endpoint 18), clients likewise rely on the status.
+- "now" is the server clock at the time of the request (DEC-007).
+
+## Auth
+
+### 1. POST `/api/auth/request-link` — public
+
+Request `{ email: string }` → `{ ok: true }`. Errors: 400 `invalid_email`, 429 `too_many_links`.
+
+- Email is trimmed and lower-cased; not an email address → `invalid_email`.
+- 5 requests for this email in the last hour already → `too_many_links`, for any email.
+- If the email belongs to an active member: create a token (15 minutes, single use,
+  stored hashed) and queue `sign_in_link` with `<APP_URL>/auth/verify?token=<token>`.
+- Otherwise (never invited, or deactivated) send nothing. The answer is the same
+  `{ ok: true }` (AC-1).
+
+### 2. POST `/api/auth/verify` — public
+
+Request `{ token: string }` → `{ member: Member }`. Errors: 400 `invalid_token`.
+
+- Missing, unknown, expired (AC-2), already used, or belonging to a deactivated member →
+  `invalid_token`.
+- Otherwise mark the token used, create a 60-day session and set the cookie
+  `pg_session` (HttpOnly, SameSite=Lax, Path=/, Max-Age 60 days; `Secure` only in
+  production) (DEC-003).
+
+### 3. POST `/api/auth/logout` — member
+
+No body → `{ ok: true }`. Deletes the session and clears the cookie.
+
+## Me
+
+### 4. GET `/api/me` — member
+
+→ `Member` (the caller).
+
+### 5. PATCH `/api/me` — member
+
+Request `{ displayName?: string; notifyNewMeetings?: boolean }` → `Member`. Errors: 400 `invalid_display_name`.
+
+- `displayName` is trimmed; not a string of 2–40 characters → `invalid_display_name`,
+  and nothing is changed.
+- `notifyNewMeetings` not a boolean → 400 `invalid_request`.
+- Only the fields present are changed.
+
+### 6. GET `/api/me/meetings` — member
+
+→ `{ upcoming: MeetingSummary[]; past: { meetingId, bookTitle, startsAt, outcome }[] }`.
+
+- `upcoming`: published meetings that have not ended where the caller is going or
+  waitlisted, soonest first.
+- `past`: meetings with status `past` where the caller held a seat and an outcome is
+  known: `attended`, `missed` or `cancelled` (definitions in `data-model.md`), most
+  recent first. One entry per meeting; if the caller has several rows for a meeting, the
+  latest one that held a seat decides.
+
+## Meetings
+
+### 7. GET `/api/meetings` — member
+
+Query `scope?: "all"` → `{ meetings: MeetingSummary[] }`. Errors: 403 `organizer_only`.
+
+- Without `scope`: published meetings whose end has not passed, soonest first.
+- `scope=all`: every meeting in every status, soonest first; a non-organizer →
+  `organizer_only`.
+- Any other `scope` value → 400 `invalid_request`.
+- `myStatus` and `myWaitlistPosition` are the caller's.
+
+### 8. POST `/api/meetings` — organizer
+
+Request `MeetingInput` → `MeetingDetail` with 201. Errors: 400 `invalid_meeting`, 403 `organizer_only`.
+
+- Creates a draft. No email, no seat.
+- `invalid_meeting` when: `bookTitle` empty or over 120; `author` over 80; `startsAt`
+  not a timestamp or not in the future; `durationMinutes` not a positive integer;
+  `neighbourhood` or `address` empty; `capacity` not an integer 2–40; `hostId` not an
+  active member; `hostNote` over 500; `signupClosesAt` after `startsAt`;
+  `signupOpensAt` not before `signupClosesAt`. The message names the field.
+- Defaults: `durationMinutes` 120; `signupOpensAt` null (open from publication);
+  `signupClosesAt` `startsAt` − 24 hours.
+
+### 9. GET `/api/meetings/:meetingId` — member
+
+→ `MeetingDetail`. Errors: 404 `not_found`.
+
+- A draft answers `not_found` to a non-organizer. Cancelled and past meetings are
+  visible.
+- `address` and `attendees` are null unless the caller is going or is an organizer
+  (AC-14). `attendees` lists every going member (the caller and host included) as
+  `{ memberId, firstName }`, in the order seated.
+
+### 10. PATCH `/api/meetings/:meetingId` — organizer
+
+Request `Partial<MeetingInput>` → `MeetingDetail`. Errors: 400 `invalid_meeting`, 409 `capacity_below_going`, `meeting_cancelled`.
+
+- Order: `meeting_cancelled` (the meeting is cancelled) → `invalid_meeting` →
+  `capacity_below_going`.
+- The fields present are merged over the stored meeting and the result is validated as
+  in endpoint 8; `startsAt` must be in the future only when it is changed.
+- `capacity` below the going count → `capacity_below_going` (AC-12).
+- On a published meeting:
+  - `capacity` raised → the waitlist is promoted in order into the new seats, each
+    promoted member gets `promoted` (AC-11); this promotion is not limited by the
+    24-hour cut-off.
+  - `startsAt` or `address` changed → one `meeting_changed` to each going and each
+    waitlisted member (AC-13).
+  - `hostId` changed → the new host is seated if not already going (a waitlist entry
+    becomes the seat); with no seat left → `invalid_meeting`. The former host keeps a
+    seat.
+- On a draft nothing is emailed and nobody is seated.
+
+### 11. POST `/api/meetings/:meetingId/publish` — organizer
+
+No body → `MeetingDetail`. Errors: 409 `not_a_draft`.
+
+- Status becomes `published`; the host is seated (AC-3: capacity 10 → `seatsLeft` 9).
+- `meeting_published` is queued to every active member who has not opted out (AC-19).
+  The host gets no separate `signed_up`.
+
+### 12. POST `/api/meetings/:meetingId/cancel` — organizer
+
+No body → `MeetingDetail`. Errors: 409 `meeting_cancelled`.
+
+- Already cancelled → `meeting_cancelled`.
+- Status becomes `cancelled`. If it was published, `meeting_cancelled` is queued to each
+  going and each waitlisted member. All live sign-ups end. It cannot be reopened.
+
+## Seats
+
+### 13. POST `/api/meetings/:meetingId/signup` — member
+
+No body → `{ status: "going" }`. Errors: 409 `full`, `overlap`, `signup_closed`, `signup_not_open`, `already_going`, `not_published`.
+
+Order of checks:
+
+1. `not_published`: status is not `published` (draft seen by an organizer, cancelled, past).
+2. `already_going`.
+3. `signup_not_open`: now is before `signupOpensAt`.
+4. `signup_closed`: now is at or after `signupClosesAt`. The message tells the member to
+   contact an organizer (AC-15).
+5. `overlap`: the caller is going to another published meeting that overlaps (AC-5).
+6. `full`: no seat left (AC-6). The caller may then join the waitlist.
+
+On success the caller is going (a waitlist entry of theirs becomes the seat) and
+`signed_up` is queued (AC-4). The count, the write and the email are one transaction
+(DEC-009).
+
+### 14. DELETE `/api/meetings/:meetingId/signup` — member
+
+No body → `{ status: "cancelled"; late: boolean }`. Errors: 409 `not_going`, `meeting_started`.
+
+- Order: `not_going` → `meeting_started` (now is at or after `startsAt`).
+- `late` is true when now is at or after `signupClosesAt`; it is recorded on the seat.
+- The seat is freed. If now is before `startsAt` − 24 hours, the first eligible
+  waitlisted member is promoted and gets `promoted` (AC-8); later the seat stays empty
+  and the waitlist is unchanged (AC-9). A waitlisted member who is going to an
+  overlapping meeting is skipped and keeps their place (AC-10).
+
+### 15. POST `/api/meetings/:meetingId/waitlist` — member
+
+No body → `{ status: "waitlisted"; position: number }`. Errors: 409 `not_full`, `signup_closed`, `already_going`, `already_waitlisted`, `not_published`.
+
+- Order: `not_published` → `already_going` → `already_waitlisted` → `signup_closed`
+  (now is outside the sign-up window, before it opens or after it closes) → `not_full`
+  (a seat is left; sign up instead).
+- On success the caller is last on the waitlist; `position` counts from 1 (AC-7);
+  `waitlisted` is queued.
+
+### 16. DELETE `/api/meetings/:meetingId/waitlist` — member
+
+No body → `{ ok: true }`. Errors: 409 `not_waitlisted`. Allowed at any time; the
+positions of those behind move up.
+
+## Attendees (organizer screens)
+
+### 17. GET `/api/meetings/:meetingId/attendees` — organizer
+
+→ `{ going: { memberId, displayName, attended, flagged }[]; waitlist: { memberId, displayName, position }[] }`.
+
+- `going` in the order seated; `waitlist` in waitlist order with `position` from 1.
+- `flagged`: 3 or more missed or late cancellations in the member's last 10 sign-ups.
+
+### 18. POST `/api/meetings/:meetingId/attendees` — organizer
+
+Request `{ memberId: string }` → `{ memberId: string; status: "going" }` with 201. Errors: 409 `full`, `already_going`.
+
+- `memberId` missing → 400 `invalid_request`; not an active member → 404 `not_found`.
+- Order: `already_going` → `full`.
+- No other rule applies: not the sign-up window, not overlap (PRD). A waitlist entry of
+  the member becomes the seat. `signed_up` is queued to the member.
+- A draft or cancelled meeting has no seats: it answers 409 `not_published`, the code
+  the contract uses for that situation on endpoints 13 and 15. It is not in this
+  endpoint's list, so the client relies only on the status here.
+
+### 19. DELETE `/api/meetings/:meetingId/attendees/:memberId` — organizer
+
+No body → `{ ok: true }`. Errors: 404 `not_found`.
+
+- The member is neither going nor waitlisted on this meeting → `not_found`.
+- The entry ends, `removed` is queued to the member, and it is not a late cancellation.
+- A freed seat follows the normal promotion rule of endpoint 14.
+
+### 20. PUT `/api/meetings/:meetingId/attendees/:memberId/attendance` — organizer, and the meeting's host
+
+Request `{ attended: boolean }` → `{ memberId: string; attended: boolean }`. Errors: 409 `outside_checkin_window`, `not_going`.
+
+- Allowed for any organizer and for the member who is the meeting's host (PRD
+  Attendance). Any other member → 403 `organizer_only`.
+- `attended` not a boolean → 400 `invalid_request`.
+- Order: `outside_checkin_window` (meeting not published, or now is not between
+  `startsAt` − 1 hour and end + 24 hours) → `not_going` (the member has no seat).
+- Setting the same value again succeeds. After the window closes, a going member who is
+  not ticked counts as Missed (AC-16).
+
+### 21. GET `/api/meetings/:meetingId/calendar.ics` — member
+
+→ `text/calendar`.
+
+- Same visibility as endpoint 9 (404 `not_found` for a draft seen by a non-organizer).
+- One event: title, start, duration, place. The place is the full address only when
+  the caller may see it, otherwise the neighbourhood.
+
+## Members
+
+### 22. GET `/api/members` — organizer
+
+→ `{ members: (Member & { attendedCount, missedCount, lateCancellationCount, flagged })[] }`.
+
+Every member, active or not, ordered by display name then email.
+
+### 23. POST `/api/members/invitations` — organizer
+
+Request `{ emails: string[] }` → `{ invited: Member[] }` with 201. Errors: 400 `invalid_email`.
+
+- `emails` missing, empty, or containing anything that is not an email address →
+  `invalid_email`; nobody is invited.
+- Emails are trimmed and lower-cased; duplicates count once.
+- New email → a member row (role `member`, active, no display name) and one
+  `invitation`. An email that is already a member is returned as it is, with no second
+  invitation and no change.
+- `invited` holds one `Member` per distinct email, in the order given.
+
+### 24. PATCH `/api/members/:memberId` — organizer
+
+Request `{ role?: "member" | "organizer"; active?: boolean }` → `Member`. Errors: 409 `last_organizer`.
+
+- Bad `role` or `active` → 400 `invalid_request`.
+- `last_organizer`: the change would leave no active organizer (demoting or
+  deactivating the only one, including oneself) (AC-18).
+- `active: false` (AC-17), in one transaction: each going seat on a meeting that has
+  not started ends and the waitlist is promoted under the normal rule; each waitlist
+  entry ends; the member's sessions and unused tokens are deleted. History is kept.
+- `active: true`: the member can sign in again; nothing else is restored.
+
+## Development
+
+### 25. GET `/api/dev/outbox` — public
+
+Query `to?: string` → `{ emails: { id, to, type, meetingId, link, createdAt }[] }`.
+
+- Oldest first. `to` filters by recipient (compared lower-cased).
+- Not mounted when `NODE_ENV` is `production`; there the path answers 404 (DEC-005).
+
+```
+
+```file:specs/001-app/contracts/ui.md
+# UI Contract: Pagegather
+
+The routes and `data-testid` anchors are `UI_CONTRACT.md` at the repository root. It is
+fixed and is not repeated here: every anchor in it is rendered under the name and on
+the element type it gives, and none is renamed or dropped. This file adds what the
+client needs to build them: the endpoints each page calls, when the conditional anchors
+render, and the anchors this plan adds (which `UI_CONTRACT.md` allows).
+
+Endpoint numbers refer to [api.md](./api.md).
+
+## All pages
+
+- On load the client calls `GET /api/me` (4). A 401 on any page except `/sign-in` and
+  `/auth/verify` sends the visitor to `/sign-in`.
+- Signed-in pages share a layout with `nav-my-meetings-link`, `nav-profile-link` and,
+  for organizers, `nav-members-link`.
+- A refused action shows the sentence for its `error.code` in the page's error anchor.
+- Times are shown in the club time zone (research R-18).
+- `/members`, `/meetings/new`, `/meetings/:meetingId/edit` and
+  `/meetings/:meetingId/attendees` render only `forbidden` (inside the layout) for a
+  non-organizer, decided from `Member.role` before any organizer endpoint is called.
+
+## Pages
+
+| Route | Endpoints | Notes |
+|---|---|---|
+| `/sign-in` | 1 | `signin-confirmation` is shown after any 200, identical for every email (AC-1). 400 and 429 show a message in an added anchor `signin-error`. |
+| `/auth/verify?token=…` | 2 | Posts the token once on load. Success → `/`. Any error, or no token → `verify-error` with a link to `/sign-in` (AC-2). |
+| `/` | 7 | `meeting-list` with `meeting-card`s, or `meetings-empty`. `meeting-card-seats` shows the number left, or the "full, waitlist open" text when `seatsLeft` is 0. `meeting-card-status` `data-status` is `myStatus` or `none`. `new-meeting-button` for organizers. |
+| `/meetings/:meetingId` | 9, 13, 14, 15, 16, 20, 21 | Render rules below. After every action the meeting is fetched again. |
+| `/my-meetings` | 6 | `my-upcoming-item` per `upcoming` entry (`data-status` = `myStatus`), `my-past-item` per `past` entry (`data-outcome`), `my-meetings-empty` when both are empty. |
+| `/meetings/new` | 22, 8, 11 | Host options from 22. Save → 8. Publish → 8 then 11. Then go to the detail page. |
+| `/meetings/:meetingId/edit` | 9, 22, 10, 11, 12 | Form filled from 9. Save → 10. Publish (draft only) → 10 then 11. `meeting-cancel-button` (published only) → 12. Then go to the detail page. |
+| `/meetings/:meetingId/attendees` | 17, 22, 18, 19, 20 | `add-attendee-select` lists active members who are not going. `attendance-toggle` reflects `attended` and calls 20; `remove-attendee-button` calls 19; refusals show in `attendees-error`. |
+| `/members` | 22, 23, 24 | `invite-emails-input` is split on commas and line breaks, blanks dropped, and sent to 23. `member-role-button` sends the other role to 24; `member-deactivate-button` sends `active: false`. Refusals (`last_organizer`, `invalid_email`) show in `members-error`. |
+| `/profile` | 4, 5 | Save → 5; `profile-saved` on success, `profile-error` on refusal (cleared on the next save). |
+
+## Meeting detail render rules
+
+Computed from `MeetingDetail` and the browser clock; the server decides in the end and
+a refusal shows in `meeting-error`.
+
+| Anchor | Rendered when |
+|---|---|
+| `meeting-address` | `address` is not null |
+| `attendee-name` | one per entry of `attendees` when it is not null |
+| `meeting-my-status` | always; `data-status` = `myStatus` or `none` |
+| `signup-button` | status `published`, `myStatus` is not `going`, `seatsLeft` > 0, and now is inside the sign-up window |
+| `cancel-signup-button` | `myStatus` is `going` and the meeting has not started |
+| `join-waitlist-button` | status `published`, `seatsLeft` is 0 and `myStatus` is null |
+| `leave-waitlist-button` | `myStatus` is `waitlisted` |
+| `waitlist-position` | `myStatus` is `waitlisted`; text contains `myWaitlistPosition` |
+| `manage-attendees-link`, `edit-meeting-link` | the viewer is an organizer |
+| `meeting-error` | the last action was refused; `signup_closed` tells the member to contact an organizer (AC-15); `full` says the meeting is full and the waitlist is open (AC-6) |
+
+## Meeting form rules
+
+- `meeting-form-starts-at-input` and `meeting-form-signup-closes-input` hold club-zone
+  wall time and are converted to UTC when sent.
+- Empty `meeting-form-duration-input` → `durationMinutes` omitted (default 120).
+- Empty `meeting-form-signup-closes-input` → on create the field is omitted (server
+  default); on edit the client sends `startsAt` − 24 hours.
+- `meeting-form-publish-button` is rendered for a new meeting and for a draft.
+- 400 and 409 answers show in `meeting-form-error`.
+
+## Added anchors
+
+Additions only; nothing in `UI_CONTRACT.md` depends on them.
+
+| Anchor | Page | Purpose |
+|---|---|---|
+| `signin-error` | `/sign-in` | invalid email or too many links |
+| `set-name-prompt` | `/` | shown to a member with no display name; links to `/profile` (PRD: display name set on first sign-in) |
+| `add-to-calendar-link` | meeting detail | link to endpoint 21 (F-10) |
+| `meeting-host-note` | meeting detail | the host note (PRD Pages) |
+| `meeting-starts-at` | meeting detail | date and time in the club zone |
+| `host-attendance-toggle` | meeting detail | checkbox beside each `attendee-name`, with `data-member-id`; rendered for the meeting's host when not an organizer, inside the check-in window; calls 20 (research R-19) |
+| `meeting-form-signup-opens-input` | meeting form | optional "sign-up opens" (`datetime-local`); empty means on publish |
+| `member-reactivate-button` | `/members` | inside the row of a deactivated member; sends `active: true` |
+| `member-counts` | `/members` | attended, missed and late-cancellation counts in the row |
+| `signout-button` | layout | calls endpoint 3, then goes to `/sign-in` |
+
+```
+
+```file:specs/001-app/data-model.md
+# Data Model: Pagegather
+
+Phase 1 of [plan.md](./plan.md). SQLite, one file (DEC-001). Ids are UUID strings.
+Instants are UTC ISO 8601 text with milliseconds (`2026-12-10T18:30:00.000Z`), which
+sorts correctly as text (DEC-007). Booleans are `0`/`1` integers.
+
+Seven tables: `members`, `sessions`, `login_tokens`, `link_requests`, `meetings`,
+`signups`, `outbox`. Each traces to the PRD or a DEC as noted.
+
+## members (PRD Members, Roles; DEC-004)
+
+| Column | Type | Rules |
+|---|---|---|
+| id | text PK | |
+| email | text, unique | stored trimmed and lower-cased; a row exists once the email is invited |
+| display_name | text, null | null until the member sets it; 2–40 characters after trimming |
+| role | text | `member` or `organizer` |
+| active | integer | default 1; 0 = deactivated |
+| notify_new_meetings | integer | default 1; 0 = opted out of "new meeting published" |
+| created_at | text | |
+
+- Maps to the contract's `Member`.
+- Seed (DEC-004): when the table is empty, insert `SEED_ORGANIZER_EMAIL` (default
+  `organizer@pagegather.test`), display name `Olive Organizer`, role `organizer`.
+- At least one active organizer must always exist (AC-18).
+- First name = first whitespace-separated word of `display_name`; "Member" when null.
+
+## sessions (DEC-003; PRD "A session lasts 60 days")
+
+| Column | Type | Rules |
+|---|---|---|
+| id_hash | text PK | SHA-256 of the cookie value |
+| member_id | text FK members | |
+| created_at | text | |
+| expires_at | text | created_at + 60 days |
+
+A session is valid when it exists, is not expired and its member is active. Deleted on
+logout and when the member is deactivated.
+
+## login_tokens (DEC-006; PRD Sign-in)
+
+| Column | Type | Rules |
+|---|---|---|
+| token_hash | text PK | SHA-256 of the random token; the token itself is only in the emailed link |
+| member_id | text FK members | |
+| created_at | text | |
+| expires_at | text | created_at + 15 minutes |
+| used_at | text, null | set on first successful verify |
+
+Valid when unused, unexpired and the member is active.
+
+## link_requests (PRD "At most 5 links per email per hour"; AC-1)
+
+| Column | Type | Rules |
+|---|---|---|
+| id | integer PK | |
+| email | text, indexed | normalised; recorded for invited and uninvited emails alike |
+| created_at | text | |
+
+A request is refused with 429 when 5 rows for the email exist in the last hour. Rows
+older than one hour are deleted when the next request arrives, so uninvited addresses
+are not kept.
+
+## meetings (PRD Meetings)
+
+| Column | Type | Rules |
+|---|---|---|
+| id | text PK | |
+| book_title | text | required, 1–120 characters |
+| author | text, null | up to 80 |
+| starts_at | text | required; in the future when created or when changed |
+| duration_minutes | integer | ≥ 1; default 120 |
+| neighbourhood | text | required, non-empty |
+| address | text | required, non-empty |
+| capacity | integer | 2–40; never below the going count |
+| host_id | text FK members | required; an active member |
+| host_note | text, null | up to 500 |
+| signup_opens_at | text, null | null = open from publication; must be before signup_closes_at |
+| signup_closes_at | text | default starts_at − 24 h; not after starts_at |
+| status | text | `draft`, `published`, `cancelled` |
+| published_at | text, null | |
+| created_at | text | |
+
+Index: `(status, starts_at)`.
+
+Derived (never stored):
+
+| Value | Definition |
+|---|---|
+| endsAt | starts_at + duration_minutes |
+| API `status` | `past` when stored status is `published` and now ≥ endsAt; otherwise the stored status |
+| goingCount | number of `going` rows |
+| seatsLeft | max(0, capacity − goingCount) |
+| waitlistCount | number of `waitlisted` rows |
+| overlap of A and B | A.starts_at < B.endsAt and B.starts_at < A.endsAt (touching ends do not overlap) |
+| sign-up window | max(published_at, signup_opens_at) ≤ now < signup_closes_at |
+| promotion cut-off | starts_at − 24 h |
+| check-in window | starts_at − 1 h ≤ now ≤ endsAt + 24 h |
+
+State transitions:
+
+```text
+(create) → draft ──publish──▶ published ──(end time passes, derived)──▶ past
+              │                   │
+              └────cancel────▶ cancelled ◀──cancel──┘        cancelled is final
+```
+
+- `publish`: only from `draft` (`not_a_draft`); sets `published_at`, seats the host,
+  emails active members who have not opted out.
+- `cancel`: not from `cancelled` (`meeting_cancelled`); ends all live sign-ups and emails
+  their members.
+- Edit: refused when `cancelled`.
+
+## signups (PRD Sign-up and cancel, Waitlist, Attendance)
+
+One row per sign-up attempt (research R-11).
+
+| Column | Type | Rules |
+|---|---|---|
+| id | integer PK | insertion order breaks ties |
+| meeting_id | text FK meetings | |
+| member_id | text FK members | |
+| status | text | `going`, `waitlisted`, `ended` |
+| waitlisted_at | text, null | when the member joined the waitlist; orders the waitlist |
+| seated_at | text, null | when the row became `going` (sign-up, promotion, organizer add, host); null = never held a seat |
+| ended_at | text, null | |
+| ended_reason | text, null | `cancelled` (by the member), `left_waitlist`, `removed` (by an organizer), `deactivated`, `meeting_cancelled` |
+| late | integer | 1 when the member cancelled a seat at or after signup_closes_at |
+| attended | integer | 1 when ticked in the check-in window |
+| reminder_sent_at | text, null | set when the 48-hour reminder is queued |
+| created_at | text | |
+
+Indexes: unique `(meeting_id, member_id) WHERE status IN ('going','waitlisted')`;
+`(meeting_id, status)`; `(member_id, status)`.
+
+State transitions (each arrow is one transaction, DEC-009):
+
+```text
+            ┌──────────── promote / organizer add / own sign-up ────────────┐
+            ▼                                                               │
+(none) ──▶ going ──cancel / remove / deactivate / meeting cancelled──▶ ended │
+(none) ──▶ waitlisted ──leave / remove / deactivate / meeting cancelled──▶ ended
+                 └──────────────────────────────────────────────────────────┘
+```
+
+Derived per member and meeting:
+
+| Value | Definition |
+|---|---|
+| myStatus | `going` or `waitlisted` from the live row; otherwise null |
+| myWaitlistPosition | 1 + number of waitlisted rows on the meeting ordered before mine (waitlisted_at, id) |
+| outcome `attended` | row held a seat, `attended` = 1 |
+| outcome `missed` | row is `going`, `attended` = 0, meeting published, now > endsAt + 24 h |
+| outcome `cancelled` | row held a seat (`seated_at` set) and ended with reason `cancelled`, `removed` or `deactivated` |
+| late cancellation | ended row with `late` = 1 |
+| attendedCount, missedCount, lateCancellationCount | counts of the above over all the member's rows |
+| flagged | among the member's 10 most recent rows with `seated_at` set (by created_at, id), at least 3 are `missed` or late cancellations |
+
+Invariants:
+
+- goingCount ≤ capacity for every meeting at every commit (FR-074).
+- At most one live row per member and meeting.
+- A member has no two `going` rows on published meetings that overlap, except seats
+  given by an organizer (manual add, host), which obey capacity only (PRD).
+- `attended` changes only inside the check-in window.
+
+## outbox (DEC-005; PRD Notifications)
+
+| Column | Type | Rules |
+|---|---|---|
+| id | text PK | |
+| to_email | text, indexed | recipient |
+| type | text | `invitation`, `sign_in_link`, `meeting_published`, `signed_up`, `waitlisted`, `promoted`, `reminder`, `meeting_changed`, `meeting_cancelled`, `removed` |
+| meeting_id | text, null | null for `invitation` and `sign_in_link` |
+| link | text, null | see below |
+| created_at | text | listing is oldest first (created_at, rowid) |
+
+Rows are written in the same transaction as the change that causes them.
+
+| Type | Written when | To | Link |
+|---|---|---|---|
+| invitation | a new email is invited | the invited email | `<APP_URL>/sign-in` |
+| sign_in_link | an active member requests a link | the member | `<APP_URL>/auth/verify?token=<token>` |
+| meeting_published | a draft is published | every active member with notify_new_meetings = 1 | `<APP_URL>/meetings/<id>` |
+| signed_up | a member takes a seat, or an organizer adds them | the member | meeting link |
+| waitlisted | a member joins the waitlist | the member | meeting link |
+| promoted | a waitlisted member is given a seat | the member | meeting link |
+| reminder | 48 hours before start (R-17) | each going member | meeting link |
+| meeting_changed | starts_at or address of a published meeting changes | going and waitlisted members | meeting link |
+| meeting_cancelled | a published meeting is cancelled | going and waitlisted members | meeting link |
+| removed | an organizer removes a member from a meeting | the member | meeting link |
+
+Opt-out applies to `meeting_published` only (AC-19).
+
+## Mapping to the contract's types
+
+| Contract type | Source |
+|---|---|
+| `Member` | `members` row: id, email, displayName, role, active, notifyNewMeetings |
+| `MeetingSummary` | `meetings` row + derived status, goingCount, seatsLeft, waitlistCount, and the caller's myStatus and myWaitlistPosition |
+| `MeetingDetail` | summary + hostId, hostName (host's display name), hostNote, and `address` and `attendees` (going members: memberId, firstName) only for a going caller or an organizer, otherwise null |
+| `MeetingInput` | writable `meetings` columns; defaults: durationMinutes 120, signupOpensAt null, signupClosesAt startsAt − 24 h |
+
+```
+
+```file:specs/001-app/plan.md
+# Implementation Plan: Pagegather — Book Club Event Sign-up
+
+**Branch**: `001-app` (work stays on `main`; no feature branch) | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
+
+**Input**: Feature specification from `specs/001-app/spec.md`
+
+## Summary
+
+Pagegather lets organizers post book club meetings and members take a seat, join a
+waitlist and be promoted automatically, with check-in, attendance history and email
+notifications (PRD F-1 … F-10, AC-1 … AC-19).
+
+The build is a two-package npm workspace fixed by `docs/DESIGN.md`: a React + Vite +
+TypeScript single-page client in `client/` and a Node.js + Express + TypeScript API in
+`server/` over one SQLite file. The API is exactly the 25 endpoints of
+`_contracts/api-routes.json`; the pages and anchors are exactly those of `UI_CONTRACT.md`
+(plus a few added anchors, which that contract permits). All seat changes run in single
+SQLite transactions (DEC-009); time-dependent rules are evaluated on request against an
+injectable clock (DEC-007); every email is a row in `outbox` (DEC-005).
+
+Inputs that are fixed and not changed by this plan: `docs/PRD.md`, `docs/DESIGN.md`
+(DEC-001 … DEC-009), `_contracts/api-routes.json`, `UI_CONTRACT.md`.
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.x on Node.js ≥ 22 (server and tooling); TypeScript 5.x + React 18 (client)
+
+**Primary Dependencies**: server: Express 5, better-sqlite3, cookie-parser, zod (request validation); client: React, React Router, Vite, Luxon (club time zone conversion); root: npm workspaces, concurrently, tsx
+
+**Storage**: SQLite, one file at `server/data/pagegather.sqlite` (git-ignored); `:memory:` in tests
+
+**Testing**: Vitest; Supertest for the API; React Testing Library + jsdom for pages
+
+**Target Platform**: Local development machine (macOS/Linux/Windows) with a modern mobile or desktop browser; no Docker, Redis or mail server
+
+**Project Type**: Web application (SPA client + JSON API)
+
+**Performance Goals**: Pages load in under 2 s on a typical mobile connection (FR-071): one small JS bundle, at most two API calls per page, every list query indexed
+
+**Constraints**: Going count never exceeds capacity (FR-074, DEC-009); API and UI contracts immutable; same-origin `/api` through the Vite dev proxy; cookie sessions only; UTC ISO 8601 on the wire; no background scheduler except the reminder check; no analytics; personal data limited to emails and display names
+
+**Scale/Scope**: One club, about 120 members, 2–3 meetings a month, 8–15 seats each; 9 pages, 25 endpoints, 7 tables
+
+Nothing here is left unknown; the choices made where the fixed inputs are
+silent are in [research.md](./research.md) and listed under Assumptions below.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Principle | Gate | Before research | After design |
+|---|---|---|---|
+| I. Build only what the PRD asks for | Every table, endpoint and page traces to the PRD; nothing from "Not in v1"; gaps are recorded as assumptions | PASS | PASS: 7 tables all traced in `data-model.md`; no guests, payments, chat, voting or recurrence; assumptions listed below |
+| II. Stack and constraints from DESIGN.md | `client/` React+Vite+TS, `server/` Express+TS, SQLite file under `server/`, npm, Vitest+Supertest, no other service | PASS | PASS: libraries added are in-process only (better-sqlite3, zod, Luxon, React Router) |
+| III. Contracts are immutable | No API route, method, status, field or code changed; no anchor renamed or dropped | PASS | PASS: `contracts/api-routes.json` is a byte-for-byte copy of `_contracts/api-routes.json`; `contracts/api.md` adds behaviour only; added anchors are additions |
+| IV. Every AC has an automated test | AC-1 … AC-19 each map to a named test | PASS | PASS: see AC test map below |
+| V. One command starts the app | `npm install` then `npm run dev`; `npm run db:fresh`; `.env.example` works as is | PASS | PASS: see `quickstart.md`; code defaults equal `.env.example`, so no file has to be copied or edited |
+
+Additional constraints: `GET /api/dev/outbox` is mounted only when `NODE_ENV` is not
+`production` (PASS); no secrets committed, `.env.example` has only local values (PASS);
+development and test behave the same with no external service (PASS).
+
+No violations; Complexity Tracking is empty.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-app/
+├── plan.md              # This file
+├── research.md          # Phase 0: decisions where the fixed inputs are silent
+├── data-model.md        # Phase 1: tables, derived values, state transitions
+├── quickstart.md        # Phase 1: run and validation guide
+├── contracts/
+│   ├── api-routes.json  # verbatim copy of _contracts/api-routes.json
+│   ├── api.md           # per-endpoint behaviour, check order, emails
+│   └── ui.md            # page → endpoint map, render rules, added anchors
+└── tasks.md             # created later by /speckit-tasks
+```
+
+### Source Code (repository root)
+
+```text
+package.json             # workspaces: client, server; scripts: dev, db:fresh, test, build
+.env.example             # PORT, APP_URL, DATABASE_FILE, SEED_ORGANIZER_EMAIL, CLUB_TIME_ZONE
+.gitignore               # node_modules, dist, server/data, .env
+
+server/
+├── package.json
+├── tsconfig.json
+├── vitest.config.ts
+├── data/                        # SQLite file lives here (git-ignored)
+├── src/
+│   ├── index.ts                 # reads config, opens db, seeds if empty, starts reminder check, listens
+│   ├── app.ts                   # createApp({ db, clock, config }) → Express app (used by tests)
+│   ├── config.ts                # env → typed config; defaults equal .env.example
+│   ├── clock.ts                 # Clock = { now(): Date }; system clock and a settable test clock
+│   ├── errors.ts                # ApiError(status, code, message) + error middleware (DEC-008)
+│   ├── db/
+│   │   ├── schema.sql           # CREATE TABLE IF NOT EXISTS … (7 tables, indexes)
+│   │   ├── open.ts              # open file or :memory:, pragmas, apply schema
+│   │   ├── seed.ts              # first organizer when members is empty (DEC-004)
+│   │   └── fresh.ts             # db:fresh: delete file, create tables, seed
+│   ├── middleware/
+│   │   ├── session.ts           # cookie → member; requireMember (401), requireOrganizer (403)
+│   │   └── validate.ts          # zod → 400 with the endpoint's code
+│   ├── domain/                  # rules, no Express types
+│   │   ├── time.ts              # endsAt, overlap, sign-up window, promotion cut-off, check-in window
+│   │   ├── meetings.ts          # create, edit, publish, cancel, summary/detail projection
+│   │   ├── seats.ts             # signUp, cancelSeat, joinWaitlist, leaveWaitlist, addByOrganizer,
+│   │   │                        #   removeByOrganizer, promoteWaitlist, each one transaction
+│   │   ├── attendance.ts        # tick, derived outcome (attended/missed/cancelled), flag, counts
+│   │   ├── members.ts           # invite, role change, deactivate/reactivate, profile
+│   │   ├── auth.ts              # link requests, tokens, sessions
+│   │   ├── outbox.ts            # queueEmail(type, to, meetingId, link); list
+│   │   ├── reminders.ts         # sendDueReminders(now); started on an interval by index.ts
+│   │   └── ics.ts               # calendar file text
+│   └── routes/
+│       ├── auth.ts              # /api/auth/*
+│       ├── me.ts                # /api/me, /api/me/meetings
+│       ├── meetings.ts          # /api/meetings…, signup, waitlist, attendees, attendance, calendar.ics
+│       ├── members.ts           # /api/members…
+│       └── dev.ts               # /api/dev/outbox (not mounted in production)
+└── tests/
+    ├── helpers.ts               # app on :memory: db, test clock, signInAs(), outbox reader
+    ├── contract.test.ts         # every endpoint of contracts/api-routes.json exists with its auth
+    ├── auth.test.ts             # AC-1, AC-2
+    ├── meetings.test.ts         # AC-3, AC-11, AC-12, AC-13, AC-14
+    ├── signup.test.ts           # AC-4, AC-5, AC-6, AC-15
+    ├── waitlist.test.ts         # AC-7, AC-8, AC-9, AC-10
+    ├── attendance.test.ts       # AC-16
+    ├── members.test.ts          # AC-17, AC-18
+    ├── notifications.test.ts    # AC-19, FR-040 table, reminder
+    ├── me.test.ts               # profile, my meetings (F-9), calendar file (F-10)
+    └── dev-outbox.test.ts       # present outside production, absent in production
+
+client/
+├── package.json
+├── tsconfig.json
+├── vite.config.ts               # proxy /api → API port; injects the club time zone
+├── index.html
+├── src/
+│   ├── main.tsx
+│   ├── App.tsx                  # routes of UI_CONTRACT.md, signed-out redirect to /sign-in
+│   ├── api.ts                   # fetch wrapper (credentials: same-origin), ApiError with code
+│   ├── types.ts                 # Member, MeetingSummary, MeetingDetail, MeetingInput (from the contract notes)
+│   ├── session.tsx              # current member context (GET /api/me)
+│   ├── time.ts                  # show a UTC instant in the club zone; datetime-local ↔ UTC
+│   ├── messages.ts              # error code → sentence shown to the person
+│   ├── components/
+│   │   ├── Layout.tsx           # nav-* links on every signed-in page
+│   │   └── OrganizerOnly.tsx    # renders `forbidden` for non-organizers
+│   ├── pages/
+│   │   ├── SignInPage.tsx
+│   │   ├── VerifyPage.tsx
+│   │   ├── MeetingsPage.tsx
+│   │   ├── MeetingDetailPage.tsx
+│   │   ├── MyMeetingsPage.tsx
+│   │   ├── MeetingFormPage.tsx  # /meetings/new and /meetings/:meetingId/edit
+│   │   ├── AttendeesPage.tsx
+│   │   ├── MembersPage.tsx
+│   │   └── ProfilePage.tsx
+│   └── styles.css               # mobile-first, large tap targets, primary actions at the bottom
+└── tests/
+    ├── setup.ts
+    └── *.test.tsx               # one per page: anchors of UI_CONTRACT.md, render rules, error display
+```
+
+**Structure Decision**: Web application with the two directories DEC-001 names, `client/`
+and `server/`, joined by an npm workspace at the root so that one `npm install` installs
+everything and `npm run dev` runs both (DEC-002). On the server, `routes/` holds HTTP
+only and `domain/` holds the rules, so the rules are tested through Supertest against
+an in-memory database with a settable clock.
+
+## Design in brief
+
+Details are in the Phase 1 documents; this is the map.
+
+- **Run commands (DEC-002)**: root `dev` runs the API (`tsx watch`, port 3001) and Vite
+  (port 5173, proxying `/api`) together; root `db:fresh` deletes the SQLite file, creates
+  the tables and seeds the first organizer; root `test` runs both packages' Vitest suites.
+- **Sessions (DEC-003, DEC-006)**: `POST /api/auth/verify` sets cookie `pg_session`
+  (HttpOnly, SameSite=Lax, Path=/, 60 days, `Secure` only in production). Tokens and
+  session ids are random and stored as SHA-256 hashes.
+- **Seats (DEC-009)**: every sign-up is its own `signups` row; a partial unique index
+  allows one live (going or waitlisted) row per member and meeting. `seats.ts` functions
+  each run in one `BEGIN IMMEDIATE` transaction that reads the going count, changes the
+  row, runs `promoteWaitlist` and queues the emails.
+- **Time (DEC-007)**: `past`, `missed`, sign-up windows, the promotion cut-off and the
+  check-in window are computed from stored UTC instants and `clock.now()` at request
+  time; nothing is rewritten by a timer. The reminder is the only periodic job.
+- **Errors (DEC-008)**: one `ApiError` type and one error middleware produce
+  `{ error: { code, message } }`. The check order per endpoint is fixed in
+  `contracts/api.md`, so tests and the client get the same code for the same situation.
+- **Client**: each page calls the endpoints listed in `contracts/ui.md`, renders the
+  anchors of `UI_CONTRACT.md` and shows refusals by mapping `error.code` to a sentence.
+
+## AC test map (Constitution IV)
+
+| AC | Test file (server/tests) | What the test does |
+|---|---|---|
+| AC-1 | auth.test.ts | Uninvited email → 200 `{ ok: true }`, outbox has no `sign_in_link` for it; same body as for an invited email |
+| AC-2 | auth.test.ts | Clock +20 min → verify answers 400 `invalid_token`; a new link then works |
+| AC-3 | meetings.test.ts | Publish capacity 10 with host → host `going`, `seatsLeft` 9 |
+| AC-4 | signup.test.ts | Sign up → `{ status: "going" }`, `signed_up` in outbox, `seatsLeft` minus 1 |
+| AC-5 | signup.test.ts | Overlapping meeting → 409 `overlap` |
+| AC-6 | signup.test.ts | Two sign-ups sent together for the last seat → one 200, one 409 `full`; going count equals capacity; the loser can then join the waitlist |
+| AC-7 | waitlist.test.ts | Join full meeting → `{ status: "waitlisted", position }`; detail shows `myWaitlistPosition` |
+| AC-8 | waitlist.test.ts | Cancel 3 days before → first waitlisted is `going`, `promoted` in outbox |
+| AC-9 | waitlist.test.ts | Cancel 6 hours before → `late: true`, seat empty, waitlist unchanged |
+| AC-10 | waitlist.test.ts | First waitlisted has an overlapping seat → stays waitlisted in place; second is promoted |
+| AC-11 | meetings.test.ts | Capacity +2 with 3 waitlisted → first 2 `going`, third now position 1 |
+| AC-12 | meetings.test.ts | Capacity below going count → 409 `capacity_below_going` |
+| AC-13 | meetings.test.ts | Address change → `meeting_changed` to each going and waitlisted member |
+| AC-14 | meetings.test.ts | Not-going member → `neighbourhood` set, `address` and `attendees` null |
+| AC-15 | signup.test.ts | After `signupClosesAt` → 409 `signup_closed`, message says to contact an organizer |
+| AC-16 | attendance.test.ts | One of two ticked; clock past end + 24 h → the other's outcome is `missed` and `missedCount` is 1 |
+| AC-17 | members.test.ts | Deactivate going member → seat freed, first waitlisted promoted, link request sends nothing, old session answers 401 |
+| AC-18 | members.test.ts | Only organizer demotes self → 409 `last_organizer` |
+| AC-19 | notifications.test.ts | Opted-out member gets no `meeting_published`, still gets `meeting_changed` and `reminder` |
+
+Client tests cover the visible half of AC-1 (`signin-confirmation` identical), AC-2
+(`verify-error`), AC-7 (`waitlist-position`), AC-14 (`meeting-address` absent) and
+AC-15 (`meeting-error` text), and the `forbidden` notice.
+
+## Assumptions
+
+Taken where the fixed inputs are silent, each the option recommended in
+[research.md](./research.md). None changes a contract. The spec's own assumptions
+(back-to-back is not overlap; capacity-raise promotion ignores the 24-hour cut-off;
+removal is not a late cancellation; host is not shown the waitlist) are kept.
+
+1. **Error codes not named by the contract**: 401 uses `unauthenticated`; a 403 anywhere
+   uses `organizer_only`; a 404 anywhere uses `not_found`; a malformed body or parameter
+   on an endpoint that lists no 400 code uses `invalid_request`; an organizer add on a
+   draft or cancelled meeting answers 409 `not_published`. Statuses follow DEC-008.
+2. **Link rate limit covers every email**, invited or not, so that 429 does not reveal
+   who is a member (AC-1).
+3. **Host seat** is created when the meeting is published, without a `signed_up` email
+   and without the overlap check. Changing the host later seats the new host (refused
+   with `invalid_meeting` if no seat is left); the former host keeps an ordinary seat.
+4. **Past and Missed are derived, not stored**: a published meeting is `past` once its
+   end has passed; a going seat that is unticked after end + 24 h is `missed`. Drafts and
+   cancelled meetings never become `past`.
+5. **My meetings, past list**: meetings that are `past` in which I had a seat, with
+   outcome `attended`, `missed` or `cancelled` (cancelled by me, late or not, removed by
+   an organizer, or deactivated). A going seat still inside the check-in window and not
+   ticked is not listed yet. Cancelled meetings are not listed.
+6. **Flag**: the member's 10 most recent sign-ups that held a seat; flagged when 3 or more
+   of them are missed or late cancellations. Waitlist-only entries and seats ended by a
+   meeting being cancelled are not counted as missed or late.
+7. **Cancelling a meeting** ends all its going and waitlisted entries, so they no longer
+   count for overlap.
+8. **Waitlist before sign-up opens** is refused with `signup_closed` (the contract has no
+   `signup_not_open` for that endpoint). Joining the waitlist does not check overlap;
+   overlap is checked at promotion (AC-10).
+9. **Organizer add** sends the member a `signed_up` email and turns a waitlist entry into
+   a seat. **Organizer remove** works on a going or waitlisted member and sends `removed`.
+10. **Deactivating or demoting the last active organizer** is refused with
+    `last_organizer`. Deactivation ends seats as ordinary (not late) cancellations.
+    Reactivation restores nothing.
+11. **Meeting-changed email** is sent when `startsAt` or `address` changes on a published
+    meeting; other field changes send nothing. An edit does not re-check overlaps of
+    members already going. A changed `startsAt` must be in the future.
+12. **Reminder**: one per going seat, sent by a check every minute for published meetings
+    starting within 48 hours and not yet started; a member who takes a seat inside the
+    48 hours gets it at the next check.
+13. **First name** is the first word of the display name; a going member with no display
+    name yet is listed as "Member". The email is never used.
+14. **Club time zone in the client**: the Vite config reads `CLUB_TIME_ZONE` from the root
+    `.env` (default: the zone of the machine, the same default as the server) and builds
+    it into the client, since the API has no field for it.
+15. **Host check-in in the UI**: the attendees page and `GET …/attendees` are
+    organizer-only by contract, so a host who is not an organizer ticks attendance from
+    the meeting detail page (added anchor `host-attendance-toggle`). `MeetingDetail` has
+    no `attended` field, so these boxes start unticked on each page load and show only
+    what the host ticks in that visit. See Open points.
+16. **First sign-in** goes to `/` as `UI_CONTRACT.md` says; a member with no display name
+    sees a prompt linking to `/profile` (added anchor `set-name-prompt`).
+17. **Production email delivery and production hosting** are not decided by DESIGN.md and
+    are not planned; outside development and test the app still writes the outbox table.
+
+## Open points for the owners
+
+These do not block implementation; the plan proceeds on the assumption named.
+
+- Assumption 15: the contract gives a non-organizer host no way to read who is already
+  ticked. Organizer hosts are unaffected.
+- Assumption 17: no real email leaves the app in v1 as designed.
+- PRD open questions 1–4 stay open; the spec's defaults apply.
+
+## Complexity Tracking
+
+No constitution violations; nothing to justify.
+
+```
+
+```file:specs/001-app/quickstart.md
+# Quickstart: Pagegather
+
+How to run the app locally and check that it works end to end. Rules and fields are in
+[contracts/api.md](./contracts/api.md), [contracts/ui.md](./contracts/ui.md) and
+[data-model.md](./data-model.md); this guide does not repeat them.
+
+## Prerequisites
+
+- Node.js 22 or later, with npm.
+- Nothing else: no Docker, no Redis, no mail server (DEC-001).
+
+## Setup and run
+
+From the repository root:
+
+```bash
+npm install        # installs client/ and server/
+npm run dev        # API on http://localhost:3001, web page on http://localhost:5173
+```
+
+Open <http://localhost:5173>. The page calls the API under `/api` on its own origin.
+
+No `.env` is needed: the defaults in the code are the values of `.env.example`. To
+change one (for example `CLUB_TIME_ZONE=Europe/London`), copy `.env.example` to `.env`
+and edit it.
+
+On an empty database the server creates the first organizer,
+`organizer@pagegather.test` (Olive Organizer) (DEC-004).
+
+Reset the database at any time:
+
+```bash
+npm run db:fresh   # deletes the database, creates the tables, seeds the first organizer
+```
+
+## Tests
+
+```bash
+npm test           # Vitest: API tests (Supertest) and page tests
+```
+
+Expected: all pass. Each of AC-1 … AC-19 has a test; the map is in
+[plan.md](./plan.md#ac-test-map-constitution-iv).
+
+## Reading email in development
+
+No email is sent. Every email is a row in the outbox (DEC-005):
+
+```bash
+curl -s 'http://localhost:5173/api/dev/outbox'
+curl -s 'http://localhost:5173/api/dev/outbox?to=organizer@pagegather.test'
+```
+
+## Validation scenarios
+
+Run them in order on a fresh database (`npm run db:fresh`, then `npm run dev`).
+
+### 1. Sign in (US1; AC-1)
+
+1. On `/sign-in`, enter `organizer@pagegather.test` and submit.
+   Expected: the "check your inbox" confirmation.
+2. Read the outbox for that address and open the `link` of the `sign_in_link` email.
+   Expected: you land on `/` signed in; the Members link and New meeting button show.
+3. Open the same link again. Expected: the invalid-link error with a way back to sign-in.
+4. On `/sign-in`, enter `stranger@example.com`. Expected: the same confirmation, and no
+   email for that address in the outbox.
+
+### 2. Invite members (US7)
+
+1. On `/members`, invite `ann@example.com, bob@example.com, cy@example.com`.
+   Expected: three new rows; three `invitation` emails in the outbox.
+2. In three private browser windows, sign in as each (as in scenario 1) and set a
+   display name on `/profile`. Expected: "saved" is shown; a one-letter name is refused.
+
+### 3. Publish a meeting (US5; AC-3)
+
+1. As the organizer, open New meeting: a title, a start at least 3 days ahead, a
+   neighbourhood, an address, capacity 2, host Olive Organizer. Publish.
+   Expected: the detail page shows 1 seat left and the organizer as going; each active
+   member has a `meeting_published` email.
+
+### 4. Sign up, fill, waitlist (US3, US4; AC-4, AC-7, AC-14)
+
+1. As Ann, open the meeting. Expected: the neighbourhood is shown, the address is not.
+2. Sign up. Expected: status Going, the address and attendee first names appear, 0 seats
+   left, a `signed_up` email for Ann.
+3. As Bob, open the meeting. Expected: "full" and a Join waitlist button. Join.
+   Expected: status Waitlisted, position 1, a `waitlisted` email.
+4. As Cy, join the waitlist. Expected: position 2.
+
+### 5. Automatic promotion (AC-8)
+
+1. As Ann, cancel. Expected: Ann's status is none.
+2. As Bob, reload. Expected: status Going; a `promoted` email for Bob. Cy is now
+   position 1.
+
+### 6. Raise and lower capacity; change the address (AC-11, AC-12, AC-13)
+
+1. As the organizer, edit the meeting and set capacity 3. Expected: Cy becomes Going
+   with a `promoted` email.
+2. Set capacity 2. Expected: refused with a reason on the form.
+3. Change the address. Expected: a `meeting_changed` email for each going member.
+
+### 7. Attendees and members (US6, US7; AC-17, AC-18)
+
+1. As the organizer, open Manage attendees. Expected: three going rows. Ticking a box
+   is refused with a reason, because the check-in window is not open.
+2. Remove Cy. Expected: the row goes; a `removed` email for Cy.
+3. On `/members`, press the role button on the organizer's own row. Expected: refused
+   (last organizer).
+4. Deactivate Bob. Expected: Bob's seat is freed; Bob's window is sent to sign-in on
+   reload, and a new link request for Bob produces no email.
+
+### 8. Opt out, my meetings, calendar (US8, US9, US11; AC-19)
+
+1. As Ann, untick new-meeting emails on `/profile` and save.
+2. As the organizer, publish a second meeting. Expected: no `meeting_published` for Ann.
+3. As Ann, sign up for it, then open `/my-meetings`. Expected: it is listed as going.
+4. On the meeting detail, use Add to calendar. Expected: a `.ics` file that a calendar
+   app opens with the title, start, duration and place.
+
+### 9. Rules that depend on time
+
+The 15-minute link expiry (AC-2), late cancellation and the promotion cut-off (AC-9),
+sign-up closing (AC-15), the check-in window and Missed (AC-16), the last-seat race
+(AC-6), overlap (AC-5, AC-10) and the 48-hour reminder are checked by the automated
+tests with a controlled clock; run `npm test`.
+
+To see one by hand: create a meeting starting 2 hours from now with sign-up closing 1
+hour from now; after sign-up closes, a member's Sign up is refused with "contact an
+organizer", and a going member's cancel is recorded as late.
+
+### 10. Not signed in, and not an organizer
+
+1. In a fresh private window open `/my-meetings`. Expected: sent to `/sign-in`.
+2. As Ann, open `/members`. Expected: only the "this page is for organizers" notice.
+
+### 11. Production switch for the outbox
+
+```bash
+NODE_ENV=production npx tsx server/src/index.ts
+curl -i http://localhost:3001/api/dev/outbox     # expected: 404
+```
+
+```
+
+```file:specs/001-app/research.md
+# Research: Pagegather
+
+Phase 0 of [plan.md](./plan.md). The stack, run commands, sessions, outbox, time handling,
+error shape and transactional seat counting are fixed by `docs/DESIGN.md` and are not
+researched again. This file records the choices left open by the fixed inputs. There are
+no unresolved unknowns.
+
+## 1. Tooling inside the fixed stack
+
+### R-01 SQLite driver
+
+- **Decision**: `better-sqlite3`, with `journal_mode = WAL` and `foreign_keys = ON`.
+- **Rationale**: It is synchronous, so a transaction is a plain function that cannot be
+  interleaved with another request in the single Node process. That gives DEC-009 with no
+  locking code. Prebuilt binaries exist for current Node LTS versions.
+- **Alternatives considered**: `node:sqlite` (built in, but still marked experimental on
+  Node 22); `sqlite3` (asynchronous callbacks make a multi-statement transaction easy to
+  interleave by mistake); an ORM (Prisma, Drizzle) adds a generation step for 7 tables.
+
+### R-02 Schema creation
+
+- **Decision**: One `schema.sql` with `CREATE TABLE IF NOT EXISTS`, applied whenever the
+  database is opened. `db:fresh` deletes the file and opens it again, then seeds.
+- **Rationale**: DEC-002 asks only for delete, create and seed. v1 has no deployed data to
+  migrate.
+- **Alternatives considered**: a migration tool; rejected as unrequested (Constitution I).
+
+### R-03 Workspace and run commands
+
+- **Decision**: npm workspaces (`client`, `server`). Root scripts: `dev` =
+  `concurrently` running `tsx watch server/src/index.ts` and `vite` in `client/`;
+  `db:fresh` = `tsx server/src/db/fresh.ts`; `test` = both Vitest suites. API on port
+  3001, Vite on 5173 with `server.proxy['/api']` pointing at the API. `APP_URL` is
+  `http://localhost:5173`.
+- **Rationale**: One `npm install` at the root installs both packages; the browser sees
+  one origin (DEC-002), so the session cookie needs no CORS setup.
+- **Alternatives considered**: Express serving Vite in middleware mode (one port, but
+  couples the two packages); separate installs per package (breaks DEC-002).
+
+### R-04 Environment
+
+- **Decision**: The server reads the root `.env` if it exists (Node's
+  `--env-file-if-exists`) and falls back to defaults equal to `.env.example`:
+  `PORT=3001`, `APP_URL=http://localhost:5173`,
+  `DATABASE_FILE=server/data/pagegather.sqlite`,
+  `SEED_ORGANIZER_EMAIL=organizer@pagegather.test`, `CLUB_TIME_ZONE=` (empty means the
+  machine's zone). Node ≥ 22 is required for that flag.
+- **Rationale**: "Nothing has to be filled in by hand" (DEC-002) holds even when the
+  file is not copied.
+- **Alternatives considered**: `dotenv` (one more dependency for the same result);
+  requiring `cp .env.example .env` (a manual step).
+
+### R-05 Request validation
+
+- **Decision**: `zod` schemas per endpoint in the server; a failed parse answers 400 with
+  the endpoint's contract code (`invalid_email`, `invalid_meeting`,
+  `invalid_display_name`, `invalid_token`) or `invalid_request` where the contract names
+  none.
+- **Rationale**: Field limits of FR-010 are stated once, next to the route.
+- **Alternatives considered**: hand-written checks (more code, same result); sharing the
+  schemas with the client (a third package for little gain; the client keeps plain types).
+
+### R-06 Client libraries
+
+- **Decision**: React Router for the routes of `UI_CONTRACT.md`; `fetch` in a small
+  wrapper; React state and one context for the signed-in member; plain CSS, mobile first;
+  Luxon for time zone conversion.
+- **Rationale**: Nine pages with little shared state need no store or data library. The
+  club zone can differ from the browser's zone, and `datetime-local` values have to be
+  read as club-zone wall time across daylight-saving changes, which `Intl` alone cannot
+  do in reverse.
+- **Alternatives considered**: TanStack Query, Redux (unneeded); a CSS framework (adds
+  weight against the 2-second goal); hand-written zone arithmetic (error-prone at DST).
+
+### R-07 Tests
+
+- **Decision**: Server tests build the app with `createApp({ db, clock, config })` on a
+  `:memory:` database and a settable clock, and drive it with Supertest, reading emails
+  through `GET /api/dev/outbox`. Client tests use React Testing Library on jsdom with
+  `fetch` stubbed. `contract.test.ts` reads `specs/001-app/contracts/api-routes.json`
+  and checks each of the 25 endpoints answers (401 without a session for `member` and
+  `organizer` routes, 403 `organizer_only` for a member on `organizer` routes).
+- **Rationale**: AC-2, AC-8, AC-9, AC-15 and AC-16 depend on time; a clock passed in
+  makes them exact without sleeping and without a test-only endpoint.
+- **Alternatives considered**: `vi.useFakeTimers` (also fakes timers the HTTP stack
+  uses); a browser end-to-end suite (not in DEC-001).
+
+## 2. Rules the fixed inputs leave open
+
+### R-10 Where "Past" and "Missed" come from
+
+- **Decision**: Neither is stored. `status` in the database is `draft`, `published` or
+  `cancelled`; the API reports `past` for a published meeting whose end has passed. A
+  seat's outcome is `missed` when it is still going, not ticked, and the clock is past
+  end + 24 h.
+- **Rationale**: DEC-007: rules that depend on time are evaluated on request and there is
+  no scheduler. Nothing can be late or half-applied.
+- **Alternatives considered**: a periodic job writing the status (forbidden by DEC-007);
+  writing on first read (a read that writes, with the same visible result).
+
+### R-11 Shape of a sign-up
+
+- **Decision**: One `signups` row per sign-up attempt, not per member and meeting. A
+  partial unique index on `(meeting_id, member_id) WHERE status IN ('going','waitlisted')`
+  allows one live row. A cancelled row is kept and a new sign-up makes a new row.
+- **Rationale**: Late cancellations must stay in history for the flag (FR-043) even if
+  the member later holds a seat on the same meeting again. The index is a second guard
+  for "one seat per member".
+- **Alternatives considered**: one row per pair with a status column (loses the earlier
+  late cancellation); an event log (more than the PRD needs).
+
+### R-12 Concurrency for the last seat (AC-6)
+
+- **Decision**: Each seat operation is one `db.transaction(...).immediate()` call that
+  counts going rows, compares with capacity and writes. The loser gets 409 `full`; the
+  client then reloads the meeting, which shows `join-waitlist-button`.
+- **Rationale**: DEC-009. "Offered the waitlist" is met by the refusal plus the button;
+  the contract's sign-up response has only `{ status: "going" }`, so it cannot place the
+  member on the waitlist itself.
+- **Alternatives considered**: auto-joining the waitlist on `full` (contradicts the
+  response schema and "offered").
+
+### R-13 Promotion
+
+- **Decision**: `promoteWaitlist(meetingId, { ignoreCutoff })` runs inside the caller's
+  transaction after a seat is freed or capacity is raised. While seats remain, the
+  meeting is published and has not started, and (unless `ignoreCutoff`) the clock is
+  before start − 24 h: take waitlisted rows by `waitlisted_at`, then insertion order;
+  skip a member who has a going seat on another published meeting that overlaps; make
+  the first remaining one going and queue `promoted`. `ignoreCutoff` is true only for a
+  capacity raise.
+- **Rationale**: PRD Waitlist rules, AC-8 to AC-11, and the spec's assumption that
+  "raised at any time" is not limited by the cut-off.
+- **Alternatives considered**: applying the cut-off to capacity raises too (contradicts
+  the spec's recorded assumption).
+
+### R-14 Order of checks
+
+- **Decision**: Fixed per endpoint in `contracts/api.md`. For sign-up: not found →
+  `not_published` → `already_going` → `signup_not_open` → `signup_closed` → `overlap` →
+  `full`.
+- **Rationale**: Several refusals can hold at once; a fixed order makes AC-5 (`overlap`
+  with seats left), AC-6 (`full`) and AC-15 (`signup_closed`) deterministic.
+- **Alternatives considered**: returning all reasons (the error shape has one code).
+
+### R-15 Sign-in link rate limit and AC-1
+
+- **Decision**: Every request is recorded in `link_requests` by normalised email, invited
+  or not; the sixth within an hour answers 429 for any email. Rows older than an hour are
+  deleted on the next request. A token and an email are created only for an active
+  member.
+- **Rationale**: If only invited emails could reach 429, the limit would reveal
+  membership, against AC-1's "same neutral confirmation".
+- **Alternatives considered**: counting only issued tokens (leaks membership); limiting
+  by IP address (the PRD limit is per email).
+
+### R-16 Error codes beyond the contract's lists
+
+- **Decision**: `unauthenticated` (401), `organizer_only` (every 403), `not_found` (every
+  404), `invalid_request` (400 where the endpoint names no code). No other code is added.
+- **Rationale**: DEC-008 fixes the statuses and says the contract lists "the code values
+  a client relies on"; other refusals still need some code. Reusing the contract's own
+  words keeps clients simple.
+- **Alternatives considered**: inventing a code per situation (more surface than the
+  contract intends).
+
+### R-17 Reminder email
+
+- **Decision**: `sendDueReminders()` runs every 60 seconds in the server process (not in
+  tests, which call it directly). It sends `reminder` for each going seat with
+  `reminder_sent_at` empty on a published meeting where start − 48 h ≤ now < start, and
+  stamps the row in the same transaction.
+- **Rationale**: DEC-007 allows exactly this periodic check. Stamping per seat gives one
+  reminder per going member and survives restarts.
+- **Alternatives considered**: a job queue or cron (another service, against DEC-001);
+  stamping per meeting (members who take a seat later would get none).
+
+### R-18 Club time zone in the browser
+
+- **Decision**: `client/vite.config.ts` loads `CLUB_TIME_ZONE` from the root env
+  directory, defaults to `Intl.DateTimeFormat().resolvedOptions().timeZone` of the
+  machine, and defines it as a build constant. `client/src/time.ts` uses it to show
+  instants and to convert `datetime-local` values to and from UTC.
+- **Rationale**: FR-073 requires club-zone display; DEC-007 puts the zone in a setting,
+  and the API contract has no field carrying it and may not be extended.
+- **Alternatives considered**: a config endpoint (contract change, forbidden); the
+  browser's own zone (wrong for a member who is travelling).
+
+### R-19 Host check-in without the attendees endpoint
+
+- **Decision**: A non-organizer host ticks attendance on the meeting detail page, where
+  `attendees` (member id and first name) is available to them because they are going.
+  Inside the check-in window each `attendee-name` gets an added checkbox
+  `host-attendance-toggle` that calls the attendance `PUT`. The boxes start unticked on
+  load.
+- **Rationale**: The PRD lets the host tick; the contract admits the host to the `PUT`
+  but keeps `GET …/attendees` and the attendees page for organizers, and `MeetingDetail`
+  carries no ticked state. This is the only route that needs no contract change.
+- **Alternatives considered**: opening `GET …/attendees` to the host (changes the
+  contract's `auth`); leaving host check-in API-only (the PRD goal "the host … can tick
+  who came" would have no screen).
+
+### R-20 Calendar file
+
+- **Decision**: A hand-written `VCALENDAR` with one `VEVENT`: `UID`
+  `<meetingId>@pagegather`, `DTSTAMP`, `DTSTART`/`DTEND` in UTC, `SUMMARY` the book
+  title, `LOCATION` the full address when the caller may see it and the neighbourhood
+  otherwise. Lines end in CRLF, text is escaped per RFC 5545. Served as
+  `text/calendar; charset=utf-8` with an attachment file name. Visibility follows the
+  meeting detail endpoint.
+- **Rationale**: One event needs no library; the address rule of AC-14 must hold here too.
+- **Alternatives considered**: the `ics` package (a dependency for about 15 lines).
+
+### R-21 Performance and phone use
+
+- **Decision**: One client bundle without a UI framework; lists come from one query with
+  aggregated counts; indexes on `meetings(status, starts_at)`,
+  `signups(meeting_id, status)` and `signups(member_id, status)`. Layout is a single
+  column with full-width buttons of at least 44 px, primary actions low on the screen.
+- **Rationale**: FR-070 and FR-071 at the stated scale (120 members).
+- **Alternatives considered**: server-side rendering (not in DEC-001).
+
+```

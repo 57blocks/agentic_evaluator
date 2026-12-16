@@ -1,0 +1,49 @@
+{
+  "rule_version": "e2e-validate-v1",
+  "not_compared": [
+    "single-configuration workflows other than the declared control",
+    "the current production workflow"
+  ],
+  "operating_mode": "highest-assurance",
+  "thresholds": {
+    "minimum_reliability": 1,
+    "minimum_required_check_pass_rate": 1
+  },
+  "assignment": {
+    "specify": "haiku-5-5",
+    "plan": "fable-5-2",
+    "tasks": "opus-5-5",
+    "implement": "opus-5-5"
+  },
+  "control_assignment": {
+    "specify": "sonnet-5-5",
+    "plan": "sonnet-5-5",
+    "tasks": "sonnet-5-5",
+    "implement": "sonnet-5-5"
+  },
+  "verdict": "keep-control",
+  "cause": "not-better",
+  "firmness": "directional",
+  "deltas": {
+    "metric": "reliability",
+    "proposed": 1,
+    "control": 1,
+    "improvement": 0,
+    "mmd": null,
+    "paired": {
+      "compared": 1,
+      "both_success": 1,
+      "proposed_only": 0,
+      "control_only": 0,
+      "neither": 0,
+      "inputs_proposed_better": 0,
+      "inputs_control_better": 0,
+      "inputs_same": 1,
+      "p_value": 1
+    }
+  },
+  "reasons": [
+    "the combination does not exceed the control on reliability (1 versus 1)",
+    "the arms differ on 0 input(s) (0 favour the combination, 0 the control; sign test p 1.000), too few to tell them apart"
+  ]
+}

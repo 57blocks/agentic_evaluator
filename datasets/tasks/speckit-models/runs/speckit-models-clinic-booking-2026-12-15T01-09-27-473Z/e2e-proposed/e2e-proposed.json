@@ -1,0 +1,148 @@
+{
+  "protocol_version": "0.3",
+  "arm_id": "e2e-proposed",
+  "arm_kind": "proposed",
+  "assignment": {
+    "specify": "haiku-5-5",
+    "plan": "fable-5-2",
+    "tasks": "opus-5-5",
+    "implement": "opus-5-5"
+  },
+  "chain": [
+    "specify",
+    "plan",
+    "tasks",
+    "implement"
+  ],
+  "cases": [
+    {
+      "input": "clinic-booking",
+      "trial": 0,
+      "steps": [
+        {
+          "id": "specify",
+          "candidate": "haiku-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "spec-check: pass"
+          ],
+          "cost_usd": 0.080624155,
+          "ms": 332809,
+          "input_sha": "87620c8cc2203b570b61fddff09b18025eff0358802ea7ea7b4a8a6337045d7c",
+          "output_sha": "aa07b17d1356bd814d59762833f315701046d513c6c44099122140f9ca264ccd",
+          "checks": [
+            {
+              "evaluator": "spec-check",
+              "version": "cmd-c349ca14+files-2e63ed2a",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-specify listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. specs/001-app/spec.md, 707 lines. 48/48 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "candidate": "fable-5-2",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "plan-check: pass"
+          ],
+          "cost_usd": 6.709949,
+          "ms": 1166104,
+          "input_sha": "54057858b75b3042d4261fe2179a1cb0f96c890966136574621f81b07447cfd3",
+          "output_sha": "5d6975b2aa6311ab33a26474a83650c6e3d359511c8e86baca6874e801ebf582",
+          "checks": [
+            {
+              "evaluator": "plan-check",
+              "version": "cmd-440be24e+files-c02aebce",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-plan listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/plan.md, 330 lines. 83/83 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "tasks-check: pass"
+          ],
+          "cost_usd": 4.0632234,
+          "ms": 842918,
+          "input_sha": "d3bfe50038398bd7169de615c4c72df12c05a7d71bb039b245ec9cbe4eac11b8",
+          "output_sha": "26272668662cf8a6863e949fff39c1444e455a626d7bd1766f88737adabb205b",
+          "checks": [
+            {
+              "evaluator": "tasks-check",
+              "version": "cmd-24f246dc+files-c9640877",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-tasks listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/tasks.md, 282 tasks. 81/81 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "implement",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "build-tests: pass"
+          ],
+          "cost_usd": 20.5175516,
+          "ms": 3510358,
+          "input_sha": "ae8133b328a7ab453ef2464d9b84e7667c1939d0401e513f1281e66b1d6ac2d6",
+          "output_sha": "842db60cc58bfadaea09a6a24bcf5fc591f0b476d0ead1db97f517d3e6672652",
+          "checks": [
+            {
+              "evaluator": "build-tests",
+              "version": "cmd-c0156e9f+files-ddd115dc",
+              "state": "pass",
+              "evidence": "arm: 8 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 112/113 (api 79/80, ui 33/33). Failed: F-011 a phone number gets at most 20 texts a day, the sign-in code ...",
+              "score": 0.9911504424778761
+            }
+          ]
+        }
+      ],
+      "outcome": "success",
+      "aborted": false
+    }
+  ],
+  "totals": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 31.371348155,
+    "ms": 5852189
+  },
+  "rates": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "task_success_rate": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "reliability": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "required_check_pass_rate": {
+      "value": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    "total_cost_usd": 31.371348155,
+    "cost_per_success": 31.371348155,
+    "p50_ms": 5852189,
+    "p95_ms": 5852189
+  }
+}

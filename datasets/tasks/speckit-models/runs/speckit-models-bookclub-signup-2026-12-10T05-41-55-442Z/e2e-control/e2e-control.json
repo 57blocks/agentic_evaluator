@@ -1,0 +1,150 @@
+{
+  "protocol_version": "0.3",
+  "arm_id": "e2e-control",
+  "arm_kind": "control",
+  "assignment": {
+    "specify": "sonnet-5-5",
+    "plan": "sonnet-5-5",
+    "tasks": "sonnet-5-5",
+    "implement": "sonnet-5-5"
+  },
+  "chain": [
+    "specify",
+    "plan",
+    "tasks",
+    "implement"
+  ],
+  "cases": [
+    {
+      "input": "bookclub-signup",
+      "trial": 0,
+      "steps": [
+        {
+          "id": "specify",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "spec-check: pass"
+          ],
+          "cost_usd": 0.2751904,
+          "ms": 102191,
+          "input_sha": "7c26947f961ea60c115d4743a09b68414031fc16f1869da40adb6e20fb01afb9",
+          "output_sha": "7f63a0191a7cca2610663ce1e274c16cea6ba58067478f36ffc866eb52a49096",
+          "checks": [
+            {
+              "evaluator": "spec-check",
+              "version": "cmd-c349ca14+files-d0f994aa",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-specify listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/spec.md, 270 lines. 20/20 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "plan-check: pass"
+          ],
+          "cost_usd": 0.2780613,
+          "ms": 89535,
+          "input_sha": "a22f0406731d4aba193e684532342707c9ab09038af81044d9b6b9a1ca4677ce",
+          "output_sha": "1f6051445c67c4133b59c08b808277e6ed4cc4c33301dc78254c791ac0f36846",
+          "checks": [
+            {
+              "evaluator": "plan-check",
+              "version": "cmd-440be24e+files-b19da18e",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-plan listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/plan.md, 102 lines. 29/29 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "tasks-check: pass"
+          ],
+          "cost_usd": 0.333226,
+          "ms": 104193,
+          "input_sha": "4282deabdabbcbe94d5fb23b8e4d5b94342f4008eb77820891572c9d2aa27bb7",
+          "output_sha": "5b7321cadfb37ab9ce31ffba9d17bb1cac7a1f7d2722d7b15a063ec68fe2c6e5",
+          "checks": [
+            {
+              "evaluator": "tasks-check",
+              "version": "cmd-24f246dc+files-1e0622d7",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-tasks listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/tasks.md, 98 tasks. 27/27 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "implement",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "build-tests: pass"
+          ],
+          "cost_usd": 1.6238406,
+          "ms": 569691,
+          "input_sha": "ffb35c26feb06f14b36c04e01727ddb35b5f92bc7f3843e89ccdc87d2bf0c12f",
+          "output_sha": "6fc855707c3273638c6ee447c3e11ba18b4338fdecf757b075bf6dd4a180e699",
+          "checks": [
+            {
+              "evaluator": "build-tests",
+              "version": "cmd-c0156e9f+files-798e2181",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 46/46 (api 30/30, ui 16/16)",
+              "score": 1
+            }
+          ]
+        }
+      ],
+      "outcome": "success",
+      "aborted": false
+    }
+  ],
+  "totals": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 2.5103183000000002,
+    "ms": 865610
+  },
+  "rates": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "task_success_rate": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "reliability": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "required_check_pass_rate": {
+      "value": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    "total_cost_usd": 2.5103183000000002,
+    "cost_per_success": 2.5103183000000002,
+    "p50_ms": 865610,
+    "p95_ms": 865610
+  },
+  "kind": "single-model-e2e-control",
+  "candidate": "sonnet-5-5"
+}

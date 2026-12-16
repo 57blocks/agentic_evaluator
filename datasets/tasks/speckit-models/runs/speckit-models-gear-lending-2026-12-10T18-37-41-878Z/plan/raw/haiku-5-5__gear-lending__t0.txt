@@ -1,0 +1,611 @@
+```file:specs/001-app/contracts/api.md
+# API Contract Map: Gearshelf
+
+Generated from `_contracts/api-routes.json` (the immutable contract, DEC-009/DEC-011 conventions apply). Every row below is one endpoint of that file, in the same order; no endpoint is added, removed or altered. Where the file's `auth` text says a role may do the call, the server enforces it; where the file says `public`, no session is needed.
+
+Conventions carried from the contract's `notes`: JSON bodies unless stated; timestamps are ISO 8601 UTC; `Day` is `YYYY-MM-DD` in the workshop time zone (DEC-007); errors are `{ error: { code, message } }` (DEC-009); a non-public endpoint answers 401 without a session and 403 to an excluded role.
+
+Endpoint count: 57. Server module: the file under `server/src/routes/` that holds the handler (see plan.md, Project Structure).
+
+| # | Method | Path | Auth (contract) | Request | Response | Error codes | Server module |
+|---|---|---|---|---|---|---|---|
+| 1 | POST | `/api/auth/login` | public | { email: string; password: string } | { member: Member } | 401: invalid_credentials; 429: account_locked | `server/src/routes/auth.ts` |
+| 2 | POST | `/api/auth/logout` | member | none | { ok: true } | — | `server/src/routes/auth.ts` |
+| 3 | POST | `/api/auth/request-link` | public | { email: string } | { ok: true } | 400: invalid_email | `server/src/routes/auth.ts` |
+| 4 | POST | `/api/auth/set-password` | public | { token: string; password: string } | { member: Member } | 400: invalid_token, expired_token, weak_password | `server/src/routes/auth.ts` |
+| 5 | GET | `/api/me` | member | none | Member | — | `server/src/routes/me.ts` |
+| 6 | PATCH | `/api/me` | member | { notifyDueTomorrow?: boolean } | Member | — | `server/src/routes/me.ts` |
+| 7 | GET | `/api/me/loans` | member | none | { current: Loan[]; reservations: Reservation[]; history: Loan[] } | — | `server/src/routes/me.ts` |
+| 8 | GET | `/api/calendar` | member | query: days?: number (default 30, at most 90) | { today: Day; timeZone: string; days: { date: Day; open: boolean; opensAt: string \| null; closesAt: string \| null }[] } | — | `server/src/routes/calendar.ts` |
+| 9 | GET | `/api/categories` | member | none | { categories: Category[] } | — | `server/src/routes/categories.ts` |
+| 10 | POST | `/api/categories` | coordinator | { name: string; parentId?: string \| null } | Category (201) | 400: invalid_category, too_deep | `server/src/routes/categories.ts` |
+| 11 | PATCH | `/api/categories/:categoryId` | coordinator | { name: string } | Category | 400: invalid_category; 404: not_found | `server/src/routes/categories.ts` |
+| 12 | DELETE | `/api/categories/:categoryId` | coordinator | none | { ok: true } | 409: category_in_use | `server/src/routes/categories.ts` |
+| 13 | GET | `/api/catalog` | member | query: search?: string; categoryId?: string; available?: "true" | { groups: CatalogGroup[] } | — | `server/src/routes/catalog.ts` |
+| 14 | GET | `/api/items/:itemId` | member | none | Item & { unavailable: { from: Day; to: Day }[] } | 404: not_found | `server/src/routes/items.ts` |
+| 15 | GET | `/api/items` | coordinator | query: search?: string; status?: string; categoryId?: string | { items: Item[] } | — | `server/src/routes/items.ts` |
+| 16 | POST | `/api/items` | coordinator | ItemInput | Item (201) | 400: invalid_item; 409: duplicate_asset_tag | `server/src/routes/items.ts` |
+| 17 | PATCH | `/api/items/:itemId` | coordinator | Partial<ItemInput> | Item | 400: invalid_item; 404: not_found; 409: duplicate_asset_tag | `server/src/routes/items.ts` |
+| 18 | POST | `/api/items/:itemId/retire` | coordinator | none | Item | 409: item_in_use, already_retired | `server/src/routes/items.ts` |
+| 19 | POST | `/api/items/:itemId/photos` | coordinator | multipart: photo | Item (201) | 400: invalid_photo, too_many_photos, photo_too_large | `server/src/routes/items.ts` |
+| 20 | DELETE | `/api/items/:itemId/photos/:photoId` | coordinator | none | Item | — | `server/src/routes/items.ts` |
+| 21 | POST | `/api/reservations` | member | { itemId?: string; name?: string; categoryId?: string; pickupDate: Day; purposeNote?: string } | Reservation (201) | 400: invalid_reservation, purpose_note_required; 404: not_found; 409: outside_horizon, closed_day, item_unavailable, item_limit, high_value_limit, suspended | `server/src/routes/reservations.ts` |
+| 22 | GET | `/api/reservations/:reservationId` | member | none | Reservation | 404: not_found | `server/src/routes/reservations.ts` |
+| 23 | POST | `/api/reservations/:reservationId/cancel` | member | none | Reservation | 404: not_found; 409: not_cancellable | `server/src/routes/reservations.ts` |
+| 24 | GET | `/api/approvals` | coordinator | none | { approvals: (Reservation & { member: Member; memberHistory: { loans: number; lateReturns: number } })[] } | — | `server/src/routes/reservations.ts` |
+| 25 | POST | `/api/reservations/:reservationId/approve` | coordinator | none | Reservation | 409: own_request, not_pending | `server/src/routes/reservations.ts` |
+| 26 | POST | `/api/reservations/:reservationId/decline` | coordinator | { reason: string } | Reservation | 400: reason_required; 409: own_request, not_pending | `server/src/routes/reservations.ts` |
+| 27 | GET | `/api/desk/home` | desk | none | { pickupsToday: Reservation[]; dueToday: Loan[]; overdue: Loan[] } | — | `server/src/routes/desk.ts` |
+| 28 | GET | `/api/desk/members/:memberNumber` | desk | none | Member & { loans: Loan[] } | 404: not_found | `server/src/routes/desk.ts` |
+| 29 | GET | `/api/desk/items/:assetTag` | desk | none | { item: Item; loan: (Loan & { borrower: { id: string; memberNumber: string; firstName: string; lastName: string } }) \| null; reservations: Reservation[] } | 404: not_found | `server/src/routes/desk.ts` |
+| 30 | POST | `/api/desk/checkout` | desk | { memberNumber: string; items: { assetTag: string; kitChecked?: string[]; notes?: string }[] } | { loans: Loan[] } (201) | 400: invalid_checkout; 404: member_not_found, item_not_found; 409: member_suspended, member_inactive, item_limit, item_unavailable, already_on_loan, reserved_by_other, own_checkout, approval_required, kit_incomplete | `server/src/routes/desk.ts` |
+| 31 | POST | `/api/desk/returns` | desk | { assetTag: string; kitReturned?: string[]; condition: "good" \| "worn" \| "needs_repair"; notes?: string; inspectedNow?: boolean } | { loan: Loan; item: Item } | 400: invalid_return; 404: item_not_found; 409: not_on_loan | `server/src/routes/desk.ts` |
+| 32 | GET | `/api/loans` | desk | query: memberId?: string; itemId?: string; status?: string | { loans: Loan[] } | — | `server/src/routes/loans.ts` |
+| 33 | GET | `/api/loans/:loanId` | member | none | Loan | 404: not_found | `server/src/routes/loans.ts` |
+| 34 | POST | `/api/loans/:loanId/extend` | member | none | Loan | 404: not_found; 409: too_early, already_extended, reserved_by_other, overdue, suspended, high_value, not_open | `server/src/routes/loans.ts` |
+| 35 | PATCH | `/api/loans/:loanId` | coordinator | { dueDate: Day } | Loan | 400: invalid_due_date; 409: not_open | `server/src/routes/loans.ts` |
+| 36 | POST | `/api/loans/:loanId/mark-lost` | coordinator | none | Loan | 409: not_open | `server/src/routes/loans.ts` |
+| 37 | POST | `/api/loans/:loanId/photos` | desk | multipart: photo | Loan (201) | 400: invalid_photo, too_many_photos, photo_too_large | `server/src/routes/loans.ts` |
+| 38 | GET | `/api/members` | desk | query: search?: string | { members: Member[] } | — | `server/src/routes/me.ts` |
+| 39 | GET | `/api/members/:memberId` | desk | none | Member & { loans: Loan[] } | 404: not_found | `server/src/routes/me.ts` |
+| 40 | PATCH | `/api/members/:memberId` | admin | { role: Role } | Member | 400: invalid_role; 404: not_found | `server/src/routes/me.ts` |
+| 41 | POST | `/api/members/import/preview` | admin | { csv: string; fullSync?: boolean } | { importId: string; toCreate: ImportRow[]; toUpdate: ImportRow[]; toDeactivate: { memberNumber: string; firstName: string; lastName: string }[]; errors: { line: number; memberNumber: string \| null; reason: string }[] } | 400: invalid_csv, file_too_large | `server/src/routes/me.ts` |
+| 42 | POST | `/api/members/import/:importId/confirm` | admin | none | { created: number; updated: number; deactivated: number; errors: number } | 404: not_found; 409: already_confirmed | `server/src/routes/me.ts` |
+| 43 | GET | `/api/suspensions` | coordinator | none | { members: Member[] } | — | `server/src/routes/suspensions.ts` |
+| 44 | POST | `/api/members/:memberId/suspension` | coordinator | { reason: string; endsOn: Day } | Member | 400: invalid_suspension; 409: already_suspended | `server/src/routes/me.ts` |
+| 45 | POST | `/api/members/:memberId/suspension/lift` | coordinator | { reason: string } | Member | 400: reason_required; 409: not_suspended | `server/src/routes/me.ts` |
+| 46 | GET | `/api/settings` | admin | none | Settings | — | `server/src/routes/settings.ts` |
+| 47 | PATCH | `/api/settings` | admin | Partial<Settings> | Settings | 400: invalid_settings | `server/src/routes/settings.ts` |
+| 48 | POST | `/api/stock-counts` | coordinator, and whoever else the PRD lets run a stock count | { categoryId?: string; shelfPrefix?: string } | { id: string; status: "open"; expected: number } (201) | 409: session_open | `server/src/routes/stock-count.ts` |
+| 49 | POST | `/api/stock-counts/:countId/scans` | coordinator, and whoever else the PRD lets run a stock count | { assetTag: string } | { assetTag: string; known: boolean } (201) | 409: session_closed | `server/src/routes/stock-count.ts` |
+| 50 | POST | `/api/stock-counts/:countId/close` | coordinator, and whoever else the PRD lets run a stock count | none | { id: string; status: "closed"; notSeen: Item[]; wrongShelf: Item[]; seenOnLoan: Item[]; unknownTags: string[] } | 409: session_closed | `server/src/routes/stock-count.ts` |
+| 51 | POST | `/api/items/:itemId/repair` | coordinator | { note: string } | Item | — | `server/src/routes/maintenance.ts` |
+| 52 | POST | `/api/items/:itemId/return-to-service` | coordinator | { condition: "good" \| "worn" } | Item | — | `server/src/routes/items.ts` |
+| 53 | GET | `/api/items/:itemId/repair-log` | coordinator | none | { entries: { id: string; date: Day; by: string; work: string; cost: number \| null; partsReplaced: string \| null }[] } | — | `server/src/routes/maintenance.ts` |
+| 54 | POST | `/api/items/:itemId/repair-log` | coordinator | { work: string; cost?: number \| null; partsReplaced?: string \| null } | { id: string; date: Day; by: string; work: string; cost: number \| null; partsReplaced: string \| null } (201) | — | `server/src/routes/maintenance.ts` |
+| 55 | GET | `/api/dev/outbox` | public | query: to?: string | { emails: { id: string; to: string; type: "invitation" \| "password_reset" \| "email_change_confirmation" \| "reservation_confirmed" \| "reservation_declined" \| "reservation_auto_cancelled" \| "approval_needed" \| "approval_timed_out" \| "checkout_receipt" \| "due_tomorrow" \| "due_today" \| "overdue_reminder" \| "returned_incomplete" \| "needs_repair" \| "suspension_started" \| "suspension_ended" \| "loan_lost"; link: string \| null; reservationId: string \| null; loanIds: string[]; createdAt: string }[] } | — | `server/src/routes/dev.ts` |
+| 56 | POST | `/api/dev/loans/:loanId/age` | public | { days: number } | { ok: true } | 400: invalid_days; 404: not_found | `server/src/routes/dev.ts` |
+| 57 | POST | `/api/dev/reservations/:reservationId/age` | public | { days: number } | { ok: true } | 400: invalid_days; 404: not_found | `server/src/routes/dev.ts` |
+
+## Shared shapes
+
+Exactly as defined in the contract's `notes`; the server's TypeScript types and zod schemas mirror them field for field:
+
+- auth: public = no session needed; member = any signed-in active person, whatever their role; desk = a desk volunteer, coordinator or admin; coordinator = a coordinator or admin; admin = an admin.
+- Role = "member" | "desk" | "coordinator" | "admin"
+- Suspension = { reason: string; startsOn: Day; endsOn: Day | null }. endsOn null: suspended until someone lifts it.
+- Member = { id: string; memberNumber: string; firstName: string; lastName: string; email: string | null; role: Role; active: boolean; suspension: Suspension | null; notifyDueTomorrow: boolean }. suspension is null when the member is not suspended now. email is null wherever the PRD hides it from the caller.
+- Category = { id: string; name: string; parentId: string | null }
+- KitPart = { name: string; quantity: number; missing: boolean }. missing: recorded on the item as missing.
+- Item = { id: string; assetTag: string; name: string; categoryId: string; tags: string[]; description: string | null; photos: { id: string; url: string }[]; kitContents: KitPart[]; replacementValue: number; loanPeriodDays: number; condition: "good" | "worn" | "needs_repair"; status: "available" | "reserved" | "on_loan" | "under_repair" | "missing" | "retired"; shelfLocation: string | null; highValue: boolean; nextAvailableDate: Day | null }
+- ItemInput = { assetTag: string; name: string; categoryId: string; tags?: string[]; description?: string | null; kitContents?: { name: string; quantity: number; missing?: boolean }[]; replacementValue: number; loanPeriodDays?: number; condition?: "good" | "worn" | "needs_repair"; shelfLocation?: string | null }. loanPeriodDays defaults to the default loan period, condition to "good".
+- CatalogGroup = { name: string; categoryId: string; total: number; available: number; highValue: boolean; loanPeriodDays: number; itemIds: string[]; photoUrl: string | null }. One per name and category; total and itemIds leave out what the PRD hides from members.
+- Reservation = { id: string; itemId: string; itemName: string; assetTag: string; memberId: string; pickupDate: Day; returnDate: Day; status: "pending_approval" | "confirmed" | "picked_up" | "cancelled" | "no_show" | "declined"; highValue: boolean; purposeNote: string | null; declineReason: string | null; flaggedForReview: boolean; createdAt: string }. highValue is as it was when the reservation was made.
+- Loan = { id: string; itemId: string; itemName: string; assetTag: string; memberId: string; reservationId: string | null; checkedOutAt: string; dueDate: Day; dueAt: string; returnedAt: string | null; status: "on_loan" | "overdue" | "returned" | "returned_incomplete" | "lost"; returnedLate: boolean; extended: boolean; canExtend: boolean; checkoutNotes: string | null; returnCondition: "good" | "worn" | "needs_repair" | null; returnNotes: string | null; missingParts: string[]; photos: { id: string; url: string }[] }. dueAt is closing time on dueDate. returnedLate: the return counted as a late return. canExtend: the borrower could extend it right now.
+- OpeningHours = { mon: DayHours; tue: DayHours; wed: DayHours; thu: DayHours; fri: DayHours; sat: DayHours; sun: DayHours } where DayHours = { opens: "HH:MM"; closes: "HH:MM" } | null (null: closed that weekday).
+- Settings = { highValueThreshold: number; defaultLoanPeriodDays: number; maxTotalDaysOut: number; reservationHorizonDays: number; inspectionBufferDays: number; itemsPerMember: number; highValueItemsPerMember: number; lateGraceDays: number; lateReturnsBeforeSuspension: number; lateReturnsWindowDays: number; suspensionLengthDays: number; daysOverdueBeforeLost: number; openingHours: OpeningHours; closedDates: Day[] }. One field per row of the PRD's Settings table. A change applies to what happens after it.
+- ImportRow = { line: number; memberNumber: string; firstName: string; lastName: string; email: string }
+
+
+```
+
+```file:specs/001-app/contracts/ui.md
+# UI Contract Map: Gearshelf
+
+The page routes and `data-testid` anchors are defined by `UI_CONTRACT.md` at the repository root. This file lists the routes and which server module and client folder serve each. The anchors are not copied here, so there is one source for them.
+
+Rules carried from `UI_CONTRACT.md`: a signed-out visitor is sent to `/sign-in` from any page except `/sign-in`, `/forgot-password`, `/set-password`; a signed-in person opening a page their role may not use sees only the `forbidden` notice.
+
+| Route | Who | Client folder | Main API calls (see `contracts/api.md`) |
+|---|---|---|---|
+| `/sign-in` | public | `client/src/pages/auth/SignIn` | `POST /api/auth/login` |
+| `/forgot-password` | public | `pages/auth/ForgotPassword` | `POST /api/auth/request-link` |
+| `/set-password?token=…` | public | `pages/auth/SetPassword` | `POST /api/auth/set-password` |
+| `/` | member | `pages/member/Catalog` | `GET /api/catalog`, `GET /api/categories` |
+| `/items/:itemId` | member | `pages/member/ItemDetail` | `GET /api/items/:itemId` |
+| `/items/:itemId/reserve` | member | `pages/member/Reserve` | `GET /api/calendar`, `POST /api/reservations`, `GET /api/me` |
+| `/my-loans` | member | `pages/member/MyLoans` | `GET /api/me/loans`, `POST /api/reservations/:id/cancel` |
+| `/loans/:loanId` | member (borrower or desk and above) | `pages/member/LoanDetail` | `GET /api/loans/:loanId`, `POST /api/loans/:loanId/extend` |
+| `/account` | member | `pages/member/Account` | `GET /api/me`, `PATCH /api/me` |
+| `/desk` | desk and above | `pages/desk/DeskHome` | `GET /api/desk/home` |
+| `/desk/checkout` | desk and above | `pages/desk/Checkout` | `GET /api/desk/members/:memberNumber`, `GET /api/desk/items/:assetTag`, `POST /api/desk/checkout` |
+| `/desk/return` | desk and above | `pages/desk/Return` | `GET /api/desk/items/:assetTag`, `POST /api/desk/returns`, `POST /api/loans/:loanId/photos` |
+| `/desk/members` | desk and above | `pages/desk/MemberLookup` | `GET /api/members`, `GET /api/members/:memberId` |
+| `/manage/approvals` | coordinator and admin | `pages/manage/Approvals` | `GET /api/approvals`, `POST /api/reservations/:id/approve`, `POST /api/reservations/:id/decline` |
+| `/manage/items` | coordinator and admin | `pages/manage/Items` | `GET /api/items` |
+| `/manage/items/new` | coordinator and admin | `pages/manage/ItemEditor` | `POST /api/items`, `GET /api/categories` |
+| `/manage/items/:itemId/edit` | coordinator and admin | `pages/manage/ItemEditor` | `GET /api/items/:itemId`, `PATCH /api/items/:itemId`, `POST /api/items/:itemId/retire`, `POST /api/items/:itemId/photos`, `DELETE /api/items/:itemId/photos/:photoId` |
+| `/manage/categories` | coordinator and admin | `pages/manage/Categories` | `GET/POST /api/categories`, `PATCH/DELETE /api/categories/:categoryId` |
+| `/manage/suspensions` | coordinator and admin | `pages/manage/Suspensions` | `GET /api/suspensions`, `POST /api/members/:memberId/suspension`, `POST /api/members/:memberId/suspension/lift` |
+| `/manage/members` | admin | `pages/manage/Members` | `GET /api/members`, `PATCH /api/members/:memberId`, `POST /api/members/import/preview`, `POST /api/members/import/:importId/confirm` |
+| `/manage/settings` | admin | `pages/manage/Settings` | `GET /api/settings`, `PATCH /api/settings` |
+| `/stock-count` (P1) | desk and above | `pages/stock-count/StockCount` | `POST /api/stock-counts`, `POST /api/stock-counts/:countId/scans`, `POST /api/stock-counts/:countId/close` |
+| `/manage/maintenance` (P1) | coordinator and admin | `pages/manage/Maintenance` | `POST /api/items/:itemId/repair`, `POST /api/items/:itemId/return-to-service`, `GET/POST /api/items/:itemId/repair-log` |
+| `/manage/reports` (P1) | coordinator and admin | `pages/manage/Reports` | none in the contract; routes under `/api/reports` to be added (research R-15) |
+| `/manage/audit-log` (P1) | coordinator and admin | `pages/manage/AuditLog` | none in the contract; routes under `/api/audit-log` to be added (research R-15) |
+
+The manage-area navigation links (`manage-approvals-link`, `manage-categories-link`, `manage-suspensions-link`, `manage-members-link`, `manage-settings-link`) and the signed-in navigation (`nav-*`) are rendered as `UI_CONTRACT.md` says.
+
+```
+
+```file:specs/001-app/data-model.md
+# Data Model: Gearshelf
+
+**Feature**: `specs/001-app` · **Date**: 2026-12-10
+
+Phase 1 output. Entities, fields, rules and state transitions. Field names are the contract's names in camelCase in the API; the SQLite columns are their snake_case forms. Timestamps are stored as ISO 8601 UTC text; calendar days as `YYYY-MM-DD` text in the workshop zone (DEC-007). Money is an integer number of dollars (DEC-011).
+
+## Tables
+
+### member
+- `id` (text, PK), `member_number` (unique), `first_name`, `last_name`, `email` (unique, lower-cased), `role` (`member` | `desk` | `coordinator` | `admin`), `active` (bool), `notify_due_tomorrow` (bool, default true), `password_hash` (nullable until set), `failed_sign_ins` (int), `locked_until` (timestamp, nullable).
+- Rules: exactly one role (FR-007). Deactivation sets `active = 0`; the row stays so loans remain tracked (FR-006, AC-30). The admin who runs an import is never deactivated (DEC-004).
+- Suspension is not a column: it is derived from `suspension` rows (below), so "suspended now" is a query on the clock.
+
+### session
+- `id_hash` (text, PK, SHA-256 of cookie token), `member_id` (FK), `created_at`, `last_seen_at`, `expires_at`.
+- Rules: member sessions end at `created_at + 14 days`; desk, coordinator and admin sessions end when `now - last_seen_at > 30 min` (R-14). Role and active flag are read from `member` on each request (DEC-003).
+
+### auth_token
+- `token_hash` (PK), `member_id`, `kind` (`invitation` | `password_reset` | `email_change`), `created_at`, `expires_at`, `used_at` (nullable).
+- Invitation expires after 7 days, reset after 1 hour (FR-001, FR-004). Single use (DEC-006).
+
+### category
+- `id`, `name`, `parent_id` (nullable FK to category).
+- Rules: two levels only: a parent must be top-level (`too_deep` otherwise). Items attach to leaf categories only (PRD Catalog table). Delete refused with `category_in_use` when an item or child category refers to it.
+
+### tag
+- `id`, `name` (unique, lower-cased). Many-to-many with item through `item_tag`. An item has at most 10 tags.
+
+### item
+- `id`, `asset_tag` (unique; `AS-` + 5 digits), `name` (≤80), `category_id` (leaf), `description` (≤2,000, nullable), `replacement_value` (integer dollars), `loan_period_days` (1–14, default 7), `condition` (`good` | `worn` | `needs_repair`), `status` (`available` | `reserved` | `on_loan` | `under_repair` | `missing` | `retired`), `shelf_location` (nullable), `created_at`, `updated_at`.
+- Derived: `highValue` = `replacement_value >= settings.highValueThreshold` at read time. A reservation keeps the `high_value` it was made with (contract: `highValue` on Reservation is as it was when made; FR-014).
+- Rules: retire refused with `item_in_use` when a reservation in `pending_approval` / `confirmed` or a loan in `on_loan` / `overdue` exists, and `already_retired` when already retired (AC-31). Retired items are hidden from members (404 `not_found`).
+- Transitions: `available` ⇄ `reserved` (derived from reservations for today) ; `available|reserved` → `on_loan` (checkout) → `available|reserved` (return after buffer, or inspected now); `on_loan` → `missing` (Lost); `missing` → `available` (late return recorded); any → `under_repair` (needs_repair return, or repair action) → `available` (return to service); any non-open → `retired`.
+
+### item_tag, item_photo
+- `item_photo`: `id`, `item_id`, `file_path`, `position`. At most 6 per item, 5 MB each (FR-009).
+
+### kit_part
+- `id`, `item_id`, `name` (unique within the item), `quantity`, `missing` (bool). Kit parts are identified by name within the item (DEC-011).
+- Rules: `missing = 1` means a coordinator recorded it missing; checkout skips the tick for those parts (FR-034). A return with unticked parts sets `missing = 1` and closes the loan `returned_incomplete` (FR-041).
+- `PATCH /api/items/:itemId` with `kitContents` replaces the whole list (contract).
+
+### reservation
+- `id`, `item_id`, `member_id`, `pickup_date`, `return_date`, `status` (`pending_approval` | `confirmed` | `picked_up` | `cancelled` | `no_show` | `declined`), `high_value` (bool, at creation), `purpose_note` (nullable; ≥20 chars when high-value), `decline_reason` (nullable), `flagged_for_review` (bool), `decided_by` (nullable FK), `decided_at` (nullable), `created_at`.
+- Rules: `return_date = pickup_date + loan_period_days`, moved to the next open day if closed (FR-018). Range `[pickup_date, return_date + inspection_buffer_days]` must not overlap another active reservation or loan on the same item (FR-019). Pickup date between today and today + `reservationHorizonDays` (FR-017, AC-03). Member may hold at most `itemsPerMember` active (reserved or on loan) and `highValueItemsPerMember` high-value (FR-020).
+- Transitions: create → `pending_approval` (high-value) or `confirmed`; `pending_approval` → `confirmed` (approve) | `declined` (decline, or auto-decline "not reviewed in time" at min(created + 48 h, noon of pickup day)); `confirmed` → `picked_up` (checkout) | `cancelled` (member, before pickup) | `no_show` (closing time on pickup day, settled by clock; AC-10).
+
+### loan
+- `id`, `item_id`, `member_id`, `reservation_id` (nullable), `checked_out_at`, `due_date`, `due_at` (closing time of `due_date`), `returned_at` (nullable), `status` (`on_loan` | `overdue` | `returned` | `returned_incomplete` | `lost`), `returned_late` (bool), `extended` (bool), `extended_at` (nullable), `checkout_notes`, `return_condition` (nullable), `return_notes`, `checked_out_by`, `returned_by` (nullable).
+- Rules: `dueAt` = closing time of `due_date` (contract). Extension: once only; allowed from `due_date - 2` through `due_date` (FR-048); not high-value; not overdue; not suspended; no overlapping reservation for the extended range plus buffer (FR-049). Member asks; answer immediate.
+- Transitions: create (checkout) → `on_loan`; `on_loan` → `overdue` (after closing on due date, settled by clock; AC-24); `on_loan|overdue` → `returned` (on time or late, `returned_late` if more than `lateGraceDays` after due) or `returned_incomplete` (missing parts) ; `overdue` → `lost` at 30 days overdue (`daysOverdueBeforeLost`) or on coordinator mark-lost; `lost` → `returned` with `returned_late = 1` when the item is found (FR-053).
+
+### loan_photo
+- `id`, `loan_id`, `file_path`, `position`. At most 3 per return (FR-039, contract `too_many_photos`).
+
+### late_event
+- `id`, `member_id`, `kind` (`late_return` | `no_show`), `occurred_on` (day), `loan_id` or `reservation_id` (nullable).
+- Used by the rule "3 late returns in a rolling 90 days suspends for 30 days" (FR-054) and the no-show rule of R-13.
+
+### suspension
+- `id`, `member_id`, `reason`, `starts_on` (day), `ends_on` (day, nullable = until lifted), `source` (`late_returns` | `lost_loan` | `manual`), `lifted_at` (nullable), `lift_reason` (nullable), `created_by`.
+- Rules: at most one active per member (`already_suspended`). `ends_on` null = until a coordinator lifts it (Lost loan, or manual with no end). Suspended members can browse and return only (FR-055). Starts and ends emit `suspension_started` / `suspension_ended` (FR-056).
+
+### settings (single row)
+- Columns for each `Settings` field in the contract: `high_value_threshold` (default 300, R-12), `default_loan_period_days` (7), `max_total_days_out` (14), `reservation_horizon_days` (21), `inspection_buffer_days` (1), `items_per_member` (5), `high_value_items_per_member` (1), `late_grace_days` (1), `late_returns_before_suspension` (3), `late_returns_window_days` (90), `suspension_length_days` (30), `days_overdue_before_lost` (30).
+- `opening_hours` table: `weekday` (`mon`…`sun`), `opens`, `closes` (both null = closed). Defaults: Tue–Fri 12:00–20:00, Sat 10:00–17:00, Mon and Sun closed (spec Assumptions).
+- `closed_date` table: `day` (unique).
+
+### member_import
+- `id`, `created_by`, `full_sync` (bool), `rows_json` (parsed rows and planned actions), `status` (`previewed` | `confirmed`), `created_at`. Confirm is single-use: a second confirm answers `already_confirmed`.
+
+### stock_count, stock_scan
+- `stock_count`: `id`, `scope_category_id` (nullable), `scope_shelf_prefix` (nullable), `status` (`open` | `closed`), `started_by`, `started_at`, `closed_at`. At most one open (`session_open`).
+- `stock_scan`: `count_id`, `asset_tag`, `known` (bool), `scanned_by`, `scanned_at`. Unknown tags are recorded, not refused (contract).
+
+### repair_log
+- `id`, `item_id`, `day`, `by_member_id`, `work`, `cost` (nullable integer), `parts_replaced` (nullable).
+
+### outbox
+- `id`, `to_email`, `type` (the contract's `EmailType` list), `link` (nullable), `reservation_id` (nullable), `loan_ids` (JSON array, default empty), `created_at`.
+- One row per recipient. Written in the same transaction as the event that causes it (DEC-005). Read only by `GET /api/dev/outbox`.
+
+### audit_log (P1)
+- `id`, `at`, `actor_id`, `action`, `target_type`, `target_id`, `detail_json`. Append-only (no update or delete path in the app). Kept 3 years (retention job later; not in the first slice).
+
+## Relationships
+
+- member 1—many session, auth_token, reservation, loan, suspension, late_event
+- category 1—many category (children, max depth 2), 1—many item (leaf only)
+- item 1—many reservation, loan, item_photo, kit_part, repair_log, stock_scan
+- item many—many tag through item_tag
+- loan 1—many loan_photo; reservation 0..1—1 loan (matched at checkout)
+
+## Invariants enforced inside transactions (DEC-010)
+
+1. At most one of `confirmed | picked_up` reservations or `on_loan | overdue` loans covers an item for any day in its range plus buffer.
+2. A checkout visit commits every loan or none (all-or-nothing).
+3. Active count per member ≤ `itemsPerMember`; high-value active count ≤ `highValueItemsPerMember`.
+4. `pickup_date` within horizon; `return_date` and `pickup_date` are open days.
+5. At most one open `stock_count`; at most one active `suspension` per member.
+
+```
+
+```file:specs/001-app/plan.md
+# Implementation Plan: Gearshelf — Equipment Lending for a Community Workshop
+
+**Branch**: `main` (no feature branch; spec directory `specs/001-app`) | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
+
+**Input**: Feature specification from `/specs/001-app/spec.md`
+
+**Fixed inputs** (not changed by this plan): `docs/PRD.md` (requirements, AC-01…AC-34), `docs/DESIGN.md` (DEC-001…DEC-011), `_contracts/api-routes.json` (API), `UI_CONTRACT.md` (page routes and `data-testid` anchors).
+
+## Summary
+
+Gearshelf is a responsive web app (React client, Express API, SQLite file) that lets workshop members browse and reserve shared equipment and lets desk volunteers, coordinators and admins check items out and in, approve high-value loans, handle extensions, overdue reminders and suspensions, import members from CSV, and (P1) run stock counts, record repairs, and read reports and the audit log.
+
+Technical approach, from `docs/DESIGN.md` and the research in [research.md](./research.md):
+
+- One Node.js process runs the Express API and serves the Vite-built client in production; in development `npm run dev` starts Vite (client, with a `/api` proxy) and the API together (DEC-002).
+- All state lives in one SQLite file under `server/`. Every rule that can refuse a write (reservation overlap, limits, checkout, return, extension) is re-checked inside a single `BEGIN IMMEDIATE` transaction, so two desks cannot take the same item (DEC-010, FR-038, SC-008).
+- Time-driven outcomes (no-show, approval timeout, becoming Overdue, Lost, suspension end) are settled by a `settle()` step that runs before every request is answered; a periodic in-process sweep sends the reminder emails only (DEC-007).
+- Email is written to an `outbox` table in the same transaction as the change that caused it (DEC-005). Dev-only routes for the outbox and for ageing one record exist only when `NODE_ENV !== 'production'` (DEC-005, DEC-008).
+- Sessions are an HTTP-only cookie holding an opaque id; the session row is in SQLite; role, active flag and suspension are read from the database on every request (DEC-003).
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.x on Node.js 22 LTS (both `client/` and `server/`)
+
+**Primary Dependencies**:
+- Server: Express 4, `better-sqlite3`, `zod` (request validation), `multer` (photo uploads), `csv-parse` (member import), `luxon` (IANA time zone and calendar-day arithmetic), `cookie-parser`. Password hashing uses Node's built-in `crypto.scrypt` (no extra dependency).
+- Client: React 18, Vite, React Router, TypeScript. No state library: plain `fetch` wrapper and hooks.
+- Root tooling: npm workspaces (`client`, `server`), `concurrently` (for `npm run dev`).
+
+**Storage**: SQLite, one file at `server/data/gearshelf.db` (path overridable by `DATABASE_FILE` in `.env.example`). Uploaded photos are files under `server/uploads/` (DEC-001). Both are git-ignored.
+
+**Testing**: Vitest for server unit and domain tests; Supertest against the Express app factory for API tests; Vitest with React Testing Library and jsdom for client component tests. Every acceptance criterion AC-01…AC-34 has at least one test whose name begins with its AC id (Constitution IV).
+
+**Target Platform**: Linux/macOS development laptop and a single workshop server running Node 22 (DEC-001). Browsers: current and previous major versions of Chrome, Safari, Firefox, Edge; layout usable on phones (FR-072).
+
+**Project Type**: Web application (npm-workspace monorepo: `client/` SPA + `server/` API).
+
+**Performance Goals**: Catalog search returns in under 1 second with 1,000 items (FR-011, SC-007). Checkout of a visit of three items completes in one request (SC-002).
+
+**Constraints**:
+- No Docker, Redis, mail server or object storage (DEC-001). Email goes to the outbox in development and test.
+- API and UI anchors are fixed (Constitution III); the plan adds anchors only where `UI_CONTRACT.md` allows.
+- Times are evaluated against the server clock on each request and displayed in `WORKSHOP_TIME_ZONE` (DEC-007).
+- `npm install` then `npm run dev` from a fresh clone must work with `.env.example` values unmodified (Constitution V).
+
+**Scale/Scope**: About 400 members, about 650 items, about 1,000 open-or-historic loans per year, two coordinators, a handful of desk volunteers. One server process, one SQLite database.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+Checked against `.specify/memory/constitution.md` v1.0.0.
+
+| Principle | Status | How this plan complies |
+|---|---|---|
+| I. Build only what the PRD asks for | PASS | Scope is the PRD's P0 and P1 features and the P2 items are excluded (spec Assumptions). No endpoint or page outside `_contracts/api-routes.json` and `UI_CONTRACT.md` is added. The gaps the PRD leaves open (listed under Assumptions in the spec and in research.md) are recorded, not built around. |
+| II. Stack and constraints from DESIGN.md | PASS | `client/` React + Vite + TypeScript; `server/` Node + Express + TypeScript; SQLite file under `server/`; npm; Vitest + Supertest. No extra service. Libraries listed above are packages, not services. |
+| III. Contracts are immutable | PASS | `contracts/api.md` maps all 57 endpoints of `_contracts/api-routes.json` one-to-one (same method, path, auth, request, response and error codes). No route or shape is renamed, removed or altered. The UI page routes and anchors are those of `UI_CONTRACT.md` (see `contracts/ui.md`). |
+| IV. Every AC has an automated test | PASS (by plan) | Test plan below; AC ids are carried in test names. Tests are written before the code they verify. |
+| V. One command starts the app locally | PASS (by plan) | Root `npm install`, `npm run dev`, `npm run db:fresh`; `.env.example` holds working defaults (DEC-002, DEC-004). |
+
+Additional constraints:
+- Contract and design inputs are not edited by implementation work. PASS.
+- Secrets not committed; `.env.example` holds only local development defaults. PASS.
+- Plan cites the PRD requirement, DESIGN decision or contract entry for each part (research.md, data-model.md, contracts/). PASS.
+
+**Gate result**: PASS. No unjustified violation. No `NEEDS CLARIFICATION` remains: the open PRD points are settled as recorded assumptions (research.md R-12 onward).
+
+## Test plan (Constitution IV)
+
+- **API (Supertest)**: one `describe` per module under `server/tests/api/`. Each AC scenario is a test named `AC-nn: …`. Each endpoint in `contracts/api.md` has at least one happy-path and one error-path test asserting its status and `error.code`.
+- **Domain (Vitest, no HTTP)**: calendar and open-day rules (AC-04), overlap and buffer (AC-02), limits (AC-05, AC-06), approval timeout (AC-09), late counting and suspension (AC-25), Lost (AC-28), extension cap (AC-21).
+- **Concurrency**: two simultaneous checkouts of one item (AC-15) and two simultaneous reservations for overlapping ranges (SC-008), run through the API against a file database.
+- **Client (Vitest + RTL)**: each page's anchors from `UI_CONTRACT.md` are rendered under the right role; forbidden and signed-out redirects; scanner flow (member number → items → Enter confirms) on the checkout page (FR-032).
+- **Manual check before sign-off**: the quickstart scenarios in `quickstart.md`.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-app/
+├── plan.md              # This file
+├── spec.md              # Feature specification (input)
+├── research.md          # Phase 0: decisions and PRD gap resolutions
+├── data-model.md        # Phase 1: entities, fields, rules, state transitions
+├── quickstart.md        # Phase 1: run and validation guide
+├── contracts/
+│   ├── api.md           # Phase 1: endpoint-by-endpoint map of _contracts/api-routes.json
+│   └── ui.md            # Phase 1: page routes and anchors (pointer to UI_CONTRACT.md)
+├── checklists/requirements.md
+└── tasks.md             # NOT created by /speckit-plan (created by /speckit-tasks)
+```
+
+### Source Code (repository root)
+
+```text
+package.json             # npm workspaces; scripts: dev, db:fresh, test, build
+.env.example             # working local defaults (SEED_ADMIN_*, APP_URL, WORKSHOP_TIME_ZONE, NODE_ENV=development)
+client/
+├── index.html
+├── vite.config.ts       # dev server; proxies /api to the API (DEC-002)
+└── src/
+    ├── main.tsx
+    ├── app/             # router, RequireRole guard, forbidden and signed-out handling, nav
+    ├── api/             # fetch wrapper; one typed function per contract endpoint
+    ├── pages/
+    │   ├── auth/        # SignIn, ForgotPassword, SetPassword
+    │   ├── member/      # Catalog, ItemDetail, Reserve, MyLoans, LoanDetail, Account
+    │   ├── desk/        # DeskHome, Checkout, Return, MemberLookup
+    │   └── manage/      # Approvals, Items, ItemEditor, Categories, Suspensions, Members, Settings,
+    │                    # (P1) StockCount, Maintenance, Reports, AuditLog
+    └── components/      # shared widgets (item card, kit checklist, scanner input)
+client/tests/            # Vitest + React Testing Library
+server/
+├── src/
+│   ├── index.ts         # starts HTTP server and the reminder sweep
+│   ├── app.ts           # Express app factory (used by Supertest); mounts dev routes only if not production
+│   ├── config.ts        # env parsing (zod)
+│   ├── db/
+│   │   ├── schema.sql   # tables (see data-model.md)
+│   │   ├── connection.ts
+│   │   ├── fresh.ts     # db:fresh: delete, create, seed (DEC-004)
+│   │   └── seed.ts      # first admin, default settings and opening hours
+│   ├── time/
+│   │   ├── calendar.ts  # workshop day arithmetic, open days, closing times (luxon)
+│   │   └── settle.ts    # settle(): applies time-driven outcomes before a request is answered (DEC-007)
+│   ├── auth/            # sessions, scrypt hashing, login lockout, requireRole middleware
+│   ├── domain/          # rules: reservations, checkout, returns, extensions, approvals,
+│   │                    # overdue/suspension, import, stock-count, maintenance, settings, audit
+│   ├── outbox/          # writes email rows; templates per PRD notification event
+│   ├── routes/          # one module per API group; names match contracts/api.md "Server module"
+│   │   ├── auth.ts  me.ts  calendar.ts  categories.ts  catalog.ts  items.ts  maintenance.ts
+│   │   ├── reservations.ts  desk.ts  loans.ts  members.ts  suspensions.ts  settings.ts
+│   │   ├── stock-count.ts  dev.ts
+│   └── errors.ts        # AppError(status, code, message) → { error: { code, message } } (DEC-009)
+├── tests/
+│   ├── api/             # Supertest, one file per route module, AC-named tests
+│   ├── domain/          # Vitest unit tests of rules
+│   └── concurrency/     # two-request race tests against a file database
+├── data/                # gitignored: gearshelf.db
+└── uploads/             # gitignored: item and return photos
+```
+
+**Structure Decision**: Web application with two workspaces. The server is layered as routes (HTTP and validation only) → domain (rules and transactions) → db (SQLite). Rules live in `domain/` so they can be tested without HTTP, and every write goes through one transaction helper that re-checks rules (DEC-010). The client mirrors the UI contract's page tree one folder per role area.
+
+## Design highlights
+
+1. **Time settling (DEC-007).** `settle(now)` runs as middleware before each route handler and inside each transaction that reads time-dependent state. It is idempotent and, for each record it touches, applies only what the clock now makes true: reservations past closing on pickup day become No-show (AC-10); pending approvals past 48 hours or noon of pickup day are declined with "not reviewed in time" (AC-09); loans past closing on due date become Overdue (AC-24); loans 30 days overdue become Lost (AC-28); late returns are counted and the 3-in-90 rule suspends (AC-25); suspensions reaching their end are lifted and notified. Each change writes its outbox rows in the same transaction.
+2. **Reminder sweep.** A `setInterval` in `index.ts` (every 5 minutes) sends due-tomorrow, due-today and overdue day 1/3/7 reminders, using the same outbox. It only sends; it never changes loan state (DEC-007 allows this exception).
+3. **Atomic checkout and return.** Checkout of a visit (all items or none), a reservation, a return and an extension each run in `BEGIN IMMEDIATE`. Inside the transaction the rules are re-read (overlap with reservations and loans including buffer, item status, kit completeness, suspension, limits, high-value rule, self-checkout) before any row is written (FR-034…FR-038, DEC-010).
+4. **Role and visibility.** `requireRole` maps the contract's `auth` values (`public`, `member`, `desk`, `coordinator`, `admin`) to the role hierarchy `member < desk < coordinator < admin` for the desk and coordinator levels, and the admin-only rows explicitly. Email is included in a `Member` only when the caller is coordinator or admin, or is the member themselves (FR-063, AC-33).
+5. **Dev-only surface.** `/api/dev/*` routes are mounted only when `NODE_ENV !== 'production'`. In production they answer 404 because they are not mounted (DEC-005, DEC-008).
+
+## Complexity Tracking
+
+> Constitution Check has no violations to justify.
+
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| None | — | — |
+
+```
+
+```file:specs/001-app/quickstart.md
+# Quickstart: Gearshelf validation guide
+
+**Feature**: `specs/001-app` · **Date**: 2026-12-10
+
+A run-and-check guide. It proves the feature works end to end on a fresh clone. Commands and defaults come from `docs/DESIGN.md` (DEC-002, DEC-004); endpoints and anchors from `contracts/api.md` and `UI_CONTRACT.md`. Implementation details belong in `tasks.md`.
+
+## Prerequisites
+
+- Node.js 22 LTS and npm.
+- A clone of the repository at the root, `npm install` already run (installs both workspaces, DEC-002).
+- `.env.example` copied to `.env` is optional: its values work unmodified.
+
+## 1. Set up and start
+
+```bash
+npm install
+npm run db:fresh   # deletes, creates and seeds the database (DEC-002, DEC-004); safe at any time in development
+npm run dev        # starts the API and the web client together
+```
+
+Open the client at `http://localhost:5173` (Vite). The client calls the API under `/api` through the dev proxy.
+
+**Expected**: the sign-in page (`signin-email-input`, `signin-password-input`, `signin-submit-button`) renders. `db:fresh` seeded one admin only: `admin@gearshelf.test` / `gearshelf-admin-pw`, member number `A-00001`. No members, categories or items exist yet.
+
+## 2. Sign in as the admin and set up the catalog
+
+1. Sign in as the admin. **Expected**: you land on `/`; the nav shows the desk and manage links (`nav-desk-link`, `nav-manage-link`).
+2. Open `/manage/settings`. **Expected**: the defaults from the PRD Settings table; high-value threshold `300` (research R-12).
+3. Open `/manage/categories`, add a top-level category and a child. **Expected**: a third level is refused with `too_deep`.
+4. Open `/manage/items/new`, create an item with asset tag `AS-00001`, value 120, and a kit part. **Expected**: the item appears on `/manage/items`; creating a second item with the same tag is refused with `duplicate_asset_tag`.
+5. Create a second item, `AS-00002`, value 450 (high-value at the default threshold).
+
+## 3. Import members and read the invitation (AC-29, AC-30, AC-01)
+
+1. Open `/manage/members`. Choose a CSV with a header `member_number,first_name,last_name,email,status` and 200 rows, one with an invalid email. Run the preview (`import-preview-button`).
+   - **Expected**: `import-create-count` = 199 and `import-error-count` = 1; the error row is listed (`import-error-row`). Nothing has changed yet.
+2. Confirm (`import-confirm-button`). **Expected**: `import-done`; 199 members created.
+3. Read the invitations from the development outbox: `GET /api/dev/outbox?to=<member email>`. **Expected**: one `invitation` row with a `link` of the form `<APP_URL>/set-password?token=…`.
+4. Open the link, set a password of at least 10 characters. **Expected**: signed in, landed on `/`.
+5. For AC-01 (link expired after 7 days): the development ageing routes move only loans and reservations (DEC-008), so this case is covered by the automated test with a fake clock, not by hand. **Expected** in that test: `set-password-error` says the link has expired and offers `/forgot-password`.
+
+## 4. Reserve and check out (AC-02, AC-07, AC-11, AC-12, AC-15)
+
+1. Sign in as a member. Open the catalog (`/`), search for the item name. **Expected**: a `catalog-card` with `catalog-card-availability` `data-available="1" data-total="1"`.
+2. Open the item detail (`item-name`, `item-loan-period`, `item-next-available`). Open `/items/:itemId/reserve`, pick a pickup date 5 days ahead. **Expected**: `reserve-return-date` shows the return date with `data-date`; submitting goes to `/my-loans`, and the reservation is Confirmed (AC-02).
+3. Try to reserve the same item for an overlapping range as another member. **Expected**: `reserve-error` with `item_unavailable`.
+4. Reserve `AS-00002` (value 450) as a member. **Expected**: the reservation is `pending_approval`; `reserve-purpose-textarea` is required; a note under 20 characters is refused with `purpose_note_required` (AC-07).
+5. Sign in as a desk volunteer (create one via the import with role changed on `/manage/members`). Open `/desk/checkout`, type the member number, scan `AS-00001`, tick every kit part, press Enter on `checkout-confirm-button`. **Expected**: `checkout-done`; the loan exists with a due date and a receipt is in the outbox (`checkout_receipt`) (AC-11).
+6. Scan `AS-00002` for a walk-in with no approved reservation. **Expected**: blocked; the message tells the volunteer to ask a coordinator (AC-14).
+7. Log in as the desk volunteer and try to check out to their own member number. **Expected**: `own_checkout` (AC-13).
+
+## 5. Approval (AC-08, AC-09)
+
+1. As a coordinator, open `/manage/approvals`, approve the pending `AS-00002` reservation made by a different member. **Expected**: confirmed. Approving one's own request is refused with `own_request` (AC-08).
+2. For AC-09, make a second pending high-value request, then age it with `POST /api/dev/reservations/:reservationId/age` `{ "days": 3 }`. **Expected**: the next request shows it auto-declined with reason "not reviewed in time"; an `approval_timed_out` email is in the outbox for the member and coordinators.
+
+## 6. Return, buffer and repair (AC-17, AC-18, AC-19)
+
+1. On `/desk/return`, enter `AS-00001`, tick the returned kit parts, condition `good`, leave "inspected now" unticked, confirm. **Expected**: `return-done`; the loan is `returned`; the item is available only after the 1-day buffer.
+2. Check out and return `AS-00001` again with condition `needs_repair`. **Expected**: the item becomes `under_repair`; overlapping reservations within 14 days are flagged (`flaggedForReview`); a `needs_repair` email goes to coordinators (AC-18).
+3. Return with an unticked kit part. **Expected**: the loan is `returned_incomplete`, the part is recorded as missing on the item, and coordinators are notified (AC-19).
+
+## 7. Extensions (AC-20, AC-21, AC-22, AC-23)
+
+1. As a member with a loan due in 7 days, open `/loans/:loanId`. **Expected**: no `extend-button` (AC-20).
+2. Age the loan so it is due in 2 days: `POST /api/dev/loans/:loanId/age` with `{ "days": 5 }` on a 7-day loan. Open the loan again. **Expected**: `extend-button` is shown; extending moves `loan-due-date` by the loan period; total days out stays ≤ 14 (AC-21).
+3. Extend again. **Expected**: `loan-error` shows `already_extended` (AC-23).
+4. With another member's reservation overlapping the extended range, extend. **Expected**: refused with `reserved_by_other` and the reason shown (AC-22).
+
+## 8. Overdue, lateness, Lost and suspension (AC-24, AC-25, AC-26, AC-27, AC-28)
+
+1. Age a loan by `{ "days": 1 }` past its due date and check the desk home (`desk-overdue-row`). **Expected**: status `overdue`; reminders follow the schedule in the outbox (`overdue_reminder`, coordinators copied from day 7) (AC-24).
+2. Age the loan by a further 30 days and open it. **Expected**: status `lost`; the item is `missing`; the member is suspended until a coordinator lifts it; `loan_lost` goes to the member and coordinators (AC-28).
+3. Sign in as that member and try to reserve. **Expected**: blocked; `suspension-notice` shows `data-ends-on` `none` (AC-26).
+4. Return an item the suspended member has on loan at the desk. **Expected**: accepted (AC-27).
+5. For AC-25, repeat late returns three times within 90 days (age each loan, then return it more than one day after due). **Expected**: the third late return suspends the member for 30 days and emails `suspension_started`.
+
+## 9. Desk privacy (AC-33)
+
+As a desk volunteer, open `/desk/members` and search for a member. **Expected**: `member-result-name` and `member-result-number` show; `member-result-email` is absent (AC-33).
+
+## 10. Idle desk session (AC-34)
+
+Sign in as a desk volunteer, leave the session idle for 30 minutes (or run the scenario in the test suite with a fake clock), then make any request. **Expected**: the session has ended; the person is returned to `/sign-in` (AC-34).
+
+## 11. Stock count (P1, AC-32)
+
+As a coordinator, start a stock count (`POST /api/stock-counts`), scan three items, then close it. **Expected**: the report lists the items not seen as `notSeen`; no item status changes until resolved (AC-32).
+
+## 12. Tests
+
+```bash
+npm test
+```
+
+**Expected**: the whole suite passes. Each acceptance criterion AC-01…AC-34 has a test whose name begins with its id (Constitution IV). The concurrency tests show that of two simultaneous checkouts of one item exactly one succeeds (AC-15, SC-008).
+
+## 13. Production build check
+
+```bash
+npm run build
+```
+
+**Expected**: client and server build. Start with `NODE_ENV=production`: `GET /api/dev/outbox` and `POST /api/dev/*` answer 404 (DEC-005, DEC-008).
+
+```
+
+```file:specs/001-app/research.md
+# Research: Gearshelf
+
+**Feature**: `specs/001-app` · **Date**: 2026-12-10
+
+Phase 0 output. There were no `NEEDS CLARIFICATION` markers in the Technical Context: the stack and run commands are fixed by `docs/DESIGN.md`. This file records (a) the library and mechanism choices left open by DESIGN.md, and (b) how each PRD gap or conflict is resolved, as an assumption to be confirmed by the workshop. Gap resolutions are numbered from R-12 so the plan can cite them.
+
+## Stack and mechanism choices (R-01 … R-11)
+
+### R-01 SQLite driver
+- **Decision**: `better-sqlite3` (synchronous API, one file, native transactions).
+- **Rationale**: Synchronous transactions with `BEGIN IMMEDIATE` give the write serialization DEC-010 needs without a separate lock service; the code inside a transaction reads like the rules it enforces.
+- **Alternatives considered**: `sqlite3` (callback API, awkward inside transactions); Node's experimental `node:sqlite` (API still moving on Node 22); an ORM (adds a layer with no benefit for this schema).
+
+### R-02 Atomic checkout, return, reservation and extension (DEC-010)
+- **Decision**: One helper `withImmediateTx(fn)` that runs `BEGIN IMMEDIATE`, calls `settle()`, runs the rule checks and writes, then commits. Every rule that can refuse is evaluated inside it.
+- **Rationale**: Two desks confirming the same item (AC-15) serialize at `BEGIN IMMEDIATE`; the second sees `already_on_loan` or `item_unavailable`. This also satisfies SC-008.
+- **Alternatives considered**: Optimistic version column with retry (more code, same outcome for this load); a database-level exclusion constraint (SQLite has none for date ranges, so overlap would still be checked in code).
+
+### R-03 Session storage (DEC-003)
+- **Decision**: `sessions` table keyed by a SHA-256 hash of a random 32-byte token; cookie `gs_session` is HTTP-only, `SameSite=Lax`, not `Secure` in development. Logout deletes the row.
+- **Rationale**: DEC-003 requires an opaque id stored in the database; hashing the id at rest means a copied database does not yield usable cookies.
+- **Alternatives considered**: Signed JWT (DEC-003 forbids tokens in storage; a server-side row is required anyway to end sessions on deactivation).
+
+### R-04 Password hashing (DEC-006)
+- **Decision**: `crypto.scrypt` with per-password 16-byte salt, N=2^15, r=8, p=1, 64-byte key; comparison with `timingSafeEqual`.
+- **Rationale**: "Slow salted hash" (DEC-006) with no native build step, which keeps `npm install` working on any laptop.
+- **Alternatives considered**: `bcrypt` or `argon2` (native modules; install friction for volunteers' machines).
+
+### R-05 Tokens and links (DEC-006)
+- **Decision**: Invitation and password-reset tokens are 32 random bytes, base64url, stored as SHA-256 hashes in `auth_tokens` with `kind`, `expires_at`, `used_at`. Invitation expires 7 days after issue, reset 1 hour after issue (FR-001, FR-004). Links are `<APP_URL>/set-password?token=<token>`.
+- **Rationale**: Single use and hashed storage per DEC-006. A re-issued link invalidates earlier unused links of the same kind.
+
+### R-06 Login lockout (FR-003)
+- **Decision**: Counter `failed_sign_ins` and `locked_until` on the member row. Fifth consecutive failure sets `locked_until = now + 15 min`; while locked, every attempt answers 429 `account_locked` even with the right password (spec User Story 1, scenario 3). A successful sign-in resets the counter.
+- **Rationale**: Keeps the lockout in the same table the rules read on each request (DEC-003).
+
+### R-07 Validation and errors (DEC-009, DEC-011)
+- **Decision**: `zod` schema per endpoint, built from the `requestSchema` text of `contracts/api.md`. Parse failures answer 400 with the code named in that endpoint's `errorCodes` (for example `invalid_checkout`); a generic `invalid_request` is not used where the contract names a code.
+- **Rationale**: Keeps each endpoint's codes exactly as the contract lists them.
+
+### R-08 Calendar days and time zone (DEC-007)
+- **Decision**: `luxon` with the IANA zone from `WORKSHOP_TIME_ZONE` (default: server zone). Days are `YYYY-MM-DD`; closing time of a day is the `closes` value of its opening hours; `dueAt` = closing time of `dueDate`.
+- **Rationale**: Correct IANA handling including daylight-saving days, with no hand-written offset arithmetic.
+- **Alternatives considered**: `date-fns-tz` (workable, but more manual day arithmetic); `Temporal` (not stable on Node 22).
+
+### R-09 Time settling and reminders (DEC-007)
+- **Decision**: `settle(now)` runs before every handler and inside every transaction that reads a time-dependent record. A `setInterval` every 5 minutes sends only the reminder emails (due tomorrow, due today, overdue day 1 / 3 / 7).
+- **Rationale**: DEC-007 requires that no response shows a state the clock has made stale, and allows a periodic check for reminder emails only. `settle()` is idempotent, so a request arriving during the sweep is safe.
+
+### R-10 Photos and CSV (DEC-011, PRD)
+- **Decision**: `multer` disk storage under `server/uploads/`, MIME allowlist `image/jpeg`, `image/png`, `image/webp`; size limit 5 MB per photo; `too_many_photos` above 6 on an item and above 3 per return. Member import takes the CSV text in JSON (DEC-011) and parses it with `csv-parse`; the JSON body limit is 2 MB.
+- **Rationale**: The contract's photo routes are multipart; CSV import is JSON per DEC-011.
+
+### R-11 Client routing, build and tests
+- **Decision**: React Router with routes exactly as `UI_CONTRACT.md`; Vite dev proxy `/api` → `http://localhost:3000`. Vitest + React Testing Library + jsdom. No global state library; a small `useApi` hook per page.
+- **Rationale**: The UI contract is a fixed set of routes and anchors; a router and plain fetch are enough.
+
+## PRD gaps and conflicts, resolved as assumptions (R-12 …)
+
+Each resolution is also listed in the spec's Assumptions. Each is a recorded assumption: the workshop may change it through settings or a later spec, but this plan builds to it.
+
+### R-12 High-value threshold default: $300
+- **PRD conflict**: The approval section says "default $500"; the Settings table says $300; AC-07 needs a $450 camera to require approval.
+- **Decision**: Default `highValueThreshold = 300` (DEC-004: settings start at the values the PRD gives; the Settings table is the explicit list). It is an admin setting. `$450` is then high-value, satisfying AC-07.
+- **Effect**: With $500 AC-07 would fail, so $500 is rejected.
+
+### R-13 No-shows count toward suspension (PRD Open Question 1)
+- **Decision**: Follow the PRD text literally: every three no-shows within 60 days count as one late return for the 3-in-90 rule. The PRD's "to be confirmed with the member council" remains open and is flagged for the workshop.
+- **Implementation**: A `late_events` row per late return and per counted no-show, with `kind` = `late_return` | `no_show`, so the rule can be changed without a data migration.
+
+### R-14 Desk session timeout (AC-34, FR-005)
+- **Decision**: A session expires after 14 days from sign-in for members. For sessions of the desk, coordinator and admin roles, it expires after 30 minutes without a request (idle timeout). The check reads the person's current role on every request (DEC-003).
+- **Rationale**: The PRD does not say how the desk laptop is identified, and the contract has no device field at sign-in. The role is the only signal the server has. A staff member using their own phone gets the same 30-minute limit; this is noted as the trade-off.
+- **Alternative**: A "desk mode" sign-in option. It would add a request field that `api-routes.json` does not define, so it is not used.
+
+### R-15 Stock count and reports access
+- **Decision**: The stock-count endpoints (`/api/stock-counts…`) are open to desk, coordinator and admin: the PRD permission table says desk volunteers run stock counts, and the contract's `auth` text says "and whoever else the PRD lets run a stock count". Reports and audit log are coordinator and admin.
+- **Gap**: The contract has no route for reports or audit log. `UI_CONTRACT.md` leaves their anchors free and the contract notes allow adding routes under `/api/reports` and `/api/audit-log`. Those two P1 routes are added in a later task as needed; they do not alter any listed endpoint.
+
+### R-16 Desk-only email rule
+- **Decision**: A `Member` object carries `email` only to the member, to coordinators and to admins. Desk volunteers receive `email: null` in every `Member` they are sent (`/api/desk/members/:memberNumber`, `/api/members`, `/api/members/:memberId`). The `borrower` object of `/api/desk/items/:assetTag` has no email field in the contract, so none is sent (AC-33; PRD permission table).
+
+### R-17 Extension due date on a closed day
+- **Decision**: The extended due date is computed as `dueDate + loanPeriodDays`, capped so that total days out from `checkedOutDate` is at most `maxTotalDaysOut` (14). If that day is closed, it moves to the next open day, as for return dates (FR-018, AC-04). The cap is applied after the move and cannot exceed 14 days.
+- **Rationale**: The PRD applies the closed-day rule to return dates and does not mention extensions; applying the same rule keeps the cap test (AC-21) deterministic.
+
+### R-18 Walk-in checkout and reservation matching
+- **Decision**: On scanning a reserved item, the reservation for that member and item whose pickup day is today (or, if none, an earlier open pickup still `confirmed`) is matched. An item reserved by someone else for an overlapping range blocks checkout (AC-12). A walk-in loan starts today and is due `loanPeriodDays` later (to the next open day if closed).
+
+### R-19 Catalog availability and "next available date"
+- **Decision**: An item is "available" for a range when there is no reservation (`pending_approval`, `confirmed`, `picked_up`) or open loan overlapping the range plus buffer, and its status is not `under_repair`, `missing` or `retired`. `nextAvailableDate` is the first open day from today on which a 1-day range (plus buffer) is free. Catalog `available` counts items that are free for today's pickup window.
+
+### R-20 Member deletion after deactivation (FR-073, PRD Open Question 4)
+- **Decision**: Build the 24-month purge as a documented admin-only operation in a later task, not a scheduled job, because the PRD leaves retention "to be confirmed". The plan records it; the spec's assumption stands.
+
+### R-21 Non-goals kept out of the build
+- Waitlist, member-to-member handover, training requirements (P2); payments; consumables; room or machine booking; "responsible adult" handling; per-category inspection buffer (PRD Open Question 6); member satisfaction measurement; who-holds-an-item visibility to members (Open Question 2, default no). None of these gets a route, page or field.
+
+## Output
+
+All NEEDS CLARIFICATION are resolved (none were marked in the spec). The Phase 1 artifacts in `data-model.md`, `contracts/` and `quickstart.md` rely on these decisions.
+
+```

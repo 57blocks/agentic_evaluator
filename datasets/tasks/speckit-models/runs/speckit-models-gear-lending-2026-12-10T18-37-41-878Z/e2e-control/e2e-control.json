@@ -1,0 +1,150 @@
+{
+  "protocol_version": "0.3",
+  "arm_id": "e2e-control",
+  "arm_kind": "control",
+  "assignment": {
+    "specify": "sonnet-5-5",
+    "plan": "sonnet-5-5",
+    "tasks": "sonnet-5-5",
+    "implement": "sonnet-5-5"
+  },
+  "chain": [
+    "specify",
+    "plan",
+    "tasks",
+    "implement"
+  ],
+  "cases": [
+    {
+      "input": "gear-lending",
+      "trial": 0,
+      "steps": [
+        {
+          "id": "specify",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "spec-check: pass"
+          ],
+          "cost_usd": 0.4131573,
+          "ms": 122224,
+          "input_sha": "d679e304e4a72eb8a276fa7a30e59a3f8b1c0e162b776ebba06234ca5135fd51",
+          "output_sha": "c63f281eb6ba53138fee4e914202992a63e4fc4bda2669ff074354cc6102282d",
+          "checks": [
+            {
+              "evaluator": "spec-check",
+              "version": "cmd-c349ca14+files-584b0163",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-specify listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/spec.md, 386 lines. 35/35 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "plan-check: pass"
+          ],
+          "cost_usd": 0.25898920000000003,
+          "ms": 68109,
+          "input_sha": "77d349e7157ad86e47d703e42c1a5b935f99f6b9cab6f8af894f41985fd70038",
+          "output_sha": "b7d19a38fcb8455358a017b55862a0eb08f5b29c44c711913ad11207c5858c22",
+          "checks": [
+            {
+              "evaluator": "plan-check",
+              "version": "cmd-440be24e+files-34398143",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-plan listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/plan.md, 95 lines. 61/61 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "tasks-check: pass"
+          ],
+          "cost_usd": 0.4042205,
+          "ms": 122802,
+          "input_sha": "e55213d019c6722f237bfd5f70eca5f2b500471bd21e837d02dd509eeca5d99f",
+          "output_sha": "2e7d305c8dd805179bb7b0888844547df172a295c615df30e231255f168a8301",
+          "checks": [
+            {
+              "evaluator": "tasks-check",
+              "version": "cmd-24f246dc+files-14f5ad2c",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-tasks listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/tasks.md, 137 tasks. 59/59 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "implement",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "build-tests: pass"
+          ],
+          "cost_usd": 5.298192800000001,
+          "ms": 2249707,
+          "input_sha": "fadc34a2b1cac63b6c5ed6ba1eeef4f7339210b5a3a874cf8b52a3f853e8c892",
+          "output_sha": "cd9ecb084736d352edde8f07dfcd5089af48c290d3695c9a95781ac725382420",
+          "checks": [
+            {
+              "evaluator": "build-tests",
+              "version": "cmd-c0156e9f+files-f23202d5",
+              "state": "pass",
+              "evidence": "arm: 8 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 84/86 (api 56/58, ui 28/28). Failed: F-11 a coordinator adds an item, and the item fields are validated; F-11 the category tree has two levels, and an item goes in a leaf c...",
+              "score": 0.9767441860465116
+            }
+          ]
+        }
+      ],
+      "outcome": "success",
+      "aborted": false
+    }
+  ],
+  "totals": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 6.3745598,
+    "ms": 2562842
+  },
+  "rates": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "task_success_rate": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "reliability": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "required_check_pass_rate": {
+      "value": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    "total_cost_usd": 6.3745598,
+    "cost_per_success": 6.3745598,
+    "p50_ms": 2562842,
+    "p95_ms": 2562842
+  },
+  "kind": "single-model-e2e-control",
+  "candidate": "sonnet-5-5"
+}

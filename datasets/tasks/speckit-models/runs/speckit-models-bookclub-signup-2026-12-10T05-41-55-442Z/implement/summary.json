@@ -1,0 +1,239 @@
+{
+  "run": "speckit-models-bookclub-signup-2026-12-10T05-41-55-442Z/implement",
+  "step": "implement",
+  "inputs": [
+    "bookclub-signup"
+  ],
+  "candidates": [
+    {
+      "candidate": "opus-5-5",
+      "valid_attempts": 1,
+      "classified": 1,
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "evaluation_coverage": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_score": 1,
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "completion_states": {
+        "success": 1,
+        "refusal": 0,
+        "timeout": 0,
+        "malformed": 0,
+        "cancelled": 0,
+        "provider_error": 0
+      },
+      "outcomes": {
+        "success": 1,
+        "failure": 0,
+        "undetermined": 0
+      },
+      "check_states": {
+        "pass": 1,
+        "fail": 0,
+        "not_evaluated": 0,
+        "evaluator_error": 0
+      },
+      "generation_cost_per_success": 5.916591,
+      "p50_ms": 1274877,
+      "p95_ms": 1274877
+    },
+    {
+      "candidate": "sonnet-5-5",
+      "valid_attempts": 1,
+      "classified": 1,
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "evaluation_coverage": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_score": 1,
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "completion_states": {
+        "success": 1,
+        "refusal": 0,
+        "timeout": 0,
+        "malformed": 0,
+        "cancelled": 0,
+        "provider_error": 0
+      },
+      "outcomes": {
+        "success": 1,
+        "failure": 0,
+        "undetermined": 0
+      },
+      "check_states": {
+        "pass": 1,
+        "fail": 0,
+        "not_evaluated": 0,
+        "evaluator_error": 0
+      },
+      "generation_cost_per_success": 1.622445,
+      "p50_ms": 668349,
+      "p95_ms": 668349
+    },
+    {
+      "candidate": "haiku-5-5",
+      "valid_attempts": 1,
+      "classified": 1,
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "evaluation_coverage": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_score": 0.9782608695652174,
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "completion_states": {
+        "success": 1,
+        "refusal": 0,
+        "timeout": 0,
+        "malformed": 0,
+        "cancelled": 0,
+        "provider_error": 0
+      },
+      "outcomes": {
+        "success": 1,
+        "failure": 0,
+        "undetermined": 0
+      },
+      "check_states": {
+        "pass": 1,
+        "fail": 0,
+        "not_evaluated": 0,
+        "evaluator_error": 0
+      },
+      "generation_cost_per_success": 0.292377,
+      "p50_ms": 1314961,
+      "p95_ms": 1314961
+    }
+  ],
+  "directionality": {
+    "directional": true,
+    "reasons": [
+      "1 input; no comparison can be significant with fewer than 6",
+      "no minimum meaningful difference declared"
+    ]
+  },
+  "integrity": {
+    "events": 0,
+    "gaps_over_threshold": 0,
+    "longest_gap_ms": 0,
+    "threshold_ms": 300000,
+    "wall_ms": 0,
+    "in_flight_gaps": 0
+  },
+  "budget": {
+    "limit_usd": 150,
+    "spent_usd": 2.734886,
+    "stopped_early": false,
+    "skipped": {
+      "generation": 0,
+      "judging": 0,
+      "scoring": 0
+    }
+  },
+  "early_stop": {
+    "enabled": false,
+    "stopped": []
+  },
+  "halt": {
+    "max_consecutive_provider_errors": 10,
+    "longest_provider_error_run": 0,
+    "max_consecutive_timeouts": 10,
+    "longest_timeout_run": 0,
+    "max_consecutive_evaluator_errors": 10,
+    "longest_evaluator_error_run": 0,
+    "stopped": false,
+    "skipped": {
+      "generation": 0,
+      "judging": 0,
+      "scoring": 0
+    }
+  },
+  "transport": {
+    "pauses": 0,
+    "paused_ms": 0,
+    "gave_up": false
+  },
+  "judge_discrimination": {
+    "overall": {
+      "dimension": "overall",
+      "scored": 0,
+      "distinct": 0,
+      "min": null,
+      "max": null,
+      "saturated": false
+    },
+    "dimensions": [],
+    "saturated": [],
+    "discriminates": false
+  },
+  "evaluation_coverage": [
+    {
+      "evaluator": "build-tests",
+      "version": "cmd-c0156e9f+files-798e2181",
+      "pass": 3,
+      "fail": 0,
+      "not_evaluated": 0,
+      "evaluator_error": 0
+    }
+  ]
+}

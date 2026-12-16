@@ -1,0 +1,569 @@
+```file:specs/001-app/tasks.md
+---
+
+description: "Task list for Oakmere Clinics — Appointment Booking and Scheduling"
+---
+
+# Tasks: Oakmere Clinics — Appointment Booking and Scheduling
+
+**Input**: Design documents from `/specs/001-app/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/api-endpoints.md, contracts/ui-routes.md, quickstart.md; fixed sources `docs/PRD.md`, `docs/DESIGN.md`, `_contracts/api-routes.json`, `UI_CONTRACT.md`; `.specify/memory/constitution.md`
+
+**Tests**: REQUIRED. Constitution Principle IV and the task-generation input ("every acceptance criterion needs a test task") require one automated test task per PRD acceptance criterion AC-001…AC-047. Each lives in its own file `server/tests/api/ac-NNN.test.ts` (plan.md: "one test file group per criterion, named by criterion id"). Write the test first and see it fail before implementing.
+
+**Organization**: Tasks are grouped by user story (spec.md US1…US11) so each story can be implemented and tested on its own.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: User story of spec.md the task belongs to (US1…US11)
+- **Endpoint / page named in every task**: each task starts with the API endpoint(s) (as written in `_contracts/api-routes.json`) or the page route(s) (as written in `UI_CONTRACT.md`) it implements or tests. Setup and foundational tasks implement no endpoint or page of their own; they start with `Infra (serves …)` and name what they serve.
+- Every description ends with the exact file path(s).
+
+## Conventions for every task
+
+- **Contracts are read, never edited** (Constitution III). Request/response fields, error codes and `details` keys come from `_contracts/api-routes.json` (mirror: contracts/api-endpoints.md); routes and `data-testid` anchors from `UI_CONTRACT.md` (mirror: contracts/ui-routes.md). A page task must render every anchor `UI_CONTRACT.md` lists for that page, with its `data-*` attributes.
+- **Numbers come from the PRD** (Constitution I): limits, windows and defaults are read from `docs/PRD.md` (or the current global rule, `GET /api/rules`), not from this file.
+- **Field constraints** are defined once, in `data-model.md`; tasks cite them as `data-model.md` `entity.field` and do not restate them.
+- **Time-dependent tests** create data on the needed side of the rule (a session dated today with slots starting soon or already started, DEC-008/DEC-009/DEC-010; or rows seeded by the test factory with timestamps already past). No test moves the clock. Pure functions that take `now` as an argument may be called with a chosen instant.
+- **Audit entries**: a service that performs an action listed in PRD 6.12 writes the entry through `server/src/services/audit.ts` with the `action` value the contract lists for `GET /api/audit-log`.
+- **Paths** (plan.md): `client/src/…`, `client/tests/…`, `server/src/…`, `server/tests/{contract,api,unit}/…`.
+
+## Assumptions recorded while generating tasks
+
+No question was put to anyone; where the design documents left a choice, the recommended option was taken and is recorded here.
+
+- **TA-1 — Slot length 20**: `data-model.md` `slot_rule.slot_minutes` (PRD 8.2) does not list 20, but PRD 6.5 makes 20 minutes the default and AC-036 is stated with 20-minute slots. Tasks accept the canonical values **plus the PRD 6.5 default 20** (a task-specific addition, marked where it applies). Flagged for the PRD owner; the PRD is not changed.
+- **TA-2 — Cutoff in force per appointment**: `data-model.md` says no rule snapshot is stored on `appointment`. AC-044 requires existing appointments to keep the old cancellation cutoff, which cannot be tested without recording it. The appointment row records the self-cancellation cutoff in force when it was created (one extra column, not exposed by the API). Flagged for the plan owner.
+- **TA-3 — Encryption at rest**: `data-model.md` says the phone is stored unmasked; PRD 9 / FR-085 say phone and ID numbers are encrypted at rest. Both hold: the full number is stored encrypted (with a keyed hash for lookup and uniqueness), masking is applied on output.
+- **TA-4 — Holiday kind**: `data-model.md` `holiday` has no `kind`; the contract of `PUT /api/holidays/:date` does (`holiday` | `substitute_working_day`) and has no clinic scope. The table follows the contract (global entries with a kind).
+- **TA-5 — Where in-app items show**: the contract has `GET /api/me/messages` but `UI_CONTRACT.md` lists no page for it, and no endpoint for the clinic manager's "To handle" alert (FR-071). No route or endpoint is added. Patient messages are listed on `/` (added anchor `home-message`); the manager's alert is shown on `/clinic` (added anchor `to-handle-alert`) from `GET /api/clinics/:clinicId/appointments?toHandle=true`. Anchors may be added (Constitution III).
+- **TA-6 — Story independence**: only the admin and four departments are seeded (DEC-004). Automated tests of every story build their clinics, doctors, sessions and accounts through the test factory of the foundational phase, so no story's tests need another story's endpoints. A manual walk-through of the P1 stories needs the head-office create endpoints of US9 (see Implementation Strategy).
+- **TA-7 — Spec assumptions A1–A10** stand (in particular A1: AC-011/AC-012 are tested on either side of the cutoff in force, not at a literal 4 hours).
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Workspaces, tooling and the one-command start (DEC-001, DEC-002; Constitution V)
+
+- [ ] T001 Infra (serves every `/api/*` endpoint and every page): create the root npm workspace with `client` and `server` and scripts `dev` (concurrently: server with tsx watch + Vite, research R-10), `db:fresh`, `test`; add `.gitignore` for `node_modules`, build output and the SQLite file, in package.json and .gitignore
+- [ ] T002 [P] Infra (serves every `/api/*` endpoint): initialise the server workspace — TypeScript, Express, better-sqlite3, zod, cookie-parser, tsx, Vitest, Supertest; per-file temporary database in tests (research R-11) — in server/package.json, server/tsconfig.json, server/vitest.config.ts
+- [ ] T003 [P] Infra (serves every page of `UI_CONTRACT.md`): initialise the client workspace — React 18, Vite, TypeScript, react-router-dom, Vitest with jsdom and React Testing Library; dev proxy `/api` → server so requests are same-origin (DEC-002) — in client/package.json, client/tsconfig.json, client/vite.config.ts, client/index.html, client/src/main.tsx
+- [ ] T004 [P] Infra (serves `npm run dev`, `GET /api/config`, `GET /api/dev/outbox`): write `.env.example` with values that work unedited — port, database file under `server/`, `CLINIC_TIME_ZONE`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` (DEC-004), a development data-encryption key (TA-3) — and load it in server/src/config.ts and .env.example
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Database, cross-cutting middleware, shared services, app shells and test helpers every story builds on
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+- [ ] T005 Infra (serves every `/api/*` endpoint): create the full schema and the open/migrate module (schema applied when the database is empty) for every table of data-model.md. Constrained fields, each as defined in `data-model.md`: `patient_account.phone` (stored per TA-3), `staff_account.role`, `staff_account.username`, `session.id`, `department.code`, `clinic.opening_hours`, `slot_rule.slot_minutes` (task-specific addition: also accept 20, TA-1), `slot_rule.capacity_per_slot`, `slot_rule.walk_in_limit_per_session`, `schedule_session.status`, `appointment.appointment_no`, `appointment` status/source/cancel enums and the capacity index (per `data-model.md` `appointment`, PRD 8.1), `waitlist_entry` fields (per `data-model.md` `waitlist_entry`, PRD 8.4), `global_rules.value`, `outbox` columns, `audit_log` (no update or delete path). Task-specific additions: cutoff-in-force column on `appointment` (TA-2), `kind` on `holiday` (TA-4). In server/src/db/schema.sql and server/src/db/migrate.ts
+- [ ] T006 Infra (serves `POST /api/auth/login`, `GET /api/departments`, `npm run db:fresh`): seed the head-office admin (not asked to change its password) and the four departments with the codes of `data-model.md` `department.code` (DEC-004), plus the global rule defaults of `data-model.md` `global_rules.value`; `db:fresh` deletes, recreates and seeds; the server seeds on start when the database is empty; in server/src/db/seed.ts and server/src/db/fresh.ts
+- [ ] T007 [P] Infra (serves every endpoint that takes or answers a `date`, `startTime` or instant): clinic-time-zone helpers with `Intl.DateTimeFormat` — today, local date/time ↔ UTC instant, weekday, week arithmetic (DEC-008, research R-7) — in server/src/lib/time.ts
+- [ ] T008 [P] Infra (serves every endpoint answering an id): opaque id generation and the deterministic opaque slot id (DEC-013, DEC-009, research R-6) in server/src/lib/ids.ts
+- [ ] T009 [P] Infra (serves `POST /api/auth/request-code`, `GET /api/clinics/:clinicId/patients` and every response with `phoneMasked`): phone validation against `data-model.md` `patient_account.phone` and the masked form of DEC-007 in server/src/lib/phone.ts
+- [ ] T010 [P] Infra (serves `POST /api/auth/login`, `POST /api/auth/change-password`, and storage of phone and ID numbers): scrypt password hashing (research R-3), the back-office password rule of PRD 6.1, and encryption plus keyed lookup hash for `data-model.md` `patient_account.phone` and `visitor.id_number` (TA-3, FR-085) in server/src/lib/crypto.ts
+- [ ] T011 [P] Infra (serves every `/api/*` endpoint): DEC-011 error shape — `AppError(status, code, details)`, zod failure → 400 with the endpoint's `invalid_*` code, unknown `/api` route → 404, no stack in the body — in server/src/middleware/error.ts
+- [ ] T012 Infra (serves every signed-in `/api/*` endpoint): session middleware — HTTP-only SameSite=Lax cookie with an opaque id per `data-model.md` `session.id`, sessions in the database (DEC-003, research R-4), patient lifetime and back-office inactivity limit per PRD 6.1 (FR-004, FR-007), create/destroy helpers — in server/src/middleware/session.ts
+- [ ] T013 Infra (serves every `/api/*` endpoint with an `auth` other than public): role and clinic-scope guard driven by each endpoint's `auth` in `_contracts/api-routes.json` with roles from `data-model.md` `staff_account.role` (403, or 404 where the contract notes say so; research R-12), and the password-change gate answering 403 `password_change_required` on everything except `GET /api/me`, `POST /api/auth/change-password`, `POST /api/auth/logout` (DEC-006) in server/src/middleware/guard.ts
+- [ ] T014 [P] Infra (serves `GET /api/rules` and every rule-bound endpoint): global-rules reader/writer over `data-model.md` `global_rules.value` returning the contract's `Rules` shape in server/src/services/rules.ts
+- [ ] T015 [P] Infra (serves every endpoint that performs a PRD 6.12 action; read by `GET /api/audit-log`): append-only audit writer recording actor, role, clinic, action, target, appointment number, before/after (FR-080) in server/src/services/audit.ts
+- [ ] T016 Infra (serves every endpoint that notifies a patient; read by `GET /api/dev/outbox` and `GET /api/me/messages`): notification core — one `notify(event)` that writes the in-app `message` and, when the PRD sends a text, the `outbox` row (columns per `data-model.md` `outbox`); texts carry only the visitor's first name; daily text cap per phone number, two retries one minute apart then a recorded failure without stopping the flow (PRD 6.10, FR-075, FR-076, DEC-005) — in server/src/services/notifications.ts
+- [ ] T017 Infra (serves `GET /api/slots`, `GET /api/clinics/:clinicId/slots`, `GET /api/doctors/:doctorId` and every place-taking endpoint): slot service — cut a `schedule_session` into slots by `data-model.md` `slot_rule.slot_minutes` (no slot for a trailing remainder), capacity from `slot_rule.capacity_per_slot`, booked and held counts, the four patient states of PRD 6.5 with lead time and horizon from the global rules, resolve a slot id back to its session and times (research R-6) — in server/src/services/slots.ts
+- [ ] T018 Infra (serves every `/api/*` endpoint): clock-overtake sweep — a registry of idempotent "apply due transitions" handlers run before each request is handled and on an in-process timer; stories register their handlers (DEC-008, research R-5) — in server/src/lib/sweep.ts and server/src/jobs/index.ts
+- [ ] T019 `GET /api/config`, `GET /api/rules`, `GET /api/dev/outbox`: Express app factory (JSON, cookies, sweep, session, guard, error middleware in that order) and server entry; implement the three endpoints, registering the outbox route only when `NODE_ENV` is not `production` (research R-8); mount one empty router stub per route module named in later phases so story tasks only fill their own file; in server/src/app.ts, server/src/index.ts, server/src/routes/index.ts, server/src/routes/config.ts, server/src/routes/rules.ts, server/src/routes/dev.ts
+- [ ] T020 [P] Infra (serves every server test): test helpers — app on a temporary database per file, signed-in Supertest agents for a patient (code read from the outbox) and each back-office role, and a factory that creates clinics, doctors, slot rules, sessions at an offset from now (already started / starting soon / days ahead), visitors, appointments in a given status, waitlist entries, no-show events and restrictions directly in the database (TA-6) — in server/tests/helpers/app.ts and server/tests/helpers/factory.ts
+- [ ] T021 [P] Every endpoint of `_contracts/api-routes.json` (all 79): contract test that iterates the JSON file and asserts each method + path is routed (not the 404 fallback), answers 401 without a session unless public, and 403 for a role outside its `auth`; expected to fail until the last story is done; in server/tests/contract/routes.test.ts
+- [ ] T022 [P] `GET /api/config`, `GET /api/rules`, `GET /api/dev/outbox`: API test — time zone reported; rules answer the PRD 8.5 defaults after seeding; outbox lists texts oldest first, filters by `to`, and the route is absent (404) when the app is built with `NODE_ENV=production`; in server/tests/api/platform.test.ts
+- [ ] T023 [P] Infra (serves every page): typed same-origin fetch wrapper (credentials included, DEC-011 errors surfaced as `{code, message, details}`) and the contract's shared types in client/src/api/client.ts and client/src/api/types.ts
+- [ ] T024 Infra (serves every route of `UI_CONTRACT.md`): router listing every contract route, each pointing at a stub page file under client/src/pages/{auth,patient,doctor,clinic,admin}/ that later tasks fill; session context from `GET /api/me`; guards for the shared page rules — signed-out → `/sign-in` or `/staff/sign-in`, pending password change → `/staff/change-password`, wrong role → `forbidden` and none of the page's anchors — in client/src/App.tsx, client/src/components/SessionContext.tsx, client/src/components/Guard.tsx
+- [ ] T025 [P] Infra (serves every patient, doctor, clinic and admin page): layouts with the contract's navigation anchors — patient `nav-home-link`, `nav-appointments-link`, `nav-me-link`; clinic `nav-clinic-…-link` set, the manager-only ones rendered for a clinic manager; doctor and admin shells — in client/src/components/PatientLayout.tsx, client/src/components/ClinicLayout.tsx, client/src/components/DoctorLayout.tsx, client/src/components/AdminLayout.tsx
+- [ ] T026 [P] Infra (serves every page that shows a date or time): clinic-time-zone formatting from `GET /api/config` and confirm()-based "are you sure?" helper (shared page rules) in client/src/lib/time.ts and client/src/lib/confirm.ts
+- [ ] T027 [P] Shared page rules for `/`, `/doctor/today`, `/clinic`, `/admin/clinics`: page test of the guards — each redirect, the `forbidden` anchor for a wrong role, the change-password redirect — with a mocked-fetch render helper reused by all page tests, in client/tests/helpers/render.tsx and client/tests/pages/guards.test.tsx
+
+**Checkpoint**: Foundation ready — user story implementation can now begin
+
+---
+
+## Phase 3: User Story 1 - Sign in, manage visitors and browse clinics (Priority: P1) 🎯 MVP
+
+**Goal**: Patients sign in with phone + texted code, keep visitors, and browse clinic → doctor → bookable dates; back-office accounts sign in with username and password.
+
+**Independent Test**: Request a code for a new number, read it from `GET /api/dev/outbox`, sign in, add visitors, browse a factory-made clinic and doctor down to bookable dates.
+
+### Tests for User Story 1 ⚠️ write first, see them fail
+
+- [ ] T028 [P] [US1] AC-001 — `POST /api/auth/verify-code` (+ `GET /api/me`): a new phone number with the right code from the outbox is signed in, `created` is true, the cookie session answers `GET /api/me` as that patient; in server/tests/api/ac-001.test.ts
+- [ ] T029 [P] [US1] AC-002 — `POST /api/auth/request-code`: a second request inside the PRD's interval answers 429 `code_requested_too_soon` with `details.retryAfterSeconds`; in server/tests/api/ac-002.test.ts
+- [ ] T030 [P] [US1] AC-003 — `POST /api/auth/verify-code`: after the PRD's number of wrong codes in a row the number answers 429 `phone_locked` (also for the right code and for `POST /api/auth/request-code`); in server/tests/api/ac-003.test.ts
+- [ ] T031 [P] [US1] AC-004 — `POST /api/visitors`: one visitor beyond the PRD's limit answers 409 `visitor_limit` with `details.limit`; in server/tests/api/ac-004.test.ts
+- [ ] T032 [P] [US1] AC-005 — `DELETE /api/visitors/:visitorId`: a visitor with a Booked appointment (factory) answers 409 `has_unfinished_appointments`; a visitor without one is deleted; in server/tests/api/ac-005.test.ts
+- [ ] T033 [P] [US1] `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/logout` (US1 scenario 6, FR-005–FR-007): initial password → `mustChangePassword` and 403 `password_change_required` elsewhere until changed; `weak_password`; lock after the PRD's wrong passwords; `account_disabled`; seeded admin exempt; in server/tests/api/staff-auth.test.ts
+- [ ] T034 [P] [US1] `GET /api/departments`, `GET /api/clinics`, `GET /api/clinics/:clinicId`, `GET /api/doctors/:doctorId`, `PATCH /api/visitors/:visitorId`: API test — by name, by `q`, by distance with `distanceKm`; a disabled clinic hidden from and 404 for a patient; `bookableDates` within the horizon; `self_exists`; editing a visitor leaves an existing appointment's snapshot unchanged (FR-013); in server/tests/api/browse-visitors.test.ts
+- [ ] T035 [P] [US1] Pages `/sign-in`, `/staff/sign-in`, `/staff/change-password`, `/`, `/clinics`, `/clinics/:clinicId`, `/clinics/:clinicId/doctors/:doctorId`, `/visitors`, `/visitors/new`, `/visitors/:visitorId/edit`, `/me`: page test that every `UI_CONTRACT.md` anchor of these pages renders, `signin-error` shows the seconds remaining (AC-002) and lands on `/` after sign-in (AC-001), `visitors-error` / `visitor-form-error` show the refusal (AC-004, AC-005), staff landing page per role; in client/tests/pages/us1.test.tsx
+
+### Implementation for User Story 1
+
+- [ ] T036 [US1] `POST /api/auth/request-code`, `POST /api/auth/verify-code`: code issue, rate limits, wrong-code lock and first-sign-in account creation per PRD 6.1 (FR-001–FR-003), phone per `data-model.md` `patient_account.phone`, code written to the outbox as `sign_in_code` (DEC-006), in server/src/services/patientAuth.ts
+- [ ] T037 [P] [US1] `POST /api/auth/login`, `POST /api/auth/change-password`: credential check, wrong-password lock, disabled account, password rule, `must_change_password` per `data-model.md` `staff_account.must_change_password` (FR-005, FR-006) in server/src/services/staffAuth.ts
+- [ ] T038 [US1] `POST /api/auth/request-code`, `POST /api/auth/verify-code`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/logout`: route module with zod bodies and the contract's error codes in server/src/routes/auth.ts
+- [ ] T039 [P] [US1] `GET /api/me`: answer `PatientAccount` (with `noShowCount` and `restriction` derived as in `data-model.md` `patient_account`) or `StaffAccount` in server/src/routes/me.ts
+- [ ] T040 [P] [US1] `GET /api/visitors`, `POST /api/visitors`, `PATCH /api/visitors/:visitorId`, `DELETE /api/visitors/:visitorId`: visitor service and routes — validation per `data-model.md` `visitor` (PRD 6.2: `visitor.name`, `visitor.relationship` with one `self`), account limit, delete refused with an unfinished appointment, soft delete (FR-010–FR-013) — in server/src/services/visitors.ts and server/src/routes/visitors.ts
+- [ ] T041 [P] [US1] `GET /api/departments`: global department list in server/src/routes/departments.ts
+- [ ] T042 [P] [US1] `GET /api/clinics`, `GET /api/clinics/:clinicId`: list by name / `q` / distance, open-only for patients, detail with departments and doctors (FR-015, FR-016) in server/src/services/clinics.ts and server/src/routes/clinics.ts
+- [ ] T043 [P] [US1] `GET /api/doctors/:doctorId`: doctor profile with `bookableDates` from the slot service for `clinicId` in server/src/routes/doctors.ts
+- [ ] T044 [P] [US1] Page `/sign-in` (calls `POST /api/auth/request-code`, `POST /api/auth/verify-code`) in client/src/pages/auth/PatientSignInPage.tsx
+- [ ] T045 [P] [US1] Page `/staff/sign-in` (calls `POST /api/auth/login`; lands per role) in client/src/pages/auth/StaffSignInPage.tsx
+- [ ] T046 [P] [US1] Page `/staff/change-password` (calls `POST /api/auth/change-password`) in client/src/pages/auth/ChangePasswordPage.tsx
+- [ ] T047 [P] [US1] Page `/` Home: `home-no-appointment` and `home-book-link` (the next-appointment card is added in US2) in client/src/pages/patient/HomePage.tsx
+- [ ] T048 [P] [US1] Page `/clinics` (calls `GET /api/clinics` with `q`) in client/src/pages/patient/ClinicListPage.tsx
+- [ ] T049 [P] [US1] Page `/clinics/:clinicId` (calls `GET /api/clinics/:clinicId`) in client/src/pages/patient/ClinicDetailPage.tsx
+- [ ] T050 [P] [US1] Page `/clinics/:clinicId/doctors/:doctorId` (calls `GET /api/doctors/:doctorId?clinicId=`) in client/src/pages/patient/DoctorDetailPage.tsx
+- [ ] T051 [P] [US1] Page `/visitors` (calls `GET /api/visitors`, `DELETE /api/visitors/:visitorId` behind `confirm()`) in client/src/pages/patient/VisitorsPage.tsx
+- [ ] T052 [P] [US1] Pages `/visitors/new` and `/visitors/:visitorId/edit` (call `POST /api/visitors`, `PATCH /api/visitors/:visitorId`) in client/src/pages/patient/VisitorFormPage.tsx
+- [ ] T053 [P] [US1] Page `/me`: `me-phone`, `me-visitors-link`, `me-signout-button` (calls `POST /api/auth/logout`); the reminder toggle is wired in US8 and account deletion in US10, their anchors render now, in client/src/pages/patient/MePage.tsx
+
+**Checkpoint**: US1 works and its tests pass on their own
+
+---
+
+## Phase 4: User Story 2 - Book, cancel and reschedule online (Priority: P1)
+
+**Goal**: A patient books a slot for a visitor, views, cancels and reschedules their own appointments within the rules.
+
+**Independent Test**: With a factory-made clinic, doctor and session and a signed-in patient with a visitor: book, view, cancel, reschedule; check capacity, the outbox and messages after each step.
+
+### Tests for User Story 2 ⚠️ write first, see them fail
+
+- [ ] T054 [P] [US2] AC-006 — `POST /api/appointments`: booking a slot with capacity answers 201 with status `booked`, the slot's free capacity drops by one (`GET /api/slots` state / factory count), a `booking_confirmed` text is in `GET /api/dev/outbox`; in server/tests/api/ac-006.test.ts
+- [ ] T055 [P] [US2] AC-007 — `POST /api/appointments`: two patients submit for the last place at once; exactly one 201 and one 409 `slot_full`, never two appointments in the slot (DEC-012); in server/tests/api/ac-007.test.ts
+- [ ] T056 [P] [US2] AC-008 — `POST /api/appointments`: same visitor, same day, clinic and department a second time answers 409 `same_day_department`; in server/tests/api/ac-008.test.ts
+- [ ] T057 [P] [US2] AC-009 — `POST /api/appointments`: same visitor, overlapping slot at another clinic answers 409 `overlap`; in server/tests/api/ac-009.test.ts
+- [ ] T058 [P] [US2] AC-010 — `POST /api/appointments`: an account already at the PRD's number of unfinished appointments answers 409 `too_many_appointments` with `details.limit`; in server/tests/api/ac-010.test.ts
+- [ ] T059 [P] [US2] AC-011 — `POST /api/appointments/:appointmentId/cancel`: a patient cancels an appointment further away than the cutoff in force (spec A1); status `cancelled`, `cancelledBy` `patient`, no no-show recorded, slot capacity up by one, `appointment_cancelled` text sent; in server/tests/api/ac-011.test.ts
+- [ ] T060 [P] [US2] AC-012 — `GET /api/appointments/:appointmentId` and `POST /api/appointments/:appointmentId/cancel`: for an appointment inside the cutoff in force, `canCancel` and `canReschedule` are false and a cancel attempt answers 409 `too_late_to_cancel`; in server/tests/api/ac-012.test.ts
+- [ ] T061 [P] [US2] AC-013 — `POST /api/appointments/:appointmentId/reschedule`: to a slot with capacity at the same clinic and department; original `cancelled` with `rescheduledTo`, new one `booked` with `rescheduledFrom`, `source` `from_reschedule`, `rescheduleCount` up by one, a `rescheduled` text and no `booking_confirmed` text for the new one; in server/tests/api/ac-013.test.ts
+- [ ] T062 [P] [US2] AC-014 — `POST /api/appointments/:appointmentId/reschedule`: an appointment already at the PRD's maximum answers 409 `reschedule_limit` with `details.limit`; in server/tests/api/ac-014.test.ts
+- [ ] T063 [P] [US2] AC-015 — `POST /api/appointments/:appointmentId/reschedule`: the target slot is full at submit; 409 `slot_full` and the original is unchanged (still `booked`, same slot, same count); in server/tests/api/ac-015.test.ts
+- [ ] T064 [P] [US2] `GET /api/slots`, `GET /api/appointments`: API test — every slot of the date listed in time order with the four states (bookable, full, past inside the lead time, suspended), filter by doctor/department; tabs upcoming/completed/cancelled in the contract's order with `noShowCount`; `invalid_booking` without `noticeAccepted`; `slot_past`, `outside_horizon`; in server/tests/api/slots-appointments.test.ts
+- [ ] T065 [P] [US2] Pages `/clinics/:clinicId/doctors/:doctorId/slots`, `/book/:slotId`, `/book/done/:appointmentId`, `/appointments`, `/appointments/:appointmentId`, `/appointments/:appointmentId/reschedule`, `/` (next-appointment card): page test of every contract anchor; `confirm-error` with `confirm-join-waitlist-link` on `slot_full` (AC-007); `child-department-notice` only for a visitor under 14 outside `paediatrics` (FR-014); no `appointment-cancel-button` / `appointment-reschedule-link` and `appointment-contact-clinic` shown when `canCancel` is false (AC-012); in client/tests/pages/us2.test.tsx
+
+### Implementation for User Story 2
+
+- [ ] T066 [P] [US2] `GET /api/appointments/:appointmentId` and every endpoint answering an `Appointment`: serializer building the contract's `Appointment` — visitor snapshot, `canCancel` / `canReschedule` for the caller now (cutoff in force per TA-2), `phoneMasked` only for back-office callers (DEC-007), never a full phone or ID number — in server/src/services/appointmentView.ts
+- [ ] T067 [US2] `POST /api/appointments`: booking service in one transaction (DEC-012) — re-check capacity counting held places, slot state, horizon, same-day-department, overlap across clinics, unfinished limit, `noticeAccepted`, reason length per `data-model.md` `appointment` (PRD 8.1 `reason_for_visit`), visitor snapshot, unique number per `data-model.md` `appointment.appointment_no` in the format of FR-038, cutoff in force (TA-2), `booking_confirmed` notification (FR-032–FR-038) — in server/src/services/booking.ts
+- [ ] T068 [P] [US2] `GET /api/slots`: patient slot search by clinic and date narrowed by doctor or department (FR-029, FR-031) in server/src/routes/slots.ts
+- [ ] T069 [US2] `POST /api/appointments/:appointmentId/cancel`: cancellation service — patient path up to the cutoff in force, back-office path any time with `reason` and a `note` for `other` (FR-043–FR-046, spec A3), transitions of FR-041 only, place freed in the same transaction and announced through a "place freed" hook that US5 subscribes to, `appointment_cancelled` notification and audit entry — in server/src/services/cancellation.ts
+- [ ] T070 [US2] `POST /api/appointments/:appointmentId/reschedule`: reschedule service in one transaction — same time limit as cancelling, limit and inherited count, same clinic and department, new slot checks, original cancelled and linked both ways, `rescheduled` notification only, audit entry, freed place announced through the hook (FR-047–FR-049) — in server/src/services/reschedule.ts
+- [ ] T071 [US2] `POST /api/appointments`, `GET /api/appointments`, `GET /api/appointments/:appointmentId`, `POST /api/appointments/:appointmentId/cancel`, `POST /api/appointments/:appointmentId/reschedule`: route module with the contract's bodies, error codes and `details`; own-appointment or permission-matrix visibility (404 otherwise) in server/src/routes/appointments.ts
+- [ ] T072 [P] [US2] Page `/clinics/:clinicId/doctors/:doctorId/slots` (calls `GET /api/slots`): date strip over the booking horizon and `slot-cell` grid in four states (the waitlist button and restriction notice are wired in US5/US6) in client/src/pages/patient/SlotPage.tsx
+- [ ] T073 [P] [US2] Page `/book/:slotId` (calls `GET /api/visitors`, `POST /api/appointments`): visitor select, reason, child notice, notice checkbox, refusal display in client/src/pages/patient/ConfirmBookingPage.tsx
+- [ ] T074 [P] [US2] Page `/book/done/:appointmentId` (calls `GET /api/appointments/:appointmentId`) in client/src/pages/patient/BookingMadePage.tsx
+- [ ] T075 [P] [US2] Page `/appointments` (calls `GET /api/appointments?tab=`): tabs, items, `no-show-count`, `my-waitlists-link` in client/src/pages/patient/MyAppointmentsPage.tsx
+- [ ] T076 [P] [US2] Page `/appointments/:appointmentId` (calls `GET /api/appointments/:appointmentId`, `POST /api/appointments/:appointmentId/cancel` behind `confirm()`) in client/src/pages/patient/AppointmentDetailPage.tsx
+- [ ] T077 [P] [US2] Page `/appointments/:appointmentId/reschedule` (calls `GET /api/clinics/:clinicId`, `GET /api/slots`, `POST /api/appointments/:appointmentId/reschedule`) in client/src/pages/patient/ReschedulePage.tsx
+- [ ] T078 [US2] Page `/` Home: add `home-next-appointment` from `GET /api/appointments?tab=upcoming` in client/src/pages/patient/HomePage.tsx
+
+**Checkpoint**: US1 and US2 work independently
+
+---
+
+## Phase 5: User Story 3 - Doctor schedules and generated slots (Priority: P1)
+
+**Goal**: A clinic manager links doctors, sets slot rules and weekly templates, and adjusts sessions; the system generates sessions weekly and cuts them into slots.
+
+**Independent Test**: As a factory-made clinic manager, link a doctor, save a template, add a session by hand, read its slots; run the generation and check the third week ahead.
+
+### Tests for User Story 3 ⚠️ write first, see them fail
+
+- [ ] T079 [P] [US3] AC-030 — `POST /api/clinics/:clinicId/sessions` and `PATCH /api/clinics/:clinicId/sessions/:sessionId`: a session overlapping the doctor's session at another clinic answers 409 `session_overlap` with `details.clinicId` and `details.sessionId` of the conflicting one; in server/tests/api/ac-030.test.ts
+- [ ] T080 [P] [US3] AC-031 — `DELETE /api/clinics/:clinicId/sessions/:sessionId` and `PATCH /api/clinics/:clinicId/sessions/:sessionId`: removing or shortening a session with appointments answers 409 `has_appointments` with `details.affected`; the session is unchanged; once no active appointment stands in it the same request succeeds; in server/tests/api/ac-031.test.ts
+- [ ] T081 [P] [US3] AC-035 — schedule job behind `PUT /api/clinics/:clinicId/doctors/:doctorId/template` (read back with `GET /api/clinics/:clinicId/sessions`): running the generation for a given Sunday creates the third week ahead from the template with `generatedFromTemplate` true, skips a date stored as a public holiday, and is idempotent on a second run; the job's schedule is asserted to be Sunday 02:00 clinic time; in server/tests/api/ac-035.test.ts
+- [ ] T082 [P] [US3] AC-036 — `GET /api/clinics/:clinicId/slots` and `GET /api/slots`: a 08:30–12:00 session with a 20-minute slot rule (TA-1) lists exactly 10 slots, the last ending 11:50; in server/tests/api/ac-036.test.ts
+- [ ] T083 [P] [US3] `GET /api/doctors`, `GET /api/clinics/:clinicId/doctors`, `PUT /api/clinics/:clinicId/doctors/:doctorId`, `GET /api/clinics/:clinicId/doctors/:doctorId/template`, `GET /api/clinics/:clinicId/sessions`: API test — link and defaults, `invalid_slot_rule`, `invalid_template`, `date_in_past`, `outside_opening_hours`, `doctor_not_linked`, `session_started`, another clinic's manager refused; in server/tests/api/schedules.test.ts
+- [ ] T084 [P] [US3] Pages `/clinic/schedule`, `/clinic/templates`, `/clinic/doctors`: page test of every contract anchor; `session-conflict` carries `data-clinic-id` / `data-session-id` (AC-030); `session-affected-count` shows the number (AC-031); `forbidden` for a front-desk account; in client/tests/pages/us3.test.tsx
+
+### Implementation for User Story 3
+
+- [ ] T085 [P] [US3] `GET /api/doctors`: directory read with `q` for a clinic manager or head-office admin (the write side is US9) in server/src/routes/doctorDirectory.ts
+- [ ] T086 [P] [US3] `GET /api/clinics/:clinicId/doctors`, `PUT /api/clinics/:clinicId/doctors/:doctorId`: link an existing doctor to the manager's own clinic and set the slot rule, validated against `data-model.md` `slot_rule.slot_minutes` (task-specific addition: 20 also accepted and used as the omitted-field default, TA-1), `slot_rule.capacity_per_slot` and `slot_rule.walk_in_limit_per_session` (FR-008, FR-018) in server/src/routes/clinicDoctors.ts
+- [ ] T087 [P] [US3] `GET /api/clinics/:clinicId/doctors/:doctorId/template`, `PUT /api/clinics/:clinicId/doctors/:doctorId/template`: weekly template per weekday and period per `data-model.md` `schedule_template` (FR-021) in server/src/routes/templates.ts
+- [ ] T088 [US3] `POST /api/clinics/:clinicId/sessions`, `PATCH /api/clinics/:clinicId/sessions/:sessionId`, `DELETE /api/clinics/:clinicId/sessions/:sessionId`: session service — today-or-later by date (DEC-009), inside `data-model.md` `clinic.opening_hours`, doctor linked, cross-clinic overlap, affected-appointment refusal, started-session refusal, period defaults of PRD 6.4, status per `data-model.md` `schedule_session.status`, audit entries `session_added` / `session_changed` / `session_removed` (FR-020, FR-023–FR-026) — in server/src/services/sessions.ts
+- [ ] T089 [US3] `GET /api/clinics/:clinicId/sessions`, `POST /api/clinics/:clinicId/sessions`, `PATCH /api/clinics/:clinicId/sessions/:sessionId`, `DELETE /api/clinics/:clinicId/sessions/:sessionId`: route module in server/src/routes/sessions.ts
+- [ ] T090 [P] [US3] `GET /api/clinics/:clinicId/slots`: back-office `StaffSlot` view of one doctor's date (capacity, `bookedCount` without walk-ins, `heldCount`, `suspended`) in server/src/routes/staffSlots.ts
+- [ ] T091 [US3] Schedule job for templates saved with `PUT /api/clinics/:clinicId/doctors/:doctorId/template`: generate the third week ahead from templates, skipping public holidays and honouring substitute working days from the `holiday` table, idempotent; scheduled for Sunday 02:00 clinic time on the in-process timer; also run once at start so the horizon is covered (FR-022) in server/src/services/scheduleGeneration.ts and server/src/jobs/scheduleJob.ts
+- [ ] T092 [P] [US3] Page `/clinic/schedule?week=` (calls `GET /api/clinics/:clinicId/sessions`, `GET /api/clinics/:clinicId/doctors`, `POST`/`DELETE /api/clinics/:clinicId/sessions…`) in client/src/pages/clinic/ScheduleCalendarPage.tsx
+- [ ] T093 [P] [US3] Page `/clinic/templates` (calls `GET`/`PUT /api/clinics/:clinicId/doctors/:doctorId/template`) in client/src/pages/clinic/ScheduleTemplatesPage.tsx
+- [ ] T094 [P] [US3] Page `/clinic/doctors` (calls `GET /api/doctors`, `GET /api/clinics/:clinicId/doctors`, `PUT /api/clinics/:clinicId/doctors/:doctorId`) in client/src/pages/clinic/ClinicDoctorsPage.tsx
+
+**Checkpoint**: US1–US3 work independently
+
+---
+
+## Phase 6: User Story 4 - Front-desk workspace and doctor's day (Priority: P1)
+
+**Goal**: Front desk runs the day (check-in, no-show, cancel, book on behalf, walk-ins); the doctor starts and completes visits.
+
+**Independent Test**: With factory-made appointments today: check in, start, complete; let one lapse to no-show and late-check it in; book on behalf; add walk-ins up to the limit.
+
+### Tests for User Story 4 ⚠️ write first, see them fail
+
+- [ ] T095 [P] [US4] AC-022 — `POST /api/appointments/:appointmentId/check-in`: an appointment whose slot starts inside the PRD's check-in window becomes `checked_in` with `checkedInAt`; one starting later answers 409 `too_early`; in server/tests/api/ac-022.test.ts
+- [ ] T096 [P] [US4] AC-023 — `GET /api/clinics/:clinicId/appointments` (and `GET /api/appointments/:appointmentId`): a Booked appointment whose slot started longer ago than the automatic no-show delay is already `no_show` in the first answer, with no job run by the test (DEC-008); in server/tests/api/ac-023.test.ts
+- [ ] T097 [P] [US4] AC-024 — `POST /api/appointments/:appointmentId/check-in`: late check-in of today's no-show gives `checked_in`, withdraws the no-show record (the patient's `noShowCount` from `GET /api/me` drops) and writes a `late_checked_in` audit entry; in server/tests/api/ac-024.test.ts
+- [ ] T098 [P] [US4] AC-029 — `POST /api/appointments/:appointmentId/start`: with another appointment of the doctor in visit, answers 409 `another_in_visit` with `details.appointmentId`; after `POST /api/appointments/:appointmentId/complete` on that one the start succeeds; in server/tests/api/ac-029.test.ts
+- [ ] T099 [P] [US4] AC-037 — `POST /api/clinics/:clinicId/sessions/:sessionId/walk-ins`: one walk-in beyond the session's limit answers 409 `walk_in_limit` with `details.limit`; walk-ins leave `bookedCount` of `GET /api/clinics/:clinicId/slots` unchanged; in server/tests/api/ac-037.test.ts
+- [ ] T100 [P] [US4] AC-027 — `POST /api/clinics/:clinicId/appointments`: booking on behalf of an account with an active restriction (factory) answers 201 with `source` `front_desk`; in server/tests/api/ac-027.test.ts
+- [ ] T101 [P] [US4] AC-041 — `GET /api/doctor/appointments/:appointmentId` and `GET /api/doctor/appointments`: the body has exactly the `DoctorAppointment` keys and contains neither the patient's phone number nor the visitor's ID number anywhere; in server/tests/api/ac-041.test.ts
+- [ ] T102 [P] [US4] AC-042 — `POST /api/appointments/:appointmentId/reveal-phone`: lists answer the DEC-007 masked form in `phoneMasked`; reveal answers the full number and writes a `phone_revealed` audit entry naming the actor and appointment; in server/tests/api/ac-042.test.ts
+- [ ] T103 [P] [US4] AC-040 — `GET /api/clinics/:clinicId/appointments`: a front-desk account asking for another clinic's appointments answers 403, and `GET /api/appointments/:appointmentId` for that clinic's appointment answers 404; in server/tests/api/ac-040.test.ts
+- [ ] T104 [P] [US4] `GET /api/clinics/:clinicId/patients`, `GET /api/clinics/:clinicId/workspace`, `POST /api/appointments/:appointmentId/no-show`, `GET /api/doctor/schedule`, `GET`/`POST`/`PATCH /api/clinics/:clinicId/front-desk-accounts…`: API test — patient found or null with only the count elsewhere, booking on behalf takes a started slot of today (DEC-010) and creates patient and visitor, `session_not_full`, workspace totals, manual no-show, doctor list order of FR-061, front-desk account add/disable ends its sessions; in server/tests/api/frontdesk-doctor.test.ts
+- [ ] T105 [P] [US4] Pages `/clinic`, `/clinic/today`, `/clinic/appointments`, `/clinic/book`, `/clinic/walk-in`, `/clinic/accounts`, `/doctor/today`, `/doctor/schedule`, `/doctor/appointments/:appointmentId`: page test of every contract anchor; `today-phone` masked until `show-full-number-button` (AC-042); `doctor-today-error` on `another_in_visit` (AC-029); doctor detail renders no phone or ID number (AC-041); `walkin-error` at the limit (AC-037); in client/tests/pages/us4.test.tsx
+
+### Implementation for User Story 4
+
+- [ ] T106 [P] [US4] `GET /api/clinics/:clinicId/front-desk-accounts`, `POST /api/clinics/:clinicId/front-desk-accounts`, `PATCH /api/clinics/:clinicId/front-desk-accounts/:accountId`: front-desk accounts for the roles the PRD 7 matrix allows, username per `data-model.md` `staff_account.username`, initial password with the password rule, disabling ends sessions, audit `account_added` / `account_disabled` in server/src/routes/frontDeskAccounts.ts
+- [ ] T107 [US4] `POST /api/clinics/:clinicId/appointments`, `GET /api/clinics/:clinicId/patients`: on-behalf service — find or create the patient by phone and the visitor, reuse the booking transaction with the DEC-010 slot rule and without the restriction check, `source` `front_desk`, unfinished counts here and elsewhere (count only), audit `booked_on_behalf` (FR-036, FR-039, FR-040, FR-087) — in server/src/services/behalfBooking.ts
+- [ ] T108 [US4] `POST /api/clinics/:clinicId/sessions/:sessionId/walk-ins`: walk-in service — only on a full session, limit from `data-model.md` `slot_rule.walk_in_limit_per_session`, no online capacity used, `source` `walk_in` (FR-030) — in server/src/services/walkIns.ts
+- [ ] T109 [US4] `POST /api/appointments/:appointmentId/check-in`, `POST /api/appointments/:appointmentId/no-show`: check-in window, late check-in of today's no-show withdrawing its `no_show_event`, manual no-show, and the automatic no-show handler registered with the sweep (FR-041, FR-060, FR-063), audit `checked_in` / `late_checked_in` / `no_show_marked`, in server/src/services/attendance.ts
+- [ ] T110 [US4] `GET /api/clinics/:clinicId/appointments`, `POST /api/clinics/:clinicId/appointments`, `GET /api/clinics/:clinicId/patients`, `POST /api/clinics/:clinicId/sessions/:sessionId/walk-ins`, `GET /api/clinics/:clinicId/workspace`, `POST /api/appointments/:appointmentId/check-in`, `POST /api/appointments/:appointmentId/no-show`, `POST /api/appointments/:appointmentId/reveal-phone`: route module — day list and search filters in slot order, workspace totals, reveal with audit `phone_revealed`, clinic scope on every route (FR-082, FR-084) — in server/src/routes/frontDesk.ts
+- [ ] T111 [P] [US4] `GET /api/doctor/appointments`, `GET /api/doctor/appointments/:appointmentId`, `GET /api/doctor/schedule`, `POST /api/appointments/:appointmentId/start`, `POST /api/appointments/:appointmentId/complete`: doctor service and routes — `DoctorAppointment` only (name, sex, age, reason, past visits), order by slot then check-in time, one in visit at a time, schedule as far ahead as the PRD's page says (FR-061, FR-062, FR-083) — in server/src/services/visits.ts and server/src/routes/doctorPortal.ts
+- [ ] T112 [P] [US4] Page `/clinic` Workspace (calls `GET /api/clinics/:clinicId/workspace`) in client/src/pages/clinic/WorkspacePage.tsx
+- [ ] T113 [P] [US4] Page `/clinic/today` (calls `GET /api/clinics/:clinicId/appointments?date=`, `…/check-in`, `…/no-show`, `…/cancel`, `…/reveal-phone`): filters, row actions, cancel form with reason and note in client/src/pages/clinic/TodayAppointmentsPage.tsx
+- [ ] T114 [P] [US4] Page `/clinic/appointments` (calls `GET /api/clinics/:clinicId/appointments` with `from`, `to`, `phone`, `doctorId`, `status`) in client/src/pages/clinic/AppointmentSearchPage.tsx
+- [ ] T115 [P] [US4] Page `/clinic/book` (calls `GET /api/clinics/:clinicId/patients`, `GET /api/clinics/:clinicId/doctors`, `GET /api/clinics/:clinicId/slots`, `POST /api/clinics/:clinicId/appointments`): top-to-bottom flow with `data-free` on each `behalf-slot` in client/src/pages/clinic/BookForPatientPage.tsx
+- [ ] T116 [P] [US4] Page `/clinic/walk-in` (calls `GET /api/clinics/:clinicId/sessions`, `POST /api/clinics/:clinicId/sessions/:sessionId/walk-ins`) in client/src/pages/clinic/AddWalkInPage.tsx
+- [ ] T117 [P] [US4] Page `/clinic/accounts` (calls `GET`/`POST`/`PATCH /api/clinics/:clinicId/front-desk-accounts…`) in client/src/pages/clinic/FrontDeskAccountsPage.tsx
+- [ ] T118 [P] [US4] Page `/doctor/today` (calls `GET /api/doctor/appointments`, `POST /api/appointments/:appointmentId/start`, `…/complete`): not-yet-checked-in rows greyed at the end of their slot in client/src/pages/doctor/TodayPatientsPage.tsx
+- [ ] T119 [P] [US4] Page `/doctor/schedule` (calls `GET /api/doctor/schedule`) in client/src/pages/doctor/MySchedulePage.tsx
+- [ ] T120 [P] [US4] Page `/doctor/appointments/:appointmentId` (calls `GET /api/doctor/appointments/:appointmentId`) in client/src/pages/doctor/DoctorAppointmentDetailPage.tsx
+
+**Checkpoint**: All P1 stories work independently
+
+---
+
+## Phase 7: User Story 5 - Waitlist (Priority: P2)
+
+**Goal**: Patients join a doctor-and-date waitlist when the day is full; a freed place is offered in joining order, held, and confirmed in time or passed on.
+
+**Independent Test**: Fill a factory-made doctor's day, join the waitlist, cancel one appointment, see the offer, confirm it; let another offer run out.
+
+### Tests for User Story 5 ⚠️ write first, see them fail
+
+- [ ] T121 [P] [US5] AC-016 — `POST /api/waitlist`: with every slot of the doctor's day full, joining answers 201 with status `waiting`; with a bookable slot left it answers 409 `not_full`; in server/tests/api/ac-016.test.ts
+- [ ] T122 [P] [US5] AC-017 — `POST /api/appointments/:appointmentId/cancel` then `GET /api/waitlist`: the first entry in joining order that accepts the freed slot's period becomes `offered` with `offeredSlotId` and `offerExpiresAt`, an earlier entry not accepting that period is skipped, a `waitlist_offer` text is sent, and the place is held (`heldCount` 1; another patient's `POST /api/appointments` on it answers 409 `slot_full`); in server/tests/api/ac-017.test.ts
+- [ ] T123 [P] [US5] AC-018 — `POST /api/waitlist/:entryId/confirm`: confirming in time answers the entry `converted` and an appointment `booked` with `source` `from_waitlist` in the offered slot; in server/tests/api/ac-018.test.ts
+- [ ] T124 [P] [US5] AC-019 — `GET /api/waitlist` (and `POST /api/waitlist/:entryId/confirm`): an offer whose deadline has passed (factory row) is `expired` in the first answer, confirm answers 409 `offer_expired` or `not_offered`, the next accepting entry is `offered`, the first gets a `waitlist_offer_expired` in-app message and no text; `POST /api/waitlist/:entryId/decline` passes the place on the same way; in server/tests/api/ac-019.test.ts
+- [ ] T125 [P] [US5] AC-020 — `POST /api/appointments/:appointmentId/cancel` (front desk): a place freed less than the PRD's limit before the visit leaves every entry `waiting`, sends no `waitlist_offer`, and the slot's state in `GET /api/slots` is `bookable`; in server/tests/api/ac-020.test.ts
+- [ ] T126 [P] [US5] AC-021 — `POST /api/waitlist`: joining a doctor-and-date waitlist already at the rule's length answers 409 `waitlist_full` with `details.limit`; in server/tests/api/ac-021.test.ts
+- [ ] T127 [P] [US5] `POST /api/waitlist`, `DELETE /api/waitlist/:entryId`, `GET /api/clinics/:clinicId/waitlist`: API test — `invalid_waitlist_entry` without a period, `already_has_appointment`, `waitlist_account_limit`, withdraw → `withdrawn` and `not_in_progress`, an entry whose date has passed is `lapsed`, staff list in joining order with masked phone; in server/tests/api/waitlist.test.ts
+- [ ] T128 [P] [US5] Pages `/clinics/:clinicId/doctors/:doctorId/waitlist`, `/waitlists`, `/clinic/waitlists`, and `join-waitlist-button` on `/clinics/:clinicId/doctors/:doctorId/slots`: page test of every contract anchor; confirm/decline only inside an offered entry with `waitlist-offer-deadline`; the join button rendered only when the day is full; in client/tests/pages/us5.test.tsx
+
+### Implementation for User Story 5
+
+- [ ] T129 [US5] `POST /api/waitlist`, `DELETE /api/waitlist/:entryId`: joining and leaving — day-full check, visitor without an active appointment that day in that department, account limit, list length from the global rule, at least one period per `data-model.md` `waitlist_entry` (PRD 8.4 `accepted_periods`), statuses per `data-model.md` `waitlist_entry` (FR-050–FR-053, FR-058) — in server/src/services/waitlist.ts
+- [ ] T130 [US5] `POST /api/waitlist/:entryId/confirm`, `POST /api/waitlist/:entryId/decline` and the offer made when `POST /api/appointments/:appointmentId/cancel` or `…/reschedule` frees a place: offer service subscribed to the "place freed" hook — first accepting entry in `joined_at` order, hold and pass-on each in one transaction (DEC-012), no offer inside the PRD's short-notice limit, confirm creates the appointment through the booking transaction with `source` `from_waitlist`, expiry and lapse handlers registered with the sweep, `waitlist_offer` and `waitlist_offer_expired` notifications (FR-054–FR-057, spec A4) — in server/src/services/waitlistOffers.ts
+- [ ] T131 [US5] `POST /api/waitlist`, `GET /api/waitlist`, `POST /api/waitlist/:entryId/confirm`, `POST /api/waitlist/:entryId/decline`, `DELETE /api/waitlist/:entryId`, `GET /api/clinics/:clinicId/waitlist`: route module in server/src/routes/waitlist.ts
+- [ ] T132 [P] [US5] Page `/clinics/:clinicId/doctors/:doctorId/waitlist?date=` (calls `GET /api/visitors`, `POST /api/waitlist`) in client/src/pages/patient/JoinWaitlistPage.tsx
+- [ ] T133 [P] [US5] Page `/waitlists` (calls `GET /api/waitlist`, `POST /api/waitlist/:entryId/confirm`, `…/decline`, `DELETE /api/waitlist/:entryId`) in client/src/pages/patient/MyWaitlistsPage.tsx
+- [ ] T134 [P] [US5] Page `/clinic/waitlists` (calls `GET /api/clinics/:clinicId/waitlist`) in client/src/pages/clinic/ClinicWaitlistsPage.tsx
+- [ ] T135 [US5] Page `/clinics/:clinicId/doctors/:doctorId/slots`: render `join-waitlist-button` when every slot of the date is full and the patient may join in client/src/pages/patient/SlotPage.tsx
+
+**Checkpoint**: US5 works on top of the P1 stories
+
+---
+
+## Phase 8: User Story 6 - No-show management (Priority: P2)
+
+**Goal**: No-shows are counted per account; reaching the threshold restricts online booking; staff can lift a restriction.
+
+**Independent Test**: Produce the threshold number of no-shows on one account (started slots today, three visitors), see the restriction and its notification, open the slot page, lift the restriction.
+
+### Tests for User Story 6 ⚠️ write first, see them fail
+
+- [ ] T136 [P] [US6] AC-025 — `POST /api/appointments/:appointmentId/no-show` (and the automatic no-show): the account's no-show that reaches the threshold inside the window makes `GET /api/me` answer `restriction` with `until` the PRD's length ahead, and a `no_show_restriction` text and in-app message are sent; one below the threshold does not; in server/tests/api/ac-025.test.ts
+- [ ] T137 [P] [US6] AC-026 — `GET /api/me`, `POST /api/appointments`, `POST /api/waitlist`: a restricted account gets `restriction.until` and `reason`, booking answers 409 `no_show_restriction` with `details.until`, and so does joining a waitlist; in server/tests/api/ac-026.test.ts
+- [ ] T138 [P] [US6] AC-028 — `POST /api/restrictions/:patientId/lift`: without a reason 400 `reason_required`; with one the restriction ends at once (`GET /api/me` restriction null, booking works), the count restarts from zero with records kept, a `restriction_lifted` audit entry is written; allowed for the roles of the PRD 7 matrix; `not_restricted` afterwards; in server/tests/api/ac-028.test.ts
+- [ ] T139 [P] [US6] Pages `/clinic/no-shows` and `restriction-notice` on `/clinics/:clinicId/doctors/:doctorId/slots`: page test of every contract anchor; `restriction-notice` with `data-until` shows the end date and reason and no cell leads to `/book/:slotId` nor is `join-waitlist-button` rendered (AC-026); `no-shows-error` when the reason is missing (AC-028); in client/tests/pages/us6.test.tsx
+
+### Implementation for User Story 6
+
+- [ ] T140 [US6] `GET /api/restrictions`, `POST /api/restrictions/:patientId/lift`: restriction service — count `no_show_event` per account inside the window, start a restriction at the threshold with the `no_show_restriction` notification, recount when a late check-in withdraws a record, lift with reason restarting the count, audit `restriction_lifted` (FR-064, FR-066) — called from the no-show paths of server/src/services/attendance.ts; in server/src/services/restrictions.ts
+- [ ] T141 [US6] `GET /api/restrictions`, `POST /api/restrictions/:patientId/lift`: route module for the roles the PRD 7 matrix lets list and lift in server/src/routes/restrictions.ts
+- [ ] T142 [US6] `POST /api/appointments` and `POST /api/waitlist`: refuse a restricted account with 409 `no_show_restriction` and `details.until`; booking on behalf stays allowed (FR-036, FR-065) in server/src/services/booking.ts and server/src/services/waitlist.ts
+- [ ] T143 [P] [US6] Page `/clinic/no-shows` (calls `GET /api/restrictions`, `POST /api/restrictions/:patientId/lift`) in client/src/pages/clinic/NoShowListPage.tsx
+- [ ] T144 [US6] Page `/clinics/:clinicId/doctors/:doctorId/slots`: render `restriction-notice` from `GET /api/me` and disable booking and waitlist entry while restricted in client/src/pages/patient/SlotPage.tsx
+
+**Checkpoint**: US6 works on top of the P1 stories
+
+---
+
+## Phase 9: User Story 7 - Suspended sessions (Priority: P2)
+
+**Goal**: A clinic manager suspends a doctor's sessions, bulk-handles the affected appointments and can reverse the suspension.
+
+**Independent Test**: Suspend a factory-made doctor's day with appointments; apply cancel, move and keep; reverse.
+
+### Tests for User Story 7 ⚠️ write first, see them fail
+
+- [ ] T145 [P] [US7] AC-032 — `POST /api/clinics/:clinicId/suspensions/:suspensionId/handle` with `action: "cancel"`: each affected appointment is `cancelled` with `cancelledBy` `system` and reason `doctor_unavailable`, no no-show is recorded, the reschedule count is untouched, each patient gets a `doctor_unavailable` text and message; in server/tests/api/ac-032.test.ts
+- [ ] T146 [P] [US7] AC-033 — `POST /api/clinics/:clinicId/suspensions/:suspensionId/handle` with `action: "move"`: where the target doctor's slot at the same time is full the result is `to_handle` and the appointment stays as it was with `toHandle` true; where it has capacity the result is `moved`; in server/tests/api/ac-033.test.ts
+- [ ] T147 [P] [US7] AC-034 — `POST /api/clinics/:clinicId/suspensions/:suspensionId/reverse`: the sessions are `normal` again, their slots are `bookable` in `GET /api/slots`, appointments cancelled under the suspension stay `cancelled`; a second reverse answers 409 `already_reversed`; in server/tests/api/ac-034.test.ts
+- [ ] T148 [P] [US7] `GET /api/clinics/:clinicId/suspensions`, `POST /api/clinics/:clinicId/suspensions`: API test — by `sessionIds` and by date range, sessions suspended at once with slots in state `suspended` and unbookable (`slot_suspended`), `affected` flagged `toHandle`, `nothing_to_suspend`, `invalid_suspension`, `keep` leaves `toHandle`, audit `suspension_created` / `suspension_reversed`, a started session's started slots untouched (FR-026); in server/tests/api/suspensions.test.ts
+- [ ] T149 [P] [US7] Page `/clinic/suspensions`: page test of every contract anchor; `affected-row` lists only appointments still to handle; `suspension-reverse-button` only inside a suspension with `data-reversed="false"`; `forbidden` for front desk; in client/tests/pages/us7.test.tsx
+
+### Implementation for User Story 7
+
+- [ ] T150 [US7] `POST /api/clinics/:clinicId/suspensions`, `POST /api/clinics/:clinicId/suspensions/:suspensionId/handle`, `POST /api/clinics/:clinicId/suspensions/:suspensionId/reverse`: suspension service — set `data-model.md` `schedule_session.status`, flag affected appointments, cancel-and-notify (not a no-show, not a reschedule), move to another doctor of the same clinic, department and time inside one transaction per appointment, keep, reverse with freed places announced through the "place freed" hook, a `suspendAllFuture(doctorId)` entry point for a doctor who leaves (FR-019, FR-067–FR-070) — in server/src/services/suspensions.ts
+- [ ] T151 [US7] `GET /api/clinics/:clinicId/suspensions`, `POST /api/clinics/:clinicId/suspensions`, `POST /api/clinics/:clinicId/suspensions/:suspensionId/handle`, `POST /api/clinics/:clinicId/suspensions/:suspensionId/reverse`: route module in server/src/routes/suspensions.ts
+- [ ] T152 [P] [US7] Page `/clinic/suspensions` (calls the four suspension endpoints and `GET /api/clinics/:clinicId/doctors`) in client/src/pages/clinic/SuspensionsPage.tsx
+
+**Checkpoint**: US7 works on top of the P1 stories
+
+---
+
+## Phase 10: User Story 8 - Notifications and preferences (Priority: P2)
+
+**Goal**: Reminders at the PRD's two distances, the reminder-text preference, in-app messages, and the manager's "To handle" alert.
+
+**Independent Test**: Create appointments at different distances from now; read `GET /api/dev/outbox` and `GET /api/me/messages`.
+
+### Tests for User Story 8 ⚠️ write first, see them fail
+
+- [ ] T153 [P] [US8] AC-038 — reminder job read through `GET /api/dev/outbox` and `GET /api/me/messages`: for an appointment created 10 hours ahead, running the reminder check now sends no `visit_reminder`, and the reminders due for it (pure function called with later instants) are the 2-hour one only, never the 24-hour one; an appointment created under 2 hours ahead gets neither; in server/tests/api/ac-038.test.ts
+- [ ] T154 [P] [US8] AC-039 — `PATCH /api/me`: with `reminderTexts` false a due reminder writes an in-app `visit_reminder` message and no `visit_reminder` text, while `booking_confirmed` and `appointment_cancelled` texts are still written for the same patient; in server/tests/api/ac-039.test.ts
+- [ ] T155 [P] [US8] `GET /api/me/messages` and the notification core behind `GET /api/dev/outbox`: test — newest first with `appointmentId` / `waitlistEntryId`, the daily text cap leaves only in-app messages, a text names only the visitor's first name, a failed send is retried twice then recorded without failing the request; in server/tests/unit/notifications.test.ts
+- [ ] T156 [P] [US8] Pages `/me` (`me-reminder-toggle`), `/` (`home-message`, TA-5) and `/clinic` (`to-handle-alert`, TA-5): page test — the toggle saves on change through `PATCH /api/me`; messages listed; the alert shows for a clinic manager when a `toHandle` appointment is inside 24 hours; in client/tests/pages/us8.test.tsx
+
+### Implementation for User Story 8
+
+- [ ] T157 [US8] Reminder job (texts read at `GET /api/dev/outbox`, messages at `GET /api/me/messages`): pure `dueReminders(appointment, now)` for the PRD's two distances measured from creation (FR-073), each sent once, respecting `data-model.md` `patient_account.reminder_texts` for the text only (FR-074), run on the in-process timer, in server/src/services/reminders.ts and server/src/jobs/reminderJob.ts
+- [ ] T158 [US8] `PATCH /api/me`, `GET /api/me/messages`: reminder-text preference and the patient's in-app messages newest first in server/src/routes/me.ts
+- [ ] T159 [US8] Page `/me`: wire `me-reminder-toggle` to `PATCH /api/me` in client/src/pages/patient/MePage.tsx
+- [ ] T160 [US8] Page `/`: list in-app messages from `GET /api/me/messages` under the added anchor `home-message` (TA-5) in client/src/pages/patient/HomePage.tsx
+- [ ] T161 [US8] Page `/clinic`: clinic manager's alert for `toHandle` appointments inside 24 hours from `GET /api/clinics/:clinicId/appointments?toHandle=true` under the added anchor `to-handle-alert` (FR-071, TA-5) in client/src/pages/clinic/WorkspacePage.tsx
+
+**Checkpoint**: US8 works on top of the P1 stories
+
+---
+
+## Phase 11: User Story 9 - Head-office administration and global rules (Priority: P2)
+
+**Goal**: Head office manages clinics, departments, the doctor directory, accounts and the global rules.
+
+**Independent Test**: As the seeded admin, create a clinic, a doctor and a manager; change a rule; try to disable a clinic with future appointments.
+
+### Tests for User Story 9 ⚠️ write first, see them fail
+
+- [ ] T162 [P] [US9] AC-043 — `PATCH /api/clinics/:clinicId` with `status: "disabled"`: a clinic with future appointments answers 409 `has_future_appointments` with `details.count`; without any it is disabled and disappears from a patient's `GET /api/clinics`; in server/tests/api/ac-043.test.ts
+- [ ] T163 [P] [US9] AC-044 — `PATCH /api/rules` with `selfCancelCutoffHours: 6`: an appointment created before the change and one created after, both 4 hours ahead — the earlier one still has `canCancel` true and can be cancelled, the later one has `canCancel` false and answers 409 `too_late_to_cancel` (TA-2); a `rule_changed` audit entry is written; in server/tests/api/ac-044.test.ts
+- [ ] T164 [P] [US9] `POST /api/clinics`, `POST /api/departments`, `POST /api/doctors`, `PATCH /api/doctors/:doctorId`, `GET /api/accounts`, `POST /api/accounts`, `PATCH /api/accounts/:accountId`, `POST /api/accounts/:accountId/unlock`, `PATCH /api/rules`: API test — `invalid_clinic`, `code_exists`, doctor created with its sign-in account, `username_exists`, `weak_password`, manager needs `clinicId`, disabling ends sessions, unlock, each rule refused outside its range with `rule_out_of_range` and `details.rule`, a doctor marked left has future sessions suspended (when US7 is present), every route 403 for other roles; in server/tests/api/admin.test.ts
+- [ ] T165 [P] [US9] Pages `/admin/clinics`, `/admin/clinics/new`, `/admin/clinics/:clinicId/edit`, `/admin/departments`, `/admin/doctors`, `/admin/rules`, `/admin/accounts`: page test of every contract anchor; `clinic-outstanding-count` with `clinic-form-error` (AC-043); one `rule-input` per key of `Rules` with `data-rule`, `rules-error` on a refusal (AC-044); in client/tests/pages/us9.test.tsx
+
+### Implementation for User Story 9
+
+- [ ] T166 [P] [US9] `POST /api/clinics`, `PATCH /api/clinics/:clinicId`: create, edit, disable (refused with the outstanding count) and enable; hours per `data-model.md` `clinic.opening_hours` (FR-015, FR-016) in server/src/routes/adminClinics.ts
+- [ ] T167 [P] [US9] `POST /api/departments`: add a department with a unique code per `data-model.md` `department.code` (task-specific addition: codes beyond the four seeded ones are allowed, as the contract's `code_exists` implies) in server/src/routes/adminDepartments.ts
+- [ ] T168 [P] [US9] `POST /api/doctors`, `PATCH /api/doctors/:doctorId`: directory entry created together with its doctor account (DEC-006), profile limits of PRD 6.3 (FR-018), marking as left calls the suspended-sessions entry point when it exists (FR-019) in server/src/routes/adminDoctors.ts
+- [ ] T169 [P] [US9] `GET /api/accounts`, `POST /api/accounts`, `PATCH /api/accounts/:accountId`, `POST /api/accounts/:accountId/unlock`: clinic managers and head-office admins with role per `data-model.md` `staff_account.role` and username per `staff_account.username`, disable ends sessions, manual unlock, audit `account_added` / `account_disabled` (FR-006, FR-009) in server/src/routes/accounts.ts
+- [ ] T170 [US9] `PATCH /api/rules`: validate each value against the range in `data-model.md` `global_rules.value` (PRD 8.5), apply to later events only, audit `rule_changed` with before/after (FR-089) in server/src/routes/rules.ts
+- [ ] T171 [P] [US9] Page `/admin/clinics` (calls `GET /api/clinics`) in client/src/pages/admin/AdminClinicsPage.tsx
+- [ ] T172 [P] [US9] Pages `/admin/clinics/new` and `/admin/clinics/:clinicId/edit` (call `GET /api/departments`, `POST /api/clinics`, `PATCH /api/clinics/:clinicId`) in client/src/pages/admin/ClinicFormPage.tsx
+- [ ] T173 [P] [US9] Page `/admin/departments` (calls `GET /api/departments`, `POST /api/departments`) in client/src/pages/admin/DepartmentsPage.tsx
+- [ ] T174 [P] [US9] Page `/admin/doctors` (calls `GET /api/doctors`, `POST /api/doctors`) in client/src/pages/admin/DoctorDirectoryPage.tsx
+- [ ] T175 [P] [US9] Page `/admin/rules` (calls `GET /api/rules`, `PATCH /api/rules`) in client/src/pages/admin/GlobalRulesPage.tsx
+- [ ] T176 [P] [US9] Page `/admin/accounts` (calls `GET /api/accounts`, `POST /api/accounts`, `PATCH /api/accounts/:accountId`, `POST /api/accounts/:accountId/unlock`, `GET /api/clinics`) in client/src/pages/admin/AccountsPage.tsx
+
+**Checkpoint**: US9 works on its own
+
+---
+
+## Phase 12: User Story 10 - Account deletion (Priority: P3)
+
+**Goal**: A patient can ask for their account to be deleted unless appointments are unfinished.
+
+**Independent Test**: Request deletion with and without an unfinished appointment.
+
+### Tests for User Story 10 ⚠️ write first, see them fail
+
+- [ ] T177 [P] [US10] AC-047 — `DELETE /api/me`: with an unfinished appointment answers 409 `has_unfinished_appointments` and the account still signs in; without one answers `{ ok: true }`, the session ends, and appointment records remain without personal details; in server/tests/api/ac-047.test.ts
+- [ ] T178 [P] [US10] Page `/me` (`me-delete-account-button`): page test — `confirm()` first, `me-error` on refusal (AC-047), back to `/sign-in` on success; in client/tests/pages/us10.test.tsx
+
+### Implementation for User Story 10
+
+- [ ] T179 [US10] `DELETE /api/me`: deletion service — refuse with unfinished appointments, set `deleted_at` per `data-model.md` `patient_account`, detach personal details from kept appointment records, end sessions (FR-086) — in server/src/services/accountDeletion.ts and server/src/routes/me.ts
+- [ ] T180 [US10] Page `/me`: wire `me-delete-account-button` to `DELETE /api/me` in client/src/pages/patient/MePage.tsx
+
+**Checkpoint**: US10 works on its own
+
+---
+
+## Phase 13: User Story 11 - Reports, audit log, holidays and exports (Priority: P3)
+
+**Goal**: Reports with CSV export, a searchable audit log, and the holiday calendar that the schedule job respects.
+
+**Independent Test**: With factory-made data, run a report over a valid and an over-long range, export over the row cap, search the audit log, set a holiday.
+
+### Tests for User Story 11 ⚠️ write first, see them fail
+
+- [ ] T181 [P] [US11] AC-045 — `GET /api/reports/summary`: a range of 400 days answers 400 `range_too_long` with `details.maxDays` equal to the PRD's maximum; a range at the maximum answers rows; in server/tests/api/ac-045.test.ts
+- [ ] T182 [P] [US11] AC-046 — `GET /api/reports/export.csv`: an appointment export that would exceed the PRD's row cap (rows bulk-inserted by the factory) answers 400 `too_many_rows` with `details.maxRows`; under the cap answers `text/csv`; in server/tests/api/ac-046.test.ts
+- [ ] T183 [P] [US11] `GET /api/reports/summary`, `GET /api/audit-log`, `GET /api/holidays`, `PUT /api/holidays/:date`: API test — each metric of PRD 6.11 on a small known data set for each `groupBy`, a clinic manager limited to their own clinic, `invalid_range`; audit search by actor, action, date range and appointment number, newest first, no route changes or deletes an entry; holiday set, cleared with `kind: null`, and a substitute working day; in server/tests/api/reports-audit-holidays.test.ts
+- [ ] T184 [P] [US11] Pages `/clinic/reports`, `/clinic/audit-log`, `/admin/holidays`, `/admin/reports`, `/admin/audit-log`: page test of every contract anchor; `report-error` on an over-long range (AC-045) and on an over-large export (AC-046); `audit-row` carries `data-action`; in client/tests/pages/us11.test.tsx
+
+### Implementation for User Story 11
+
+- [ ] T185 [US11] `GET /api/reports/summary`, `GET /api/reports/export.csv`: report service — the PRD 6.11 definitions (utilization without walk-ins), grouping, range limit, row cap, clinic scope, `refreshedAt` (FR-077–FR-079) — in server/src/services/reports.ts and server/src/routes/reports.ts
+- [ ] T186 [P] [US11] `GET /api/audit-log`: search by clinic, actor, action, date range and appointment number, newest first, own clinic only for a clinic manager, entries older than the PRD's retention pruned by the timer and no other write path (FR-080) in server/src/routes/auditLog.ts
+- [ ] T187 [P] [US11] `GET /api/holidays`, `PUT /api/holidays/:date`: public holidays and substitute working days per `data-model.md` `holiday` with the contract's `kind` (TA-4), read by the schedule job (FR-081) in server/src/routes/holidays.ts
+- [ ] T188 [P] [US11] Pages `/clinic/reports` and `/admin/reports` (call `GET /api/reports/summary`, `GET /api/reports/export.csv`; drill-down by `groupBy` for head office) in client/src/pages/clinic/ClinicReportsPage.tsx and client/src/pages/admin/AdminReportsPage.tsx
+- [ ] T189 [P] [US11] Pages `/clinic/audit-log` and `/admin/audit-log` (call `GET /api/audit-log`) in client/src/pages/clinic/ClinicAuditLogPage.tsx and client/src/pages/admin/AdminAuditLogPage.tsx
+- [ ] T190 [P] [US11] Page `/admin/holidays` (calls `GET /api/holidays`, `PUT /api/holidays/:date`) in client/src/pages/admin/HolidaysPage.tsx
+
+**Checkpoint**: All user stories work independently
+
+---
+
+## Phase 14: Polish & Cross-Cutting Concerns
+
+**Purpose**: Whole-product checks across stories
+
+- [ ] T191 [P] Every acceptance criterion AC-001…AC-047 of `docs/PRD.md` §10 (all endpoints above): coverage test that reads the criterion ids from the PRD and fails if any has no `server/tests/api/ac-NNN.test.ts` file with at least one test (Constitution IV) in server/tests/contract/ac-coverage.test.ts
+- [ ] T192 Every endpoint of `_contracts/api-routes.json`: make the contract test of the foundational phase pass in full and extend it to assert, per endpoint, that each listed error code's `details` keys match the contract where a test factory can provoke it, in server/tests/contract/routes.test.ts
+- [ ] T193 [P] Every page route of `UI_CONTRACT.md`: test that the router declares exactly the contract's routes and that no stub page is left (each page renders at least one of its contract anchors) in client/tests/pages/routes.test.tsx
+- [ ] T194 [P] `POST /api/appointments`, `POST /api/waitlist/:entryId/confirm`, `POST /api/appointments/:appointmentId/reschedule` (SC-007, DEC-012): unit test that many simultaneous attempts on one place, mixed with a held waitlist offer, never exceed capacity, in server/tests/unit/places.test.ts
+- [ ] T195 `GET /api/dev/outbox`, `GET /api/me` and both sign-in pages `/sign-in`, `/staff/sign-in`: run quickstart.md end to end from a fresh checkout — `npm install`, `npm run db:fresh`, `npm run dev`, steps 1–5 — and fix what fails; record no change to quickstart.md unless a step is wrong, in specs/001-app/quickstart.md
+- [ ] T196 Every `/api/*` endpoint and every page: run `npm test` at the root, confirm all server and client suites pass and that `git diff` shows `docs/PRD.md`, `docs/DESIGN.md`, `_contracts/api-routes.json` and `UI_CONTRACT.md` untouched (Constitution III), fixing scripts in package.json if needed
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: no dependencies
+- **Foundational (Phase 2)**: needs Setup; blocks every story
+- **User stories (Phases 3–13)**: each needs only Foundational for its own tests (factory-built data, TA-6); run in priority order P1 (US1 → US2 → US3 → US4), P2 (US5 → US6 → US7 → US8 → US9), P3 (US10 → US11), or in parallel once Foundational is done
+- **Polish (Phase 14)**: needs every story
+
+### User Story Dependencies
+
+- **US1 (P1)**: Foundational only
+- **US2 (P1)**: Foundational only for its tests; its pages are reached from US1's pages
+- **US3 (P1)**: Foundational only
+- **US4 (P1)**: reuses the booking transaction (`server/src/services/booking.ts`) and the cancel endpoint of US2
+- **US5 (P2)**: needs US2 (booking transaction, "place freed" hook, slot page)
+- **US6 (P2)**: needs US2 (booking) and US4 (no-show paths); its waitlist refusal applies when US5 is present
+- **US7 (P2)**: needs US2 (cancel path, notifications); its freed places feed US5 when present
+- **US8 (P2)**: needs US2 (appointments to remind); the "To handle" alert shows data once US7 is present
+- **US9 (P2)**: Foundational only; "doctor left" calls US7's entry point when present
+- **US10 (P3)**: needs US1 (`/me`)
+- **US11 (P3)**: Foundational only; reports and audit rows gain content as other stories land; the schedule job of US3 reads its holidays
+
+### Files touched by more than one story (do these in story order, never in parallel)
+
+- `server/src/routes/me.ts`: US1 → US8 → US10
+- `server/src/routes/rules.ts`: Foundational → US9
+- `server/src/services/booking.ts`: US2 → US6
+- `server/src/services/waitlist.ts`: US5 → US6
+- `client/src/pages/patient/HomePage.tsx`: US1 → US2 → US8
+- `client/src/pages/patient/SlotPage.tsx`: US2 → US5 → US6
+- `client/src/pages/patient/MePage.tsx`: US1 → US8 → US10
+- `client/src/pages/clinic/WorkspacePage.tsx`: US4 → US8
+- `server/tests/contract/routes.test.ts`: Foundational → Polish
+
+### Within Each User Story
+
+- Tests first; they must fail before implementation
+- Services before the route module that exposes them
+- Route modules before the pages that call them
+- Story complete (its AC tests green) before moving to the next priority
+
+### Parallel Opportunities
+
+- Setup: the three tasks after the root workspace
+- Foundational: the `lib/` modules, error middleware, rules, audit, test helpers, client wrapper, layouts
+- In every story: all test tasks (one file each); all page tasks (one file each); route modules in different files
+- Across stories after Foundational: US1, US3, US9 and US11 share no source file with each other
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+# All tests of User Story 1 together (one file each):
+Task: "AC-001 — POST /api/auth/verify-code in server/tests/api/ac-001.test.ts"
+Task: "AC-002 — POST /api/auth/request-code in server/tests/api/ac-002.test.ts"
+Task: "AC-003 — POST /api/auth/verify-code in server/tests/api/ac-003.test.ts"
+Task: "AC-004 — POST /api/visitors in server/tests/api/ac-004.test.ts"
+Task: "AC-005 — DELETE /api/visitors/:visitorId in server/tests/api/ac-005.test.ts"
+
+# Then the independent server modules together:
+Task: "GET /api/visitors … in server/src/services/visitors.ts and server/src/routes/visitors.ts"
+Task: "GET /api/clinics, GET /api/clinics/:clinicId in server/src/services/clinics.ts and server/src/routes/clinics.ts"
+Task: "GET /api/doctors/:doctorId in server/src/routes/doctors.ts"
+
+# And every page of the story together:
+Task: "Page /sign-in in client/src/pages/auth/PatientSignInPage.tsx"
+Task: "Page /clinics in client/src/pages/patient/ClinicListPage.tsx"
+Task: "Page /visitors in client/src/pages/patient/VisitorsPage.tsx"
+```
+
+The same pattern holds for every other story: its `ac-NNN.test.ts` tasks run together, then its `[P]` route modules, then its `[P]` pages.
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Phase 1 Setup, Phase 2 Foundational
+2. Phase 3 US1
+3. **Stop and validate**: AC-001…AC-005 green; sign in with a code from `GET /api/dev/outbox`, add visitors
+
+US1 alone proves sign-in and the foundation. The smallest release a clinic can use is the four P1 stories (US1–US4). A manual walk-through of them needs clinics, doctors and managers, which only head office can create (DEC-004): pull forward from US9 the tasks for `POST /api/clinics`, `POST /api/doctors`, `POST /api/accounts` and their three pages (`/admin/clinics` with the clinic form, `/admin/doctors`, `/admin/accounts`) before demonstrating. Automated tests do not need this (TA-6).
+
+### Incremental Delivery
+
+1. Setup + Foundational → foundation ready
+2. US1 → US2 → US3 → US4, validating each checkpoint → P1 release (with the US9 create tasks pulled forward)
+3. US5, US6, US7, US8, rest of US9 → P2 release
+4. US10, US11 → P3 release
+5. Polish: coverage, contract and quickstart checks
+
+### Parallel Team Strategy
+
+After Foundational: one developer on US1 then US2 (patient side), one on US3 then US4 (clinic and doctor side), one on US9 then US11 (head office). US5–US8 start once US2 and US4 are in.
+
+---
+
+## Acceptance-criterion coverage
+
+Every PRD criterion has exactly one dedicated test task (`server/tests/api/ac-NNN.test.ts`); page tests add the visible half where the criterion is about what a page shows.
+
+| Story | Criteria | Test files |
+|---|---|---|
+| US1 | AC-001, 002, 003, 004, 005 | ac-001 … ac-005 |
+| US2 | AC-006, 007, 008, 009, 010, 011, 012, 013, 014, 015 | ac-006 … ac-015 |
+| US3 | AC-030, 031, 035, 036 | ac-030, ac-031, ac-035, ac-036 |
+| US4 | AC-022, 023, 024, 027, 029, 037, 040, 041, 042 | ac-022 … ac-024, ac-027, ac-029, ac-037, ac-040 … ac-042 |
+| US5 | AC-016, 017, 018, 019, 020, 021 | ac-016 … ac-021 |
+| US6 | AC-025, 026, 028 | ac-025, ac-026, ac-028 |
+| US7 | AC-032, 033, 034 | ac-032 … ac-034 |
+| US8 | AC-038, 039 | ac-038, ac-039 |
+| US9 | AC-043, 044 | ac-043, ac-044 |
+| US10 | AC-047 | ac-047 |
+| US11 | AC-045, 046 | ac-045, ac-046 |
+
+## Notes
+
+- [P] tasks touch different files and depend on no unfinished task
+- Commit after each task or logical group
+- A task that seems to need a change to a contract file is to be escalated, not done (Constitution, Development Workflow)
+- PRD open questions (§11) stay open: nothing in these tasks settles them beyond spec Assumptions A3–A5
+
+```
