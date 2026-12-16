@@ -22,6 +22,16 @@ The model (`claude-sonnet-5-5`) and the starting tree are the same in every
 arm, and the prompts are the same in the two spec-kit arms. 3 trials per arm
 per input.
 
+To make the two snapshots again, in an empty git repository each:
+
+    sk() { uvx --from git+https://github.com/github/spec-kit.git@v1.4.9 specify "$@"; }
+    sk init --here --integration claude --script sh --non-interactive --force   # core
+    sk preset add lean                                                          # lean: after the same init
+
+Done again on 2026-12-16, both trees came out the same as the snapshots here,
+file for file, except the `installed_at` and `updated_at` times in spec-kit's
+own manifests.
+
 The lean preset replaces the five commands' skills with far shorter ones (about
 1 KB each against 8 to 19 KB): that is the whole difference between the two
 spec-kit arms.
