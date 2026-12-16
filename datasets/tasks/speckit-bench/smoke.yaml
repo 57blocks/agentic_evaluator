@@ -1,0 +1,88 @@
+# The smoke for spec.yaml: one trial per arm on the smallest input, to confirm
+# the three arms run and are graded before the full round is paid for.
+#
+# A rerunnable benchmark for spec-kit (github/spec-kit 1.4.9, Claude
+# integration): does a preset build as good an app as core, and what does each
+# cost? The shape github/spec-kit discussion #2355 asks for: a fixed input,
+# pass/fail criteria no run can see, tokens per phase, one record per run.
+#
+# One trial is the whole flow in one work dir:
+#   /speckit-constitution /speckit-specify /speckit-plan /speckit-tasks /speckit-implement
+#
+# Arms (the model is held fixed):
+#   core   what `specify init` writes
+#   lean   the same, plus `specify preset add lean` (bundled with spec-kit)
+#   bare   no spec-kit: one session told to build the product from the same
+#          given files (the baseline: what the flow itself adds)
+#
+# Each input's PRD, design decisions, API contract and UI anchors are given
+# (fixture/chain/<input>), so the held-out acceptance tests
+# (references/build/_heldout/<input>, never shown to a run) fit every build:
+# a failed test means a worse build, not a different API.
+
+protocol_version: "0.3"
+run_name: speckit-bench-smoke
+description: "(spec-kit 1.4.9) Core against the bundled lean preset and against no spec-kit at all, sonnet-5.5 in all three, on three inputs (bookclub-signup, gear-lending, clinic-booking): the whole flow per trial, 3 trials per arm per input. A trial passes when the built app comes up; the score is the share of the input's held-out acceptance tests (API and UI) it passes. Tokens per phase are in each trial's evidence."
+budget_usd: 60
+
+workflow:
+  control_candidate: core-sonnet
+  steps:
+    - id: chain
+      version: "1"
+      description: "constitution, specify, plan, tasks, implement in one work dir, then the held-out tests."
+      test_set: { id: chain-v2, inputs: [bookclub-signup], fixture_dir: fixture/chain }
+      candidate_ids: [core-sonnet, lean-sonnet, bare-sonnet]
+      required_checks: [build-tests]
+      exit_code: ignore
+      success_criteria: { mandatory_checks: all }
+      operating_mode: lowest-cost
+      decision: scorecard
+      eligibility: { minimum_reliability: 0.6, minimum_required_check_pass_rate: 0.6 }
+      maximum_completion_time_seconds: 12600
+      max_cost_per_trial_usd: 30
+      concurrency: 1
+
+# agents/speckit-chain.mjs lays a spec-kit snapshot over the work dir and runs
+# each command as one `claude -p` session. Claude models sign in with
+# CLAUDE_CODE_OAUTH_TOKEN; cost is tokens at list price. Exit 75 = the
+# provider's usage limit cut the trial short (void, run it again).
+candidates:
+  - id: core-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, speckit-1.4.9-core, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs, agents/speckit-1.4.9-core/.claude/skills/speckit-constitution/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-specify/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-plan/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-tasks/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-implement/SKILL.md] }
+  - id: lean-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, speckit-1.4.9-lean, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs, agents/speckit-1.4.9-lean/.claude/skills/speckit-constitution/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-specify/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-plan/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-tasks/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-implement/SKILL.md] }
+  - id: bare-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, none, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs] }
+
+evaluators:
+  required_checks:
+    build-tests:
+      kind: command
+      description: "The trial ran its arm: the arm's spec-kit skills, or none for the arm without spec-kit (else void). The built app is installed, reset (db:fresh) and started (dev), and the held-out acceptance tests run against it. Passes when the app comes up; the score is the held-out pass rate."
+      argv: [node, checks/build-tests.mjs]
+      version_files: [checks/build-tests.mjs, checks/arm-check.mjs]
+      timeout_seconds: 2400
+  # No judge: the held-out tests decide.
+  judge:
+    model: openai/gpt-6.1-sol
+    provider_route: openrouter
+    rubric_file: rubrics/unused.md
+    methods: []
+
+execution:
+  trials_per_case: 1
+  concurrency: 1
+  benchmark_mode: production-realistic
+  cache_mode: cold
+  minimum_meaningful_difference: null
+
+x-harness:
+  producer: codegen
+  default_temperature: 0

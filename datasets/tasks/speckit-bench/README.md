@@ -1,0 +1,98 @@
+# speckit-bench
+
+A rerunnable benchmark for [spec-kit](https://github.com/github/spec-kit):
+does a preset build as good an app as core, does either beat no spec-kit at
+all, and what does each cost? It has
+the shape [discussion #2355](https://github.com/github/spec-kit/discussions/2355)
+asks for: a fixed input, pass/fail criteria no run can see, tokens per phase,
+and one record per run.
+
+spec-kit 1.4.9, Claude integration. One trial is the whole flow in one work
+dir, one `claude -p` session per command:
+
+    /speckit-constitution  /speckit-specify  /speckit-plan  /speckit-tasks  /speckit-implement
+
+| Arm | What is laid over the work dir |
+|---|---|
+| `core-sonnet` | `agents/speckit-1.4.9-core`: what `specify init --here --integration claude --script sh --non-interactive` writes |
+| `lean-sonnet` | `agents/speckit-1.4.9-lean`: the same, then `specify preset add lean` (bundled with spec-kit) |
+| `bare-sonnet` | nothing: no spec-kit. One session is told to build the product from the same given files, with the demands the flow's prompts make (only what the PRD asks, a test per acceptance criterion, one command to start) |
+
+The model (`claude-sonnet-5-5`) and the starting tree are the same in every
+arm, and the prompts are the same in the two spec-kit arms. 3 trials per arm
+per input.
+
+The lean preset replaces the five commands' skills with far shorter ones (about
+1 KB each against 8 to 19 KB): that is the whole difference between the two
+spec-kit arms.
+
+## The inputs
+
+Three fictional PRDs written for this benchmark. Like a real client PRD each
+has open questions and a few contradictions it does not flag.
+
+| Input | Size | Domain | Held-out tests |
+|---|---|---|---|
+| `bookclub-signup` | small: 2 roles, 19 acceptance criteria | a book club's meetings: seats, a waitlist with automatic promotion, attendance, email | 30 API, 16 UI |
+| `gear-lending` | medium: 4 roles, 34 acceptance criteria | a workshop's equipment lending: reservations, high-value approval, desk checkout and return, extensions, overdue and suspension, member import | 58 API, 28 UI |
+| `clinic-booking` | large: 5 roles, 47 acceptance criteria | appointments across a chain of clinics: text-code sign-in, schedules and slots, booking, rescheduling, waitlist offers, check-in and no-shows, suspended sessions | 80 API, 33 UI |
+
+`fixture/chain/<input>` is what a trial starts from:
+
+| File | |
+|---|---|
+| `docs/PRD.md` | the requirements |
+| `docs/DESIGN.md` | decisions already taken: stack (React + Vite, Express, SQLite, npm), how it runs locally, sessions, the seeded first account, the outbox for email and texts; for gear-lending and clinic-booking also an app clock that tests can set (`/api/dev/clock`, `/api/dev/run-jobs`) |
+| `_contracts/api-routes.json` | the API |
+| `UI_CONTRACT.md` | page routes and `data-testid` anchors |
+
+Used on its own, spec-kit needs none of the last three: it would choose the
+stack, the API and the pages itself. They are given here so that one set of
+tests fits every build; without them a failed test could mean "a different
+API", not "a worse build". The cost: `/speckit-plan` has fewer decisions to
+make than in normal use.
+
+The app clock lets the held-out tests reach the rules that depend on time
+(overdue loans, no-shows, waitlist offers that expire, link expiry); without
+it most of those acceptance criteria could not be tested.
+
+## The grade
+
+`checks/build-tests.mjs` installs the finished build, runs its `db:fresh` and
+`dev` scripts, and runs the held-out tests in
+`references/build/_heldout/<input>` (see the README there for what they
+cover and leave out). A trial passes when the
+app comes up; its score is the share of held-out tests it passes.
+agenteval keeps `references/` out of reach while a run is in flight.
+
+`checks/arm-check.mjs` first confirms the trial ran its arm's skills; a trial
+that did not is void, not a failure. The evidence of each trial lists minutes,
+output tokens and list-price cost per command (also in the work dir's
+`.eval-phases.json`). A session's tokens are its own total, subagents
+included (`modelUsage` of its last result).
+
+The inputs, the held-out tests and `build-tests.mjs` are the same files as
+`speckit-models`' (copied; keep the two in step).
+
+## Running it
+
+Needs Node 22+, `claude` (Claude Code) signed in through
+`CLAUDE_CODE_OAUTH_TOKEN`, and once:
+
+    (cd datasets/tasks/speckit-bench/checks/heldout-runner && npm ci && npx playwright install chromium)
+
+Then, from the repository root:
+
+    pnpm agenteval check-task datasets/tasks/speckit-bench   # free: validates the task
+    datasets/tasks/speckit-bench/run.sh smoke.yaml           # 3 trials: each arm once on the smallest input
+    datasets/tasks/speckit-bench/run.sh spec.yaml            # the 27 trials
+
+`run.sh` keeps the machine awake and, when a usage limit cuts trials short,
+waits and resumes with `--reuse` (finished trials are kept). Trials run one at
+a time: builds start dev servers on fixed ports.
+
+## Reading it
+
+Three inputs and 3 trials per arm on each: a direction, not a measurement. The
+spec declares `decision: scorecard`, so the report shows the arms and picks
+none. No judge is used: nothing here is paid in cash.
