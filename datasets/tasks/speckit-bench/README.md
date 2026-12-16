@@ -72,7 +72,9 @@ output tokens and list-price cost per command (also in the work dir's
 included (`modelUsage` of its last result).
 
 The inputs, the held-out tests and `build-tests.mjs` are the same files as
-`speckit-models`' (copied; keep the two in step).
+`speckit-models`' (copied; keep the two in step). One difference so far:
+`build-tests.mjs` here passes a build a fixed set of environment variables,
+where `speckit-models`' copy still drops variables by name.
 
 ## Running it
 

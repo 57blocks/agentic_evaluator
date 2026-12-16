@@ -111,7 +111,10 @@ let usageLimited = false;
 // Kept in memory and rewritten whole: a build's own git housekeeping can
 // delete an untracked file mid-trial.
 let traceText = "";
-const writeTrace = () => writeFileSync(path.join(cwd, ".eval-trace.jsonl"), traceText);
+// The sign-in token is in the session's environment; a command that printed
+// it must not carry it into the trace.
+const TOKEN = env.CLAUDE_CODE_OAUTH_TOKEN;
+const writeTrace = () => writeFileSync(path.join(cwd, ".eval-trace.jsonl"), traceText.split(TOKEN).join("[redacted]"));
 const writePhases = () => writeFileSync(path.join(cwd, ".eval-phases.json"), JSON.stringify({ snapshot: snapshotName, model, phases }, null, 2) + "\n");
 const writeUsage = () => writeFileSync(path.join(cwd, ".eval-usage.json"), JSON.stringify({
   prompt_tokens: used.input, completion_tokens: used.output, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite,
