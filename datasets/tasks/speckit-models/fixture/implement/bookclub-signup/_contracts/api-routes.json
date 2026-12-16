@@ -1,0 +1,231 @@
+{
+  "notes": [
+    "All bodies are JSON. Timestamps are ISO 8601 strings in UTC.",
+    "auth: public = no session needed; member = any signed-in active member; organizer = a signed-in organizer.",
+    "Errors follow DEC-008: { error: { code, message } }. errorCodes lists the codes a client relies on.",
+    "Member = { id: string; email: string; displayName: string | null; role: \"member\" | \"organizer\"; active: boolean; notifyNewMeetings: boolean }",
+    "MeetingSummary = { id: string; bookTitle: string; author: string | null; startsAt: string; durationMinutes: number; neighbourhood: string; capacity: number; goingCount: number; seatsLeft: number; waitlistCount: number; status: \"draft\" | \"published\" | \"cancelled\" | \"past\"; signupOpensAt: string | null; signupClosesAt: string; myStatus: \"going\" | \"waitlisted\" | null; myWaitlistPosition: number | null }",
+    "MeetingDetail = MeetingSummary & { address: string | null; hostId: string; hostName: string | null; hostNote: string | null; attendees: { memberId: string; firstName: string }[] | null }. address and attendees are null unless the caller is going to the meeting or is an organizer.",
+    "MeetingInput = { bookTitle: string; author?: string | null; startsAt: string; durationMinutes?: number; neighbourhood: string; address: string; capacity: number; hostId: string; hostNote?: string | null; signupOpensAt?: string | null; signupClosesAt?: string }"
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/request-link",
+      "auth": "public",
+      "prdJustification": "F-1; AC-1. Answers the same whether or not the email is invited.",
+      "requestSchema": "{ email: string }",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "400": ["invalid_email"], "429": ["too_many_links"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/verify",
+      "auth": "public",
+      "prdJustification": "F-1; AC-2. Starts the session (sets the cookie).",
+      "requestSchema": "{ token: string }",
+      "responseSchema": "{ member: Member }",
+      "errorCodes": { "400": ["invalid_token"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/logout",
+      "auth": "member",
+      "prdJustification": "F-1",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me",
+      "auth": "member",
+      "prdJustification": "Profile page; who is signed in",
+      "requestSchema": "none",
+      "responseSchema": "Member"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/me",
+      "auth": "member",
+      "prdJustification": "Profile page: display name (2-40 characters), notification preference; AC-19",
+      "requestSchema": "{ displayName?: string; notifyNewMeetings?: boolean }",
+      "responseSchema": "Member",
+      "errorCodes": { "400": ["invalid_display_name"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me/meetings",
+      "auth": "member",
+      "prdJustification": "My meetings page; F-9",
+      "requestSchema": "none",
+      "responseSchema": "{ upcoming: MeetingSummary[]; past: { meetingId: string; bookTitle: string; startsAt: string; outcome: \"attended\" | \"missed\" | \"cancelled\" }[] }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings",
+      "auth": "member",
+      "prdJustification": "Upcoming meetings page: published meetings that have not ended, soonest first. With ?scope=all an organizer gets every meeting in every status.",
+      "requestSchema": "query: scope?: \"all\"",
+      "responseSchema": "{ meetings: MeetingSummary[] }",
+      "errorCodes": { "403": ["organizer_only"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings",
+      "auth": "organizer",
+      "prdJustification": "F-5. Creates a draft.",
+      "requestSchema": "MeetingInput",
+      "responseSchema": "MeetingDetail (201)",
+      "errorCodes": { "400": ["invalid_meeting"], "403": ["organizer_only"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId",
+      "auth": "member",
+      "prdJustification": "Meeting detail page; AC-14. A draft answers 404 to a member who is not an organizer.",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/meetings/:meetingId",
+      "auth": "organizer",
+      "prdJustification": "F-5; AC-11, AC-12, AC-13",
+      "requestSchema": "Partial<MeetingInput>",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "400": ["invalid_meeting"], "409": ["capacity_below_going", "meeting_cancelled"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/publish",
+      "auth": "organizer",
+      "prdJustification": "F-5; AC-3",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "409": ["not_a_draft"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/cancel",
+      "auth": "organizer",
+      "prdJustification": "F-5: cancel a meeting",
+      "requestSchema": "none",
+      "responseSchema": "MeetingDetail",
+      "errorCodes": { "409": ["meeting_cancelled"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/signup",
+      "auth": "member",
+      "prdJustification": "F-3; AC-4, AC-5, AC-6, AC-15",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"going\" }",
+      "errorCodes": { "409": ["full", "overlap", "signup_closed", "signup_not_open", "already_going", "not_published"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/signup",
+      "auth": "member",
+      "prdJustification": "F-3: cancel my seat; AC-8, AC-9",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"cancelled\"; late: boolean }",
+      "errorCodes": { "409": ["not_going", "meeting_started"] }
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/waitlist",
+      "auth": "member",
+      "prdJustification": "F-4; AC-7",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"waitlisted\"; position: number }",
+      "errorCodes": { "409": ["not_full", "signup_closed", "already_going", "already_waitlisted", "not_published"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/waitlist",
+      "auth": "member",
+      "prdJustification": "F-4: leave the waitlist",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "409": ["not_waitlisted"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId/attendees",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: going list, waitlist in order",
+      "requestSchema": "none",
+      "responseSchema": "{ going: { memberId: string; displayName: string | null; attended: boolean; flagged: boolean }[]; waitlist: { memberId: string; displayName: string | null; position: number }[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/meetings/:meetingId/attendees",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: add a member manually",
+      "requestSchema": "{ memberId: string }",
+      "responseSchema": "{ memberId: string; status: \"going\" } (201)",
+      "errorCodes": { "409": ["full", "already_going"] }
+    },
+    {
+      "method": "DELETE",
+      "endpoint": "/api/meetings/:meetingId/attendees/:memberId",
+      "auth": "organizer",
+      "prdJustification": "Attendees page: remove a member",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: true }",
+      "errorCodes": { "404": ["not_found"] }
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/meetings/:meetingId/attendees/:memberId/attendance",
+      "auth": "organizer, and whoever else the PRD lets tick attendance",
+      "prdJustification": "F-6 check-in; AC-16",
+      "requestSchema": "{ attended: boolean }",
+      "responseSchema": "{ memberId: string; attended: boolean }",
+      "errorCodes": { "409": ["outside_checkin_window", "not_going"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/meetings/:meetingId/calendar.ics",
+      "auth": "member",
+      "prdJustification": "F-10 (P1)",
+      "requestSchema": "none",
+      "responseSchema": "text/calendar"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/members",
+      "auth": "organizer",
+      "prdJustification": "Members page: role and attendance counts, flag",
+      "requestSchema": "none",
+      "responseSchema": "{ members: (Member & { attendedCount: number; missedCount: number; lateCancellationCount: number; flagged: boolean })[] }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/members/invitations",
+      "auth": "organizer",
+      "prdJustification": "F-8: invite by email. An email that is already a member is returned as it is, without a second invitation.",
+      "requestSchema": "{ emails: string[] }",
+      "responseSchema": "{ invited: Member[] } (201)",
+      "errorCodes": { "400": ["invalid_email"] }
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/members/:memberId",
+      "auth": "organizer",
+      "prdJustification": "F-8: change role, deactivate or reactivate; AC-17, AC-18",
+      "requestSchema": "{ role?: \"member\" | \"organizer\"; active?: boolean }",
+      "responseSchema": "Member",
+      "errorCodes": { "409": ["last_organizer"] }
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/dev/outbox",
+      "auth": "public",
+      "prdJustification": "DEC-005. Not in production. Oldest first; ?to= filters by recipient.",
+      "requestSchema": "query: to?: string",
+      "responseSchema": "{ emails: { id: string; to: string; type: \"invitation\" | \"sign_in_link\" | \"meeting_published\" | \"signed_up\" | \"waitlisted\" | \"promoted\" | \"reminder\" | \"meeting_changed\" | \"meeting_cancelled\" | \"removed\"; meetingId: string | null; link: string | null; createdAt: string }[] }"
+    }
+  ]
+}

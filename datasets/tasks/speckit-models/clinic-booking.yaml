@@ -1,0 +1,169 @@
+# Which Claude model should run each stage of spec-kit's flow (github/spec-kit
+# 1.4.9, Claude integration) on clinic-booking: a fictional PRD written for
+# this benchmark (47 acceptance criteria, 79 endpoints, React + Express +
+# SQLite).
+#
+# Four steps, each a spec-kit command run by every candidate from the same
+# starting tree:
+#   specify    /speckit-constitution, /speckit-specify     from the given PRD, design decisions, API contract, UI anchors
+#   plan       /speckit-plan                               + sonnet's spec
+#   tasks      /speckit-tasks                              + sonnet's plan
+#   implement  /speckit-implement, /speckit-converge       + sonnet's task list
+#
+# A step's check decides who qualifies. On the three planning steps a judge
+# (openai/gpt-6.1-sol) then compares the qualifiers' documents pairwise, each
+# pair in both orders (rubrics/). On implement the held-out acceptance tests
+# (references/build/_heldout, never shown to a run) are the score; no judge.
+# highest-assurance: the judge decides a pick when the checks tie.
+#
+# Then the chain: the four steps in one work dir, sonnet throughout against
+# each step's pick, graded by the same held-out tests.
+#
+# One trial per cell: a direction, not a measurement.
+
+protocol_version: "0.3"
+run_name: speckit-models-clinic-booking
+description: "(spec-kit 1.4.9) Which Claude model should run each spec-kit stage (specify, plan, tasks, implement) on clinic-booking (a fictional PRD: 47 acceptance criteria, 79 endpoints), and does the pick per stage deliver as good an app as sonnet throughout? Planning steps pass when the stage's document exists and are compared pairwise by a judge; the app is graded by 113 held-out acceptance tests. One trial per cell."
+budget_usd: 150
+
+workflow:
+  control_candidate: sonnet-5-5
+  e2e:
+    inputs: [clinic-booking]
+    final_checks: [build-tests]
+  steps:
+    - id: specify
+      version: "1"
+      description: "Constitution and feature spec from the given PRD."
+      test_set: { id: specify-v1, inputs: [clinic-booking], fixture_dir: fixture/specify }
+      candidate_ids: &planners [opus-5-5, sonnet-5-5, haiku-5-5, fable-5-2]
+      required_checks: [spec-check]
+      success_criteria: { mandatory_checks: all }
+      operating_mode: highest-assurance
+      eligibility: { minimum_reliability: 1.0, minimum_required_check_pass_rate: 1.0 }
+      maximum_completion_time_seconds: 3600
+      max_cost_per_trial_usd: 25
+      judge:
+        rubric_file: rubrics/specify.md
+        methods: [pairwise-swap]
+        show: ["specs/**/spec.md", "specs/**/checklists/**", .specify/memory/constitution.md]
+        dimensions: [faithful, testable, open-points, buildable]
+
+    - id: plan
+      version: "1"
+      description: "Implementation plan, data model and contracts from the spec and the given API contract and stack."
+      input_from: specify
+      handoff: workdir
+      test_set: { id: plan-v1, inputs: [clinic-booking], fixture_dir: fixture/plan }
+      candidate_ids: *planners
+      required_checks: [plan-check]
+      success_criteria: { mandatory_checks: all }
+      operating_mode: highest-assurance
+      eligibility: { minimum_reliability: 1.0, minimum_required_check_pass_rate: 1.0 }
+      maximum_completion_time_seconds: 3600
+      max_cost_per_trial_usd: 25
+      judge:
+        rubric_file: rubrics/plan.md
+        methods: [pairwise-swap]
+        show: ["specs/**/plan.md", "specs/**/research.md", "specs/**/data-model.md", "specs/**/quickstart.md", "specs/**/contracts/**"]
+        dimensions: [decisions, contract, data, verifiable]
+
+    - id: tasks
+      version: "1"
+      description: "Task list from the plan."
+      input_from: plan
+      handoff: workdir
+      test_set: { id: tasks-v1, inputs: [clinic-booking], fixture_dir: fixture/tasks }
+      candidate_ids: *planners
+      required_checks: [tasks-check]
+      success_criteria: { mandatory_checks: all }
+      operating_mode: highest-assurance
+      eligibility: { minimum_reliability: 1.0, minimum_required_check_pass_rate: 1.0 }
+      maximum_completion_time_seconds: 3600
+      max_cost_per_trial_usd: 25
+      judge:
+        rubric_file: rubrics/tasks.md
+        methods: [pairwise-swap]
+        show: ["specs/**/tasks.md"]
+        dimensions: [granularity, ordering, clarity, coverage]
+
+    - id: implement
+      version: "1"
+      description: "Build the app from the task list, then converge once."
+      input_from: tasks
+      handoff: workdir
+      test_set: { id: implement-v1, inputs: [clinic-booking], fixture_dir: fixture/implement }
+      candidate_ids: [opus-5-5, sonnet-5-5, haiku-5-5]
+      required_checks: [build-tests]
+      exit_code: ignore
+      success_criteria: { mandatory_checks: all }
+      operating_mode: highest-assurance
+      eligibility: { minimum_reliability: 1.0, minimum_required_check_pass_rate: 1.0 }
+      maximum_completion_time_seconds: 18000
+      max_cost_per_trial_usd: 60
+      concurrency: 1
+
+# agents/speckit-step.mjs lays the spec-kit snapshot over the work dir and runs
+# the step's command(s), one `claude -p` session each. Claude models sign in
+# with CLAUDE_CODE_OAUTH_TOKEN; cost is tokens at list price. Exit 75 = the
+# provider's usage limit cut the trial short (void, run it again).
+candidates:
+  - id: opus-5-5
+    adapter: agent-cli
+    model: anthropic/claude-opus-5.5
+    cli: { argv: [node, agents/speckit-step.mjs, claude-opus-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: &agent [agents/speckit-step.mjs, agents/speckit-1.4.9/.claude/skills/speckit-constitution/SKILL.md, agents/speckit-1.4.9/.claude/skills/speckit-specify/SKILL.md, agents/speckit-1.4.9/.claude/skills/speckit-plan/SKILL.md, agents/speckit-1.4.9/.claude/skills/speckit-tasks/SKILL.md, agents/speckit-1.4.9/.claude/skills/speckit-implement/SKILL.md, agents/speckit-1.4.9/.claude/skills/speckit-converge/SKILL.md] }
+  - id: sonnet-5-5
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-step.mjs, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: *agent }
+  - id: haiku-5-5
+    adapter: agent-cli
+    model: anthropic/claude-haiku-5.5
+    cli: { argv: [node, agents/speckit-step.mjs, claude-haiku-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: *agent }
+  - id: fable-5-2
+    adapter: agent-cli
+    model: anthropic/claude-fable-5.2
+    cli: { argv: [node, agents/speckit-step.mjs, claude-fable-5-2, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: *agent }
+
+evaluators:
+  required_checks:
+    spec-check:
+      kind: command
+      description: "The stage's spec-kit skill ran (else void). Passes when spec.md has the three mandatory sections; score: share of the PRD's acceptance criteria traced by id, and no template text left."
+      argv: [node, checks/spec-check.mjs]
+      version_files: [checks/spec-check.mjs, checks/lib.mjs, checks/arm-check.mjs]
+      timeout_seconds: 120
+    plan-check:
+      kind: command
+      description: "The stage's spec-kit skill ran (else void). Passes when plan.md has a Technical Context; score: share of the contract's endpoints named in the feature's documents, the fixed stack choices named, and no template text left."
+      argv: [node, checks/plan-check.mjs]
+      version_files: [checks/plan-check.mjs, checks/lib.mjs, checks/arm-check.mjs]
+      timeout_seconds: 120
+    tasks-check:
+      kind: command
+      description: "The stage's spec-kit skill ran (else void). Passes when tasks.md has task lines; score: share of the contract's endpoints named, every task line in spec-kit's format, and no template text left."
+      argv: [node, checks/tasks-check.mjs]
+      version_files: [checks/tasks-check.mjs, checks/lib.mjs, checks/arm-check.mjs]
+      timeout_seconds: 120
+    build-tests:
+      kind: command
+      description: "The stage's spec-kit skill ran (else void). The built app is installed, reset (db:fresh) and started (dev), and the held-out acceptance tests run against it. Passes when the app comes up; the score is the held-out pass rate."
+      argv: [node, checks/build-tests.mjs]
+      version_files: [checks/build-tests.mjs, checks/arm-check.mjs]
+      timeout_seconds: 2400
+  judge:
+    model: openai/gpt-6.1-sol
+    provider_route: openrouter
+    rubric_file: rubrics/specify.md
+    methods: []
+
+execution:
+  trials_per_case: 1
+  concurrency: 2
+  benchmark_mode: production-realistic
+  cache_mode: cold
+  minimum_meaningful_difference: null
+
+x-harness:
+  producer: codegen
+  default_temperature: 0

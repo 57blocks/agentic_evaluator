@@ -1,0 +1,148 @@
+{
+  "protocol_version": "0.3",
+  "arm_id": "e2e-proposed",
+  "arm_kind": "proposed",
+  "assignment": {
+    "specify": "opus-5-5",
+    "plan": "opus-5-5",
+    "tasks": "opus-5-5",
+    "implement": "sonnet-5-5"
+  },
+  "chain": [
+    "specify",
+    "plan",
+    "tasks",
+    "implement"
+  ],
+  "cases": [
+    {
+      "input": "gear-lending",
+      "trial": 0,
+      "steps": [
+        {
+          "id": "specify",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "spec-check: pass"
+          ],
+          "cost_usd": 1.4788944,
+          "ms": 373803,
+          "input_sha": "d679e304e4a72eb8a276fa7a30e59a3f8b1c0e162b776ebba06234ca5135fd51",
+          "output_sha": "5a032f8bee43e4fe404bac6364944f8e35fd293b100f64c4d51142b52fe874cc",
+          "checks": [
+            {
+              "evaluator": "spec-check",
+              "version": "cmd-c349ca14+files-584b0163",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-specify listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/spec.md, 529 lines. 35/35 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "plan-check: pass"
+          ],
+          "cost_usd": 1.8876146,
+          "ms": 428189,
+          "input_sha": "97f91f584b0b80b6046c9b19c7d2d19f4dd0248401852e6cec75a16387dcebee",
+          "output_sha": "e4e1ca67b89dbabf7f1c7d04a9b5911db5a8f9079d1f81abc1409ff2ab29b1b0",
+          "checks": [
+            {
+              "evaluator": "plan-check",
+              "version": "cmd-440be24e+files-34398143",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-plan listed; speckit Skill calls 0; .specify script calls 3; non-builtin plugins: none. specs/001-app/plan.md, 231 lines. 61/61 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "tasks-check: pass"
+          ],
+          "cost_usd": 1.6640114,
+          "ms": 373118,
+          "input_sha": "22187983a5737e63e4c29fef8b1cbe9be688392266982a057294c7e5ace39bc9",
+          "output_sha": "77b8c2473e4d2d2a675553e36ecf80fcd9b598e46cd7623a27cc43370b487941",
+          "checks": [
+            {
+              "evaluator": "tasks-check",
+              "version": "cmd-24f246dc+files-14f5ad2c",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-tasks listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/tasks.md, 222 tasks. 59/59 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "implement",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "build-tests: pass"
+          ],
+          "cost_usd": 9.8358967,
+          "ms": 1825221,
+          "input_sha": "42cec0de648dbb545b765dec7cfe3bb5dd0362bd1d72d3c071091917661108e9",
+          "output_sha": "31610ca911d844930769df7978f0c53ef5640f5b2487cae6ac497dfca93b9da9",
+          "checks": [
+            {
+              "evaluator": "build-tests",
+              "version": "cmd-c0156e9f+files-f23202d5",
+              "state": "pass",
+              "evidence": "arm: 7 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 84/86 (api 56/58, ui 28/28). Failed: AC-18 a return marked Needs repair puts the item under repair and f...; AC-22 an extension is refused when another member has the item rese...",
+              "score": 0.9767441860465116
+            }
+          ]
+        }
+      ],
+      "outcome": "success",
+      "aborted": false
+    }
+  ],
+  "totals": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 14.8664171,
+    "ms": 3000331
+  },
+  "rates": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "task_success_rate": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "reliability": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "required_check_pass_rate": {
+      "value": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    "total_cost_usd": 14.8664171,
+    "cost_per_success": 14.8664171,
+    "p50_ms": 3000331,
+    "p95_ms": 3000331
+  }
+}

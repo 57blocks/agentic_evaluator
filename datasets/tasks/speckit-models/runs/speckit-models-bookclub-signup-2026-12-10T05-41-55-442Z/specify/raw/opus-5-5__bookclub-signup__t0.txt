@@ -1,0 +1,552 @@
+```file:.specify/memory/constitution.md
+# Pagegather Constitution
+
+## Core Principles
+
+### I. PRD Scope Only
+
+- The product scope is exactly what `docs/PRD.md` asks for. Features, pages, fields, roles,
+  notifications and rules MUST trace back to a PRD section, feature ID (F-1…F-10) or
+  acceptance criterion (AC-1…AC-19).
+- Items listed under "Not in v1" (payments, voting, chat, recurring meetings, native apps)
+  MUST NOT be built, stubbed or scaffolded.
+- The PRD's Open Questions MUST NOT be silently settled by adding features. Where a decision
+  is unavoidable to build a required behaviour, the narrowest choice consistent with the PRD
+  MUST be taken and recorded as an assumption in the feature spec.
+- No speculative extension points, settings, or abstractions for hypothetical future needs.
+
+Rationale: the PRD is the agreed product; anything beyond it is unreviewed scope that costs
+time and adds risk without serving a stated goal.
+
+### II. Fixed Stack and Constraints (DESIGN.md)
+
+- The stack, layout and runtime constraints are those of `docs/DESIGN.md` (DEC-001…DEC-009)
+  and MUST NOT be substituted: `client/` (React, Vite, TypeScript), `server/` (Node.js,
+  Express, TypeScript), SQLite in a file under `server/`, npm, Vitest and Supertest.
+- No additional services: no Docker, no Redis, no mail server, no external database.
+- Sessions are HTTP-only cookies with opaque ids stored in the database; no tokens in local
+  storage and no `Authorization` header (DEC-003).
+- Email is written to the `outbox` table; `GET /api/dev/outbox` exists only outside
+  production (DEC-005).
+- Timestamps are stored and exchanged as UTC ISO 8601; `CLUB_TIME_ZONE` is applied only for
+  display; time rules are evaluated against the server clock per request (DEC-007).
+- Errors use the DEC-008 body and status codes.
+- Taking, freeing and promoting seats each run in one database transaction so the going count
+  never exceeds capacity (DEC-009).
+
+Rationale: these decisions are already taken and fixed; reopening them fragments the build
+and invalidates the contracts that depend on them.
+
+### III. Frozen Contracts (API and UI Anchors)
+
+- `_contracts/api-routes.json` is the API. Every endpoint, method, path, auth level, request
+  and response shape, and error code it lists MUST be implemented exactly as specified.
+  The file MUST NOT be edited.
+- `UI_CONTRACT.md` defines page routes and `data-testid` anchors. Every listed route and
+  anchor (including its `data-*` attributes and their allowed values) MUST be present under
+  the stated conditions. The file MUST NOT be edited; anchors MUST NOT be renamed or dropped.
+- Additional anchors MAY be added. Wording, layout and styling are free.
+- Additional API endpoints MAY exist only when required to satisfy the PRD and they MUST NOT
+  alter the behaviour of contracted endpoints.
+- If a contract appears to conflict with the PRD or DESIGN, the conflict MUST be recorded in
+  the feature spec and resolved in the implementation without changing the contract.
+
+Rationale: external tests and clients depend on these contracts; changing them breaks those
+consumers regardless of how sound the change looks locally.
+
+### IV. Every Acceptance Criterion Has an Automated Test
+
+- Each PRD acceptance criterion (AC-1…AC-19) MUST have at least one automated test that
+  exercises the stated scenario and asserts the stated outcome. Tests MUST reference the AC ID
+  in their name or description.
+- API-level behaviour MUST be tested with Vitest + Supertest against the real Express app and
+  a real SQLite database; UI-level behaviour MUST be tested through the contracted
+  `data-testid` anchors.
+- Time-dependent criteria (e.g. AC-2, AC-9, AC-15, AC-16) MUST be tested with a controllable
+  clock, not by waiting.
+- Email outcomes MUST be asserted through the outbox.
+- Concurrency criteria (AC-6) MUST be tested with genuinely concurrent requests.
+- A feature is not done while any AC test is missing, skipped or failing. `npm test` at the
+  root MUST run the full suite.
+
+Rationale: the acceptance criteria are the definition of done; only automated tests prove
+them repeatedly and keep them proven as the code changes.
+
+### V. One Command Runs It Locally
+
+- After `npm install` at the repository root, `npm run dev` MUST start both the API and the
+  web page, with the page reaching the API under `/api` on its own origin via a dev proxy.
+- `npm run db:fresh` MUST delete, recreate and seed the database, and be safe to run anytime
+  in development; the server MUST seed the first organizer itself when starting on an empty
+  database (DEC-004).
+- `.env.example` MUST contain values that work locally unchanged; nothing may require manual
+  configuration, external accounts or extra installed services.
+
+Rationale: anyone (a reviewer, a test harness, a new contributor) must be able to run the
+app in one step; hidden setup is a defect.
+
+## Source-of-Truth Documents
+
+| Concern | Authority | May be changed by this project? |
+|---|---|---|
+| What to build | `docs/PRD.md` | No |
+| How it is built and run | `docs/DESIGN.md` | No |
+| API | `_contracts/api-routes.json` | No |
+| Page routes and test anchors | `UI_CONTRACT.md` | No |
+
+Precedence when documents appear to disagree: the contracts win on interface shape,
+DESIGN.md wins on stack and runtime, the PRD wins on behaviour. Any disagreement MUST be
+written down in the feature spec as an assumption.
+
+## Development Workflow and Quality Gates
+
+- Specs, plans and tasks MUST cite the PRD IDs (F-n, AC-n), DESIGN decisions (DEC-nnn) and
+  contract endpoints or anchors they implement.
+- Every plan MUST pass a Constitution Check against Principles I–V before design and again
+  after design; violations MUST be removed, not justified.
+- Merge gates: the type check passes for `client/` and `server/`; `npm test` passes with
+  every AC covered; `npm run dev` starts cleanly from a fresh clone after `npm install`;
+  `git diff` shows no change to `docs/PRD.md`, `docs/DESIGN.md`,
+  `_contracts/api-routes.json` or `UI_CONTRACT.md`.
+
+## Governance
+
+- This constitution supersedes other practices in this repository. Reviews of specs, plans,
+  tasks and code MUST verify compliance with it.
+- Amendments are made by updating this file with a stated rationale and a version bump.
+  An amendment cannot grant permission to edit the source-of-truth documents above; those
+  change only by their owners outside this workflow.
+- Versioning follows semantic versioning: MAJOR for removing or redefining a principle,
+  MINOR for adding a principle or section or materially expanding guidance, PATCH for
+  clarifications and wording.
+- Compliance is reviewed at each Constitution Check in `/speckit-plan`, during
+  `/speckit-analyze`, and before merge using the quality gates above.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
+
+```
+
+```file:specs/001-app/checklists/requirements.md
+# Specification Quality Checklist: Pagegather — Event Sign-up for a Book Club
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-10
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- Validated in one iteration.
+- Coverage: all 10 features (F-1…F-10), all 8 PRD pages, every PRD rule section, and all 19 acceptance criteria (AC-1…AC-19) appear, each AC id attached to its scenario and requirement.
+- Implementation details: the body is technology-agnostic. The section "Fixed interface obligations" names routes, refusal codes and DESIGN decisions only as traceability to frozen documents, as required by the constitution ("Specs … MUST cite … DEC-nnn and contract endpoints or anchors"); it introduces no new technical choice.
+- PRD Open Questions 1–4 are not settled by adding features; the narrowest behaviour is recorded under Assumptions (notably: a non-organizer host ticks attendance from the meeting detail page and does not see the waitlist).
+- SC-007 (80% in-app sign-ups) is a post-launch business metric, not verifiable at build time.
+
+```
+
+```file:specs/001-app/spec.md
+# Feature Specification: Pagegather — Event Sign-up for a Book Club
+
+**Feature Branch**: `001-app`
+
+**Created**: 2026-12-10
+
+**Status**: Draft
+
+**Input**: User description: "Write the feature specification for the product described in docs/PRD.md. Cover every page, rule and acceptance criterion of the PRD, and keep the PRD's AC ids on the requirements or scenarios they belong to. Already decided and not to be changed: docs/PRD.md (requirements and acceptance criteria), docs/DESIGN.md (decisions DEC-001 onwards, including the stack and how the app runs locally), _contracts/api-routes.json (the API: paths, methods, request and response fields, error codes) and UI_CONTRACT.md (page routes and data-testid anchors)."
+
+**Sources of truth (fixed, not changed by this spec)**: `docs/PRD.md` (behaviour, F-1…F-10, AC-1…AC-19), `docs/DESIGN.md` (DEC-001…DEC-009), `_contracts/api-routes.json` (API), `UI_CONTRACT.md` (page routes and test anchors). This spec restates *what* the product must do; where those documents leave a gap, the narrowest choice consistent with them is recorded under **Assumptions**. Precedence when they seem to disagree: contracts win on interface shape, DESIGN on stack and runtime, PRD on behaviour.
+
+## Overview
+
+Pagegather is a small web app for the Thursday Readers book club (~120 members, 2–3 meetings a month, usually 8–15 seats). Organizers post meetings; members sign up, cancel or join a waitlist; freed seats go to the next person waiting automatically; the host gets an accurate list on the day and ticks who came. It replaces sign-up by group chat.
+
+**Roles** (exactly two):
+
+| Role | Can do |
+|---|---|
+| Member | See upcoming meetings, sign up, cancel, join/leave waitlist, see own history, edit own profile |
+| Organizer | Everything a member can, plus create/edit/publish/cancel meetings, see attendee lists, add/remove attendees, check people in, invite/deactivate members, change roles |
+
+**Out of scope for v1** (must not be built or stubbed): payments or cost splitting, voting on the next book, chat or comments, recurring meetings, native apps, "+1 guests".
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Sign in with an emailed one-time link (Priority: P1) — F-1
+
+An invited person enters their email on the Sign in page and receives a one-time link. Opening the link signs them in for 60 days. The first time, they set a display name. People who were not invited see exactly the same confirmation but receive nothing.
+
+**Why this priority**: Nothing else is usable without signing in; invitation-only access keeps addresses and member names private.
+
+**Independent Test**: With only the seeded first organizer, request a link for that email and for an unknown email; read the development outbox; open the link; confirm the session and the neutral confirmation.
+
+**Acceptance Scenarios**:
+
+1. **AC-1** — **Given** an email that has not been invited, **When** someone requests a sign-in link for it, **Then** no link is sent (nothing in the outbox for that address) and the same neutral "check your inbox" confirmation is shown as for an invited email.
+2. **Given** an invited, active email, **When** a link is requested, **Then** a sign-in email with a single-use link is sent and the neutral confirmation is shown.
+3. **AC-2** — **Given** a sign-in link issued 20 minutes ago, **When** it is opened, **Then** it is rejected with an "invalid or expired link" message that offers a way back to Sign in, where a new link can be requested.
+4. **Given** a link that was already used once, **When** it is opened again, **Then** it is rejected the same way.
+5. **Given** an email that has already been sent 5 links in the last hour, **When** a 6th link is requested, **Then** the request is refused as "too many links" and no link is sent.
+6. **Given** a valid link opened within 15 minutes, **When** it is opened, **Then** the person is signed in, lands on Upcoming meetings, and stays signed in for 60 days unless they sign out or are deactivated.
+7. **Given** a member signing in for the first time (no display name), **When** they arrive, **Then** they are prompted to set a display name of 2–40 characters.
+8. **Given** a signed-out visitor, **When** they open any page other than Sign in or the sign-in link target, **Then** they are sent to Sign in.
+9. **Given** a deactivated member, **When** they request a link, **Then** no link is sent and the neutral confirmation is shown; any existing session of theirs no longer works.
+
+---
+
+### User Story 2 - Organizer creates and publishes a meeting (Priority: P1) — F-5
+
+An organizer fills in the meeting form (book, author, start, duration, neighbourhood, address, capacity, host, host note, sign-up opens/closes), saves it as a draft, and publishes it. The host is signed up automatically and takes one of the seats. Active members are emailed about the new meeting unless they opted out.
+
+**Why this priority**: Without published meetings there is nothing to sign up for. Goal: publish a meeting in under two minutes.
+
+**Independent Test**: As the seeded organizer, create and publish a meeting with capacity 10 and a host; check the detail page, seat count and outbox.
+
+**Acceptance Scenarios**:
+
+1. **AC-3** — **Given** an organizer filling in a valid meeting with capacity 10 and a host, **When** they publish it, **Then** the host's status is Going and the meeting shows 9 seats left.
+2. **Given** a new meeting saved without publishing, **When** a member who is not an organizer looks for it, **Then** it does not appear in their list and opening its address answers "not found"; organizers can see and open it.
+3. **Given** a form with a missing required field, a book title over 120 characters, an author over 80, a host note over 500, a capacity outside 2–40, or a start time not in the future, **When** the organizer saves, **Then** saving is refused and the reason is shown on the form.
+4. **Given** the sign-up-closes field left empty and duration left empty, **When** the meeting is saved, **Then** sign-up closes 24 hours before the start and the duration is 2 hours; with sign-up-opens empty, sign-up opens as soon as the meeting is published.
+5. **Given** a meeting is published, **When** the publish completes, **Then** every active member who has not opted out receives a "new meeting published" email, and the page goes to the meeting's detail.
+6. **Given** a meeting that is already published (or cancelled), **When** someone tries to publish it again, **Then** it is refused as "not a draft".
+
+---
+
+### User Story 3 - Member browses meetings, signs up and cancels (Priority: P1) — F-2, F-3
+
+A member opens the app, sees upcoming meetings as cards (date, book, neighbourhood, seats left or "Full — waitlist open", their status), opens one, and signs up in one tap. They can cancel at any time before the meeting starts.
+
+**Why this priority**: This is the core value — members know whether they have a seat; organizers know who is coming.
+
+**Independent Test**: Publish a meeting; as an invited member, view the list and detail, sign up, check status, seats and confirmation email; cancel.
+
+**Acceptance Scenarios**:
+
+1. **Given** published meetings that have not ended, **When** a member opens Upcoming meetings, **Then** they see one card per such meeting, soonest first, each with date and time, book title, neighbourhood only, seats left (or "Full — waitlist open"), and their own status (going / waitlisted / none); drafts, cancelled and ended meetings are not listed. With no such meetings, an empty-state message is shown.
+2. **Given** a meeting detail page, **When** any member opens it, **Then** they see book title and author, date and start time, duration, neighbourhood, host note, seats left, and their status with the matching action (Sign up / Cancel / Join waitlist / Leave waitlist).
+3. **AC-14** — **Given** a member who is not going to a meeting (and is not an organizer), **When** they open its detail, **Then** they see the neighbourhood but not the full address, and no list of attendee names.
+4. **Given** a member who is going (or an organizer), **When** they open the detail, **Then** they see the full address and the first names of the members going (never email addresses).
+5. **AC-4** — **Given** a published meeting with seats left and an open sign-up window, **When** a member signs up, **Then** their status becomes Going, they receive a sign-up confirmation email, and seats left decreases by one.
+6. **AC-5** — **Given** a member who is going to a meeting, **When** they try to sign up for another meeting whose time overlaps it, **Then** the sign-up is refused and the reason (overlap) is shown.
+7. **AC-6** — **Given** a meeting with exactly one seat left, **When** two members try to take it at the same moment, **Then** exactly one becomes Going and the other is refused as "full" and offered the waitlist; the going count never exceeds capacity.
+8. **AC-15** — **Given** a meeting whose sign-up has closed, **When** a member tries to sign up, **Then** it is refused and they are told to contact an organizer.
+9. **Given** a meeting whose sign-up has not opened yet, **When** a member tries to sign up, **Then** it is refused as "sign-up not open yet".
+10. **Given** a member already going, **When** they try to sign up again, **Then** it is refused (one seat per member, no guests).
+11. **Given** a going member before the meeting starts, **When** they cancel, **Then** their seat is freed and their status becomes none; if sign-up has already closed, the cancellation is recorded as late.
+12. **Given** a meeting that has started, **When** a going member tries to cancel, **Then** it is refused as "meeting started".
+
+---
+
+### User Story 4 - Waitlist with automatic promotion (Priority: P1) — F-4
+
+When a meeting is full, a member joins the waitlist and sees their position. When a seat frees up (up to 24 hours before the start), the first eligible person on the waitlist gets it automatically and is emailed — no confirmation needed.
+
+**Why this priority**: Directly attacks the stated problem of empty seats while others thought the meeting was full (target: empty-seat rate under 5%).
+
+**Independent Test**: Fill a meeting, waitlist two members, cancel a going seat at different times relative to the start, and observe statuses and outbox.
+
+**Acceptance Scenarios**:
+
+1. **AC-7** — **Given** a full published meeting with sign-up still open, **When** a member who is neither going nor waitlisted joins the waitlist, **Then** their status is Waitlisted, their position is shown (e.g. "2nd on the waitlist"), and they receive a waitlisted confirmation email.
+2. **AC-8** — **Given** a full meeting with a waitlist, **When** a going member cancels 3 days before the meeting, **Then** the first waitlisted member becomes Going and receives a "promoted" email; everyone else on the waitlist moves up one place.
+3. **AC-9** — **Given** a full meeting with a waitlist, **When** a going member cancels 6 hours before the meeting, **Then** the seat stays empty, the cancellation is recorded as late, and the waitlist is unchanged.
+4. **AC-10** — **Given** a freed seat where the first waitlisted member is going to another meeting that overlaps this one, **When** promotion runs, **Then** that member is skipped and stays on the waitlist (keeping their place), and the next eligible member is promoted.
+5. **Given** a meeting that is not full, **When** a member tries to join its waitlist, **Then** it is refused ("not full" — they can simply sign up).
+6. **Given** a meeting whose sign-up has closed, **When** a member tries to join its waitlist, **Then** it is refused.
+7. **Given** a waitlisted member, **When** they leave the waitlist (at any time), **Then** they are removed and members behind them move up.
+8. **Given** a member already waitlisted or already going, **When** they try to join the waitlist, **Then** it is refused.
+
+---
+
+### User Story 5 - Organizer edits or cancels a meeting (Priority: P2) — F-5
+
+An organizer edits a meeting (including a published one), raises or lowers capacity, changes time or address, or cancels the meeting. People affected are emailed.
+
+**Why this priority**: Plans change; without editing and cancelling, the list drifts out of date — but a club can run its first meetings without it.
+
+**Independent Test**: Publish a meeting with going and waitlisted members; raise capacity, try to lower it below the going count, change the address, cancel; check statuses and outbox.
+
+**Acceptance Scenarios**:
+
+1. **AC-11** — **Given** a full meeting with 3 members waitlisted (more than 24 hours before the start), **When** an organizer raises capacity by 2, **Then** the first 2 waitlisted members become Going (and are emailed) and the third stays waitlisted in 1st place.
+2. **AC-12** — **Given** a meeting with N members going, **When** an organizer sets capacity below N, **Then** the change is refused and the reason is shown on the form.
+3. **AC-13** — **Given** a published meeting with going and waitlisted members, **When** an organizer changes its address, **Then** every going and waitlisted member receives a "meeting changed" email. The same applies when the date or start time changes.
+4. **Given** a published meeting, **When** an organizer cancels it, **Then** its status becomes Cancelled, every going and waitlisted member receives a "meeting cancelled" email, it leaves the upcoming list, and it can no longer be edited, published or reopened.
+5. **Given** a cancelled meeting, **When** an organizer tries to edit or cancel it again, **Then** it is refused as "meeting cancelled".
+6. **Given** a successful save on the edit page, **When** it completes, **Then** the page goes to the meeting's detail.
+
+---
+
+### User Story 6 - Attendee list and check-in (Priority: P2) — F-6
+
+On the day, an organizer (or the meeting's host) sees who is going and the waitlist in order, ticks who came, and can add or remove members by hand. Members with a poor attendance record are flagged on organizer screens.
+
+**Why this priority**: Gives the host an accurate list and creates the attendance record behind history and flags.
+
+**Independent Test**: With a published meeting and going members, move the clock into the check-in window, tick some members, close the window, and confirm outcomes.
+
+**Acceptance Scenarios**:
+
+1. **Given** an organizer opens a meeting's Attendees page, **When** it loads, **Then** it shows each going member with an attendance tick box, a remove button and a flag where applicable, the waitlist in order, and a way to add any active member manually.
+2. **Given** the time is between 1 hour before the start and 24 hours after the end, **When** an organizer or the meeting's host ticks or unticks a going member, **Then** that member's attendance is recorded as Attended (or not).
+3. **Given** the time is outside that window, **When** anyone tries to tick attendance, **Then** it is refused as "outside check-in window".
+4. **AC-16** — **Given** a meeting whose check-in window has closed with one going member not ticked, **When** attendance is next read, **Then** that member is recorded as Missed.
+5. **Given** a meeting with a free seat, **When** an organizer adds a member manually — even after sign-up has closed or when the member has an overlapping meeting — **Then** that member becomes Going (leaving the waitlist if they were on it) and receives a sign-up confirmation; if the meeting is full, it is refused as "full"; if they are already going, it is refused.
+6. **Given** a going member, **When** an organizer removes them, **Then** they are no longer going, they receive a "removed" email, and the freed seat is offered to the waitlist under the normal promotion rules.
+7. **Given** a member with 3 or more Missed outcomes or late cancellations among their last 10 sign-ups, **When** an organizer views the Attendees or Members page, **Then** that member is shown with a flag; nothing else happens to them automatically.
+8. **Given** a member who is not an organizer, **When** they open the Attendees page, **Then** they see only a "this page is for organizers" message.
+
+---
+
+### User Story 7 - Member management and invitations (Priority: P2) — F-8
+
+Organizers invite people by email (one or more addresses at once), see members with their role and attendance counts, deactivate members, and promote or demote organizers — but the last organizer can never be removed.
+
+**Why this priority**: Required to bring the 120 members in and to keep access under control; the first organizer exists from the start so the club can operate before this is polished.
+
+**Independent Test**: As the seeded organizer, invite two addresses, promote one, try to demote yourself while sole organizer, deactivate a going member.
+
+**Acceptance Scenarios**:
+
+1. **Given** an organizer enters one or more email addresses separated by commas or line breaks, **When** they invite, **Then** each new address becomes a member and receives an invitation email; an address that is already a member is returned as it is without a second invitation; any malformed address makes the request refused with the reason shown. Invitations never expire.
+2. **Given** the Members page, **When** an organizer opens it, **Then** every member is listed with display name, email, role, active state, counts of attended, missed and late cancellations, and a flag where applicable.
+3. **AC-17** — **Given** a going member of a full meeting with a waitlist (more than 24 hours before the start), **When** an organizer deactivates that member, **Then** their seat is freed and the first eligible waitlisted member is promoted; all their other upcoming seats and waitlist entries are cancelled; they can no longer sign in; their history is kept.
+4. **AC-18** — **Given** an organizer who is the only organizer, **When** they try to demote themselves, **Then** it is refused ("last organizer").
+5. **Given** two or more organizers, **When** an organizer demotes another organizer (or themselves), **Then** the role changes; **Given** a member, **When** an organizer promotes them, **Then** they become an organizer.
+6. **Given** a member who is not an organizer, **When** they open the Members page, **Then** they see only a "this page is for organizers" message.
+
+---
+
+### User Story 8 - Notifications and profile (Priority: P2) — F-7
+
+Members receive emails for the events that matter to them and can change their display name and opt out of "new meeting published" emails only.
+
+**Why this priority**: Emails are how members learn about meetings, promotions and changes without checking the app.
+
+**Independent Test**: Opt one member out, publish a meeting, trigger a reminder and a change; inspect the outbox per recipient.
+
+**Acceptance Scenarios**:
+
+1. **AC-19** — **Given** a member who opted out of new-meeting emails and is going to a meeting, **When** a meeting is published, the reminder time arrives and a meeting they are going to changes, **Then** they receive no "new meeting published" email but still receive the reminder and the change email.
+2. **Given** a meeting starts in 48 hours, **When** the reminder time arrives, **Then** each member going receives exactly one reminder email.
+3. **Given** the Profile page, **When** a member opens it, **Then** they see their display name (editable, 2–40 characters), their email (read only) and a toggle for "new meeting published" emails; saving shows a confirmation, and an invalid name is refused with the reason shown.
+4. **Given** a signed-in member, **When** they sign out, **Then** their session ends and they return to Sign in.
+
+---
+
+### User Story 9 - My meetings and attendance history (Priority: P3) — F-9
+
+A member sees their upcoming meetings (going or waitlisted) and their past meetings with the outcome (attended, missed, cancelled).
+
+**Why this priority**: P1 in the PRD's feature table (below the P0 features); useful but not needed to run a meeting.
+
+**Independent Test**: Give a member a mix of going, waitlisted, attended, missed and cancelled records; open My meetings.
+
+**Acceptance Scenarios**:
+
+1. **Given** a member going to one meeting and waitlisted for another, **When** they open My meetings, **Then** both appear under Upcoming with status going / waitlisted.
+2. **Given** past meetings where the member attended, missed, or had cancelled their seat, **When** they open My meetings, **Then** each appears under Past with outcome attended / missed / cancelled.
+3. **Given** no upcoming or past meetings, **When** they open My meetings, **Then** an empty-state message is shown.
+
+---
+
+### User Story 10 - Add to calendar (Priority: P3) — F-10
+
+From a meeting's detail page a member downloads a calendar file for the meeting.
+
+**Why this priority**: PRD priority P1 (nice to have after the P0 features).
+
+**Independent Test**: Download the file for a published meeting and import it into a calendar.
+
+**Acceptance Scenarios**:
+
+1. **Given** a meeting the member can see, **When** they download its calendar file, **Then** it contains the book title, start and end time, and the location — the full address if they are going (or an organizer), otherwise the neighbourhood only.
+
+---
+
+### Edge Cases
+
+- **Uninvited or deactivated email** requests a link: same neutral confirmation, nothing sent (AC-1). The 5-per-hour limit is counted per requested address whether invited or not, so the limit response does not reveal membership.
+- **Expired or reused link** (AC-2): rejected; the person can request a new link. Requesting a new link does not invalidate earlier unexpired links.
+- **Last seat race** (AC-6): exactly one winner; the loser sees "full" and the Join waitlist action.
+- **Overlap**: two meetings overlap when one starts before the other ends (start + duration). Back-to-back meetings (one ends exactly when the next starts) do not overlap. Only meetings the member is *going* to count; cancelled meetings never count.
+- **Waitlist + overlap**: a member may join a waitlist for a meeting overlapping one they are going to; at promotion time they are skipped while the overlap exists (AC-10).
+- **Freed seat after the promotion cut-off** (less than 24 h before the start): stays empty unless filled by hand (AC-9); if a custom sign-up-closes time is later than the cut-off and sign-up is still open, any member may still take the free seat themselves.
+- **Capacity raised after the cut-off**: the new seats are not filled automatically; organizers fill them by hand.
+- **Capacity lowered to exactly the going count**: allowed; lower is refused (AC-12).
+- **Organizer adds a member to a full meeting**: refused; capacity is the only rule that applies to manual adds.
+- **Host**: is signed up automatically on publish and counts as a seat (AC-3); the host may cancel their seat like any member but remains the host for check-in.
+- **Deactivating an organizer**: refused if they are the last active organizer (same rule as demotion).
+- **Meeting becomes Past** when its end time passes: it leaves the upcoming list; sign-up, waitlist and cancel actions are no longer offered.
+- **Cancelled meeting**: cannot be reopened, edited or published; members going or waitlisted are emailed; it appears in their Past list as cancelled once its time has passed.
+- **Two tabs / stale page**: any action refused by a rule shows its reason in the page's error area and the page's data refreshes.
+- **Times** are always shown in the club's local time zone, including on the form inputs.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Access and sign-in (F-1)**
+
+- **FR-001**: Only invited, active members MUST be able to sign in. A sign-in request for any other email MUST send nothing and show the same neutral confirmation as for an invited email. *(AC-1)*
+- **FR-002**: Sign-in MUST be by an emailed one-time link valid for 15 minutes and usable once; an expired or used link MUST be rejected with a way to request a new one. *(AC-2)*
+- **FR-003**: The system MUST send at most 5 sign-in links per email per hour and refuse further requests in that hour as "too many links".
+- **FR-004**: A session MUST last 60 days unless the member signs out or is deactivated.
+- **FR-005**: A signed-out visitor opening any page other than Sign in and the sign-in link target MUST be sent to Sign in.
+- **FR-006**: On first sign-in the member MUST be prompted to set a display name of 2–40 characters.
+
+**Meetings (F-2, F-5)**
+
+- **FR-010**: Organizers MUST be able to create a meeting with: book title (required, ≤120 chars), author (optional, ≤80), date and start time (required, in the future when created), duration (required, default 2 hours), neighbourhood (required), full address (required), capacity (required, 2–40), host (required, an active member), host note (optional, ≤500), sign-up opens (optional, default: on publish), sign-up closes (required, default 24 hours before start). Invalid input MUST be refused with the reason shown. *(F-5)*
+- **FR-011**: A new meeting MUST be saved as a Draft. Drafts MUST be visible only to organizers; for other members a draft MUST behave as if it does not exist.
+- **FR-012**: Meeting statuses MUST be Draft, Published, Cancelled, Past. A published meeting MUST become Past when its end time (start + duration) has passed.
+- **FR-013**: Publishing MUST sign the host up automatically as Going, occupying one seat. *(AC-3)* Only a draft can be published.
+- **FR-014**: The upcoming meetings list MUST show published meetings that have not ended, soonest first, as cards with date and time, book title, neighbourhood only, seats left or "Full — waitlist open", and the viewer's own status. *(F-2)*
+- **FR-015**: The meeting detail MUST show book title and author, date and start time, neighbourhood, host and host note, seats left, the viewer's status (and waitlist position), and only the actions currently available to the viewer.
+- **FR-016**: The full address MUST be shown only to members who are going and to organizers; everyone else sees only the neighbourhood. *(AC-14)*
+- **FR-017**: Members going to a meeting (and organizers) MUST see the first names of the others going; email addresses of other members MUST never be shown to members.
+- **FR-018**: Organizers MUST be able to edit any non-cancelled meeting, including a published one. If the date, start time or address of a published meeting changes, every going and waitlisted member MUST be emailed. *(AC-13)*
+- **FR-019**: Capacity MUST be changeable at any time but never below the current going count. *(AC-12)* When capacity is raised, the waitlist MUST be promoted to fill the new seats under the promotion rules. *(AC-11)*
+- **FR-020**: Organizers MUST be able to cancel a meeting; everyone going or waitlisted MUST be emailed; a cancelled meeting MUST NOT be reopened, edited or published again.
+
+**Sign-up and cancel (F-3)**
+
+- **FR-030**: A member MUST be able to sign up for a published meeting in one action when the current time is between sign-up opens and sign-up closes and seats remain. *(AC-4)* Before opening it MUST be refused as "not open yet"; after closing it MUST be refused with a message to contact an organizer. *(AC-15)*
+- **FR-031**: A member MUST hold at most one seat per meeting; no guests.
+- **FR-032**: A member MUST NOT be signed up (going) for two meetings that overlap in time; such a sign-up MUST be refused. *(AC-5)*
+- **FR-033**: The going count MUST never exceed capacity and no seat MUST ever be given to two people, even when requests arrive at the same moment; the member who misses the last seat MUST be told the meeting is full and offered the waitlist. *(AC-6)*
+- **FR-034**: A member MUST be able to cancel their seat at any time before the meeting starts; after the start it MUST be refused. Cancelling after sign-up closes MUST be recorded as a late cancellation. *(AC-9)*
+- **FR-035**: Organizers MUST be able to add any active member as Going, or remove any going member, from the Attendees page, regardless of sign-up window or overlap; the only rule applied to adding is capacity. A removed member MUST be emailed.
+
+**Waitlist (F-4)**
+
+- **FR-040**: When a meeting is full, members MUST be able to join its waitlist until sign-up closes. Waitlist order MUST be by time joined. *(AC-7)*
+- **FR-041**: When a seat frees up (cancellation, removal, deactivation, capacity increase), the first eligible waitlisted member MUST be given the seat automatically, without confirmation, and emailed. *(AC-8, AC-11, AC-17)*
+- **FR-042**: Automatic promotion MUST run only until 24 hours before the meeting starts; after that a freed seat MUST stay empty unless an organizer fills it by hand, and the waitlist MUST be unchanged. *(AC-9)*
+- **FR-043**: A waitlisted member who is going to another overlapping meeting MUST be skipped (keeping their place) and the next eligible member promoted. *(AC-10)*
+- **FR-044**: A member MUST be able to leave the waitlist at any time.
+- **FR-045**: A waitlisted member MUST see their position as an ordinal (e.g. "2nd on the waitlist"). *(AC-7)*
+
+**Attendance (F-6)**
+
+- **FR-050**: From 1 hour before the start until 24 hours after the end, organizers and the meeting's host MUST be able to mark each going member as Attended (and undo it). Outside that window it MUST be refused.
+- **FR-051**: When the check-in window closes, every going member not marked Attended MUST be recorded as Missed. *(AC-16)*
+- **FR-052**: A member with 3 or more Missed outcomes or late cancellations among their last 10 sign-ups MUST be shown with a flag on organizer screens (Attendees, Members). There MUST be no automatic penalty.
+- **FR-053**: The Attendees page (organizers) MUST show the going list with check-in toggles and remove buttons, the waitlist in order, and a way to add a member manually.
+
+**Notifications (F-7)**
+
+- **FR-060**: The system MUST send email (only) for: invitation (to the invited person); new meeting published (to all active members except those who opted out); signed-up and waitlisted confirmations (to the member); promotion from the waitlist (to the member); reminder 48 hours before start (to going members); meeting changed or cancelled (to going and waitlisted members); removed by an organizer (to the member). The sign-in link is also sent by email.
+- **FR-061**: Members MUST be able to opt out of "new meeting published" emails only; all other emails MUST still be sent to them. *(AC-19)*
+- **FR-062**: Each going member MUST receive at most one reminder per meeting.
+
+**Members (F-8)**
+
+- **FR-070**: Organizers MUST be able to invite by entering one or more email addresses (separated by commas or line breaks). Invitations MUST NOT expire. Inviting an address that is already a member MUST NOT send a second invitation.
+- **FR-071**: The Members page (organizers) MUST list every member with role, active state and attendance counts (attended, missed, late cancellations) and flag; it MUST allow inviting, deactivating and changing role.
+- **FR-072**: Any organizer MUST be able to promote a member to organizer or demote an organizer, but the last remaining organizer MUST NOT be demoted (or deactivated). *(AC-18)*
+- **FR-073**: Deactivating a member MUST cancel their upcoming seats and waitlist entries (promoting others as usual), block sign-in and end their sessions, and keep their history. *(AC-17)*
+- **FR-074**: Pages for organizers (New/edit meeting, Attendees, Members) opened by a non-organizer MUST show only a "this page is for organizers" message.
+
+**History, profile, calendar (F-9, F-10, Profile page)**
+
+- **FR-080**: My meetings MUST show Upcoming (going / waitlisted) and Past (attended / missed / cancelled) meetings for the signed-in member, or an empty state when both are empty. *(F-9)*
+- **FR-081**: The Profile page MUST show display name (editable, 2–40 characters), email (read only) and the "new meeting published" preference, confirm a successful save and show the reason for a refused one.
+- **FR-082**: Members MUST be able to download a calendar file for a meeting they can see. *(F-10)*
+- **FR-083**: Members MUST be able to sign out.
+
+**Cross-cutting (Non-functional)**
+
+- **FR-090**: All times MUST be shown to people in the club's local time zone.
+- **FR-091**: The only personal data stored MUST be email addresses and display names; no analytics trackers.
+- **FR-092**: Every page MUST work on a phone with every action reachable one-handed.
+- **FR-093**: Every refused action MUST show the person why it was refused in the page's error area.
+- **FR-094**: Navigation to Upcoming meetings, My meetings and Profile MUST be available on every signed-in page; Members and New meeting links only for organizers.
+
+### Fixed interface obligations (traceability to frozen documents)
+
+These are not design choices of this spec; they are obligations inherited from the fixed documents and listed so later phases trace to them.
+
+- **Pages and routes** (UI_CONTRACT.md): Sign in `/sign-in`; sign-in link target `/auth/verify?token=…`; Upcoming meetings `/`; Meeting detail `/meetings/:meetingId`; My meetings `/my-meetings`; New meeting `/meetings/new`; Edit meeting `/meetings/:meetingId/edit`; Attendees `/meetings/:meetingId/attendees`; Members `/members`; Profile `/profile`. All listed `data-testid` anchors and their `data-*` values must be present under their stated conditions.
+- **Capabilities** (`_contracts/api-routes.json`): every listed operation, its access level, fields and refusal codes, e.g. `full`, `overlap`, `signup_closed`, `signup_not_open`, `already_going`, `not_published`, `not_full`, `already_waitlisted`, `not_waitlisted`, `not_going`, `meeting_started`, `capacity_below_going`, `meeting_cancelled`, `not_a_draft`, `outside_checkin_window`, `last_organizer`, `invalid_email`, `invalid_token`, `too_many_links`, `invalid_display_name`, `invalid_meeting`, `organizer_only`, `not_found`.
+- **Runtime** (DESIGN.md): one-command local run (DEC-002), cookie sessions (DEC-003), seeded first organizer `organizer@pagegather.test` / "Olive Organizer" (DEC-004), all email written to an outbox readable in development (DEC-005), sign-in link format (DEC-006), UTC storage with club time zone for display and time rules evaluated when a request arrives (DEC-007), refusal format (DEC-008), seat changes atomic (DEC-009).
+
+### Key Entities
+
+- **Member**: a person invited to the club. Email (unique, the only contact data), display name (2–40, set on first sign-in), role (member / organizer), active flag, preference for "new meeting published" emails. Has sign-ins, seats, waitlist entries, and derived counts (attended, missed, late cancellations) and a flag.
+- **Sign-in link**: single-use, 15-minute credential tied to a member's email; counted for the 5-per-hour limit.
+- **Session**: a signed-in member's 60-day session; ended by sign-out or deactivation.
+- **Meeting**: book title, author, start, duration, neighbourhood, full address, capacity, host (a member), host note, sign-up opens/closes, status (Draft / Published / Cancelled / Past), and whether its reminder has been sent.
+- **Seat (sign-up)**: a member's place in a meeting: going, cancelled (with late flag and reason: by member, removed by organizer, deactivated, meeting cancelled), and attendance outcome (attended / missed) once the check-in window closes.
+- **Waitlist entry**: a member waiting for a meeting, ordered by time joined; ends by promotion, leaving, deactivation, or meeting cancellation.
+- **Email (outbox entry)**: recipient, type (invitation, sign-in link, meeting published, signed up, waitlisted, promoted, reminder, meeting changed, meeting cancelled, removed), related meeting, link if any, time.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: An organizer can create and publish a meeting in under two minutes.
+- **SC-002**: A member can sign up, cancel, join or leave a waitlist with a single tap from the meeting page, and their current status is visible on every meeting card and detail page.
+- **SC-003**: 100% of seats freed more than 24 hours before a meeting while a waitlist exists are filled automatically, with no organizer action (supports the goal of under 5% empty seats while a waitlist existed).
+- **SC-004**: Under any number of simultaneous requests, the number of people going never exceeds capacity (0 over-bookings).
+- **SC-005**: All 19 PRD acceptance criteria (AC-1…AC-19) pass as automated checks.
+- **SC-006**: Pages load in under 2 seconds on a typical mobile connection.
+- **SC-007**: 80% of sign-ups happen in the app one month after launch.
+- **SC-008**: Uninvited people learn nothing about membership: the sign-in confirmation is identical for every email.
+- **SC-009**: On the meeting day the host's list matches who actually holds a seat, and every going member ends with an outcome (attended or missed) once the check-in window closes.
+
+## Assumptions
+
+Narrowest choices taken where the PRD, DESIGN and contracts are silent (no Open Question is settled by adding a feature):
+
+- **Host check-in without organizer role (PRD Attendance vs UI contract)**: the PRD lets the host tick attendance, while the Attendees page is organizers-only. A host who is not an organizer ticks attendance from the meeting detail page (as a going member they already see the going names there) through the same attendance capability; they are *not* shown the waitlist (Open Question 1 is left unsettled; waitlist stays organizer-only).
+- **Overlap** is judged on [start, start + duration) intervals against meetings the member is going to (not waitlisted, not cancelled). Waitlist joins are not refused for overlap; promotion skips instead.
+- **Promotion cut-off vs sign-up window**: the 24-hour cut-off only stops *automatic* promotion. If an organizer set sign-up to close later than 24 hours before the start, members may still take a free seat themselves while sign-up is open (a waitlisted member doing so leaves the waitlist).
+- **Capacity raise after the cut-off** does not promote automatically (same cut-off as any freed seat).
+- **Late cancellation** applies only to a member cancelling their own seat after sign-up closes. Removal by an organizer, deactivation, and meeting cancellation are recorded as cancelled but not late, and do not count toward the flag.
+- **Flag** window: a member's last 10 sign-ups are the last 10 seats they held (going at any point), ordered by meeting start time, in meetings that were not cancelled.
+- **Missed** is recorded lazily: the first time attendance is read after the window closes (DEC-007, no scheduler), the outcome is computed; it is visible identically everywhere.
+- **"Meeting changed" email** is sent when start date/time or address of a published meeting changes; changes to other fields (title, note, duration, neighbourhood, capacity) send no change email. Editing a draft sends nothing.
+- **Start time in the future** is checked when a meeting is created, and again whenever the start time is edited; the order sign-up opens < sign-up closes ≤ start is enforced. Duration is a whole number of minutes from 1 to 1440 (24 hours).
+- **Host on publish** takes a seat ignoring windows and overlap (like a manual add) and receives a sign-up confirmation. Changing the host of a published meeting signs the new host up if they are not going (refused if no seat is free); the previous host keeps their seat unless they cancel. The host must be an active member.
+- **Manual add** works on published meetings that are not cancelled or past (and during the check-in window); the added member receives a sign-up confirmation email.
+- **Removal** by an organizer also accepts a waitlisted member (removes the entry); only going members are shown with a remove button.
+- **New meeting published** email goes to all active members, including invited members who have not yet signed in and organizers, unless they opted out.
+- **Reminder** is sent once to members going at the time it is sent, as soon as the meeting is within 48 hours of its start (so a meeting published less than 48 hours ahead gets its reminder shortly after publishing); members who join later do not get one. A same-day reminder is not added (Open Question 3 unsettled).
+- **Deactivation** of the last active organizer is refused as "last organizer". Reactivation (allowed by the contract) restores sign-in only; cancelled seats are not restored.
+- **Emails** are compared case-insensitively and trimmed; a re-invited deactivated address is returned unchanged (still deactivated).
+- **Rate limit** counts every link request per address (invited or not), so the 429 response does not disclose membership; a refused request does not send a link.
+- **First name** is the first word of the display name; a member without a display name is shown without a name to other members.
+- **First sign-in**: after the link, the member lands on Upcoming meetings and is prompted (without being blocked) to set their display name on Profile.
+- **Organizer home**: organizers also see their draft meetings on Upcoming meetings in a separate drafts area, distinct from the meeting cards, so drafts can be found again.
+- **Cancelled and past meetings** remain openable by members who can otherwise see them, with no sign-up actions; a cancelled meeting appears in a going member's Past list as "cancelled" once its time has passed. Meetings a member was only waitlisted for do not appear in Past.
+- **Late-cancellation flags never reset** (Open Question 4 unsettled; no reset feature).
+- **Guests**: none (Open Question 2 unsettled).
+- Members have a phone or desktop browser and email access; the club's time zone is a single configured zone.
+
+```

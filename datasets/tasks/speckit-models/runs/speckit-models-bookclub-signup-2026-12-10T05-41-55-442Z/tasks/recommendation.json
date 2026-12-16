@@ -1,0 +1,205 @@
+{
+  "rule_version": "select-v5",
+  "operating_mode": "highest-assurance",
+  "control_candidate": "sonnet-5-5",
+  "eligibility": {
+    "minimum_reliability": 1,
+    "minimum_required_check_pass_rate": 1,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [
+    {
+      "id": "required-check-pass-rate",
+      "description": "required-check pass rate ≥ 1",
+      "removed": [],
+      "remaining": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ]
+    },
+    {
+      "id": "reliability",
+      "description": "reliability ≥ 1",
+      "removed": [],
+      "remaining": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ]
+    }
+  ],
+  "eligible": [
+    "opus-5-5",
+    "sonnet-5-5",
+    "haiku-5-5",
+    "fable-5-2"
+  ],
+  "tradeoffs": [
+    {
+      "candidate": "opus-5-5",
+      "eligible": true,
+      "generation_cost_per_success": 1.359581,
+      "p50_ms": 331969,
+      "p95_ms": 331969,
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    {
+      "candidate": "sonnet-5-5",
+      "eligible": true,
+      "generation_cost_per_success": 0.335121,
+      "p50_ms": 103377,
+      "p95_ms": 103377,
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    {
+      "candidate": "haiku-5-5",
+      "eligible": true,
+      "generation_cost_per_success": 0.034353,
+      "p50_ms": 135477,
+      "p95_ms": 135477,
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      }
+    },
+    {
+      "candidate": "fable-5-2",
+      "eligible": true,
+      "generation_cost_per_success": 2.25854,
+      "p50_ms": 313184,
+      "p95_ms": 313184,
+      "reliability": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 1,
+        "denominator": 1
+      }
+    }
+  ],
+  "chosen": "opus-5-5",
+  "compared_to_control": {
+    "beats_control": false,
+    "reason": "chosen reliability 1.000 (1/1) vs control 1.000 (1/1)"
+  },
+  "firmness": "directional",
+  "firmness_reasons": [
+    "1 input; no comparison can be significant with fewer than 6",
+    "no minimum meaningful difference declared",
+    "opus-5-5: required-check-pass-rate 1/1 has a 95% interval down to 0.207, below the gate 1; a gate of 1 can never be firm, declare one such as 0.95",
+    "opus-5-5: reliability 1/1 has a 95% interval down to 0.207, below the gate 1; a gate of 1 can never be firm, declare one such as 0.95",
+    "opus-5-5 and fable-5-2 cannot be told apart on task success: opus-5-5 did better on 0 input(s), fable-5-2 on 0, equal on 1 (sign test p 1.000)"
+  ],
+  "evidence": {
+    "gates": [
+      {
+        "gate": "required-check-pass-rate",
+        "threshold": 1,
+        "successes": 1,
+        "n": 1,
+        "low": 0.2065493117918027,
+        "high": 1
+      },
+      {
+        "gate": "reliability",
+        "threshold": 1,
+        "successes": 1,
+        "n": 1,
+        "low": 0.2065493117918027,
+        "high": 1
+      }
+    ],
+    "versus_runner_up": {
+      "a": "opus-5-5",
+      "b": "fable-5-2",
+      "basis": "task-success",
+      "compared": 1,
+      "a_better": 0,
+      "b_better": 0,
+      "same": 1,
+      "p_value": 1,
+      "significant": false
+    }
+  },
+  "reasons": [
+    "4 eligible candidates tie at 1.000 (1/1) reliability and 1.000 (1/1) required-check pass rate; opus-5-5 is picked by the judge's pairwise score (opus-5-5 100%, next fable-5-2 67%)",
+    "1 input; no comparison can be significant with fewer than 6",
+    "no minimum meaningful difference declared",
+    "opus-5-5: required-check-pass-rate 1/1 has a 95% interval down to 0.207, below the gate 1; a gate of 1 can never be firm, declare one such as 0.95",
+    "opus-5-5: reliability 1/1 has a 95% interval down to 0.207, below the gate 1; a gate of 1 can never be firm, declare one such as 0.95",
+    "opus-5-5 and fable-5-2 cannot be told apart on task success: opus-5-5 did better on 0 input(s), fable-5-2 on 0, equal on 1 (sign test p 1.000)"
+  ],
+  "closest": null
+}

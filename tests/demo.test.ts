@@ -297,3 +297,22 @@ test("one spec that fails to load is reported as broken, and the other tasks sti
   assert.deepEqual(broken.map((b) => [b.task, b.path]), [["bad", "tasks/bad/spec.yaml"]]);
   assert.match(broken[0].error, /protocol_version/);
 });
+
+test("the runs of a task with no spec.yaml are listed as unfiled, not dropped", async () => {
+  // Arrange - a task whose specs carry other names, with one finished workflow run.
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "eval-nospec-"));
+  const run = path.join(root, "tasks", "per-input", "runs", "per-input-a-2026-01-01T00-00-00-000Z");
+  await fs.mkdir(path.join(run, "only-step"), { recursive: true });
+  await fs.writeFile(path.join(root, "tasks", "per-input", "a.yaml"), "run_name: per-input-a\n");
+  await fs.writeFile(
+    path.join(run, "workflow.json"),
+    JSON.stringify({ run_name: "per-input-a", steps: [{ id: "only-step", dir: "only-step", chosen: "m", firmness: "directional" }] }),
+  );
+
+  // Act
+  const { tasks, unfiled } = await listTasks({ ws: workspaceAt(root) });
+
+  // Assert
+  assert.deepEqual(tasks.map((t) => t.name), []);
+  assert.ok(unfiled.some((r) => r.id === "per-input-a-2026-01-01T00-00-00-000Z"));
+});

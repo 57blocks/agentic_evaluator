@@ -17,7 +17,7 @@ import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, ty
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
 import { workflowNoVerdictLine, workflowVerdictLine, workflowVerdictTone } from "./report-model.js";
-import { fmtDuration, fmtPct, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED } from "./report-format.js";
+import { fmtDuration, fmtPct, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED, TIED_LEADERS } from "./report-format.js";
 import { qualitySeparates, type CandidateMeta, type WorkflowStep } from "./workflow-report-model.js";
 import { FIRMNESS_LABEL, modeLabel } from "./report-copy.js";
 import { aboutOfWorkflow, stepDescriptionsOf, type RunAbout } from "./canon/about.js";
@@ -110,8 +110,8 @@ const FIRMNESS_PILL: Record<string, string> = { firm: "pass", directional: "warn
 /** What a step with no pick shows instead of a candidate. */
 const noPick = (s: WorkflowStepRecord): string => (s.firmness === "scorecard" ? SCORECARD_PICK : NO_PICK);
 
-/** What a pick is called where nothing but cost told the candidates apart. */
-const LEVEL_FIELD = "cheapest of a level field";
+/** What a pick is called where nothing but cost told the leading candidates apart. */
+const LEVEL_FIELD = TIED_LEADERS;
 
 function stepCard(s: WorkflowStepRecord, index: number, level = false): string {
   const gated = (s.gated ?? []).length > 0 ? s.gated.map((g) => `${g.candidate} (${g.reason})`).join("; ") : "none";
@@ -121,7 +121,7 @@ function stepCard(s: WorkflowStepRecord, index: number, level = false): string {
     <span class="idx">${index + 1} · ${escapeHtml(s.id)}</span>
     <span class="pick">${s.chosen ? escapeHtml(s.chosen) : noPick(s)}</span>
     <span class="pill ${FIRMNESS_PILL[s.firmness] ?? "warn"}">${escapeHtml(FIRMNESS_LABEL[s.firmness as keyof typeof FIRMNESS_LABEL] ?? s.firmness)}</span>
-    ${level && s.chosen ? `<span class="small">${LEVEL_FIELD}: the candidates are level on quality here</span>` : ""}
+    ${level && s.chosen ? `<span class="small">${LEVEL_FIELD}: nothing measured tells them apart here</span>` : ""}
     <span class="small">${escapeHtml(modeLabel(s.operating_mode))} · gated out: ${escapeHtml(gated)}</span>
     <span class="small">${plural(s.trials, "trial")} · ${cost} · ${link}</span>
   </div>`;
@@ -173,7 +173,7 @@ export function renderMatrix(steps: readonly WorkflowStep[], candidates: readonl
   if (steps.every((s) => !s.report) || candidates.length === 0) return "";
   const separated = steps.map(qualitySeparates);
   const maxCost = steps.map((s) => Math.max(0, ...(s.report?.candidates ?? []).map((c) => c.costPerSuccess ?? 0)));
-  const head = steps.map((s, i) => `<th>${i + 1} · ${escapeHtml(s.id)}${separated[i] ? "" : `<span class="sub">not separated</span>`}</th>`).join("");
+  const head = steps.map((s, i) => `<th>${i + 1} · ${escapeHtml(s.id)}${separated[i] ? "" : `<span class="sub">leaders not separated</span>`}</th>`).join("");
   const rows = candidates
     .map((c) => `<tr><td class="cand">${escapeHtml(c.id)}<span class="model">${escapeHtml(c.model)}</span></td>${steps.map((s, i) => matrixCell(s, c.id, separated[i]!, maxCost[i]!)).join("")}</tr>`)
     .join("");
@@ -185,7 +185,7 @@ export function renderMatrix(steps: readonly WorkflowStep[], candidates: readonl
       <tbody>${rows}</tbody>
     </table></div>
     <p class="note">On a step a judge compared, the large number is the pairwise win rate (a tie counts as half) with wins–losses–ties; on a step with no judge it is the trials that passed. Below it: the required check's score where it reports one, then the generation cost per success (the bar is relative to the dearest candidate on that step) and the median trial time.</p>
-    <p class="note">There is no total across steps: the numbers are not one quantity, and each step is picked on its own.${level.length > 0 ? ` On ${escapeHtml(level.join(", "))} the candidates are level on passes, check score and duels, so the pick there is the cheapest, not the better one.` : ""}</p>
+    <p class="note">There is no total across steps: the numbers are not one quantity, and each step is picked on its own.${level.length > 0 ? ` On ${escapeHtml(level.join(", "))} the leading candidates are level on passes, check score and duels, so the pick there is the cheapest of them, not the better one.` : ""}</p>
   </section>`;
 }
 

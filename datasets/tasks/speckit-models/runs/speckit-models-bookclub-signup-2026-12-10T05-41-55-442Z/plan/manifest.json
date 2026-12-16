@@ -1,0 +1,182 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "speckit-models-bookclub-signup-2026-12-10T05-41-55-442Z/plan",
+  "run_name": "speckit-models-bookclub-signup",
+  "step": {
+    "id": "plan",
+    "version": "1",
+    "description": "Implementation plan, data model and contracts from the spec and the given API contract and stack."
+  },
+  "spec": {
+    "path": "tasks/speckit-models/bookclub-signup.yaml",
+    "sha256": "ac0ee829113c7db452b9488badbcf2bd2353cd6990bc42e2af0abec3802f96fa"
+  },
+  "description": "(spec-kit 1.4.9) Which Claude model should run each spec-kit stage (specify, plan, tasks, implement) on bookclub-signup (a fictional PRD: 19 acceptance criteria, 25 endpoints), and does the pick per stage deliver as good an app as sonnet throughout? Planning steps pass when the stage's document exists and are compared pairwise by a judge; the app is graded by 46 held-out acceptance tests. One trial per cell.",
+  "caveats": [],
+  "test_set": {
+    "id": "plan-v1",
+    "inputs": {
+      "bookclub-signup": "7c26947f961ea60c115d4743a09b68414031fc16f1869da40adb6e20fb01afb9"
+    },
+    "labels": null
+  },
+  "candidates": {
+    "opus-5-5": {
+      "id": "opus-5-5",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-opus-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-step.mjs",
+          "claude-opus-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-step.mjs",
+          "agents/speckit-1.4.9/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-implement/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-converge/SKILL.md"
+        ],
+        "version_sha": "c551ed6258e7d5fa21ae24428b5536e810ee482bc36f311417efb8599648fb87"
+      }
+    },
+    "sonnet-5-5": {
+      "id": "sonnet-5-5",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-sonnet-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-step.mjs",
+          "claude-sonnet-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-step.mjs",
+          "agents/speckit-1.4.9/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-implement/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-converge/SKILL.md"
+        ],
+        "version_sha": "c551ed6258e7d5fa21ae24428b5536e810ee482bc36f311417efb8599648fb87"
+      }
+    },
+    "haiku-5-5": {
+      "id": "haiku-5-5",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-haiku-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-step.mjs",
+          "claude-haiku-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-step.mjs",
+          "agents/speckit-1.4.9/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-implement/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-converge/SKILL.md"
+        ],
+        "version_sha": "c551ed6258e7d5fa21ae24428b5536e810ee482bc36f311417efb8599648fb87"
+      }
+    },
+    "fable-5-2": {
+      "id": "fable-5-2",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-fable-5.2",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-step.mjs",
+          "claude-fable-5-2",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-step.mjs",
+          "agents/speckit-1.4.9/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-implement/SKILL.md",
+          "agents/speckit-1.4.9/.claude/skills/speckit-converge/SKILL.md"
+        ],
+        "version_sha": "c551ed6258e7d5fa21ae24428b5536e810ee482bc36f311417efb8599648fb87"
+      }
+    }
+  },
+  "control_candidate": "sonnet-5-5",
+  "judge": {
+    "model": "openai/gpt-6.1-sol",
+    "provider_route": "openrouter",
+    "methods": [
+      "pairwise-swap"
+    ]
+  },
+  "evaluators": {
+    "required_checks": [
+      "plan-check"
+    ],
+    "check_version": "cmd-440be24e+files-b19da18e",
+    "rubric_sha256": "13396def9fb611cda3c0e215ed894a51554ba96e4c236b5694130a8209118490",
+    "check_description": "The stage's spec-kit skill ran (else void). Passes when plan.md has a Technical Context; score: share of the contract's endpoints named in the feature's documents, the fixed stack choices named, and no template text left.",
+    "check_report": null,
+    "producer_template_sha256": "55362aba271c69fc9045bddda71c4f84becf85cbb0ec41243a9fd5a0b01c45b6",
+    "judge_template_sha256": "052c9e546f1c4d94939675e2faa5e9f5c614b6efa81cdede9517f3ab7c472010",
+    "score_template_sha256": "41dc815931604b0a14bc13625f2ecdc8450a79aa43742d60ce158af76b1cfae9"
+  },
+  "prompts": null,
+  "success_criteria": {
+    "mandatory_checks": "all"
+  },
+  "operating_mode": "highest-assurance",
+  "eligibility": {
+    "minimum_reliability": 1,
+    "minimum_required_check_pass_rate": 1,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "minimum_meaningful_difference": null,
+  "execution": {
+    "trials_per_case": 1,
+    "concurrency": 2,
+    "timeout_ms": 3600000,
+    "benchmark_mode": "production-realistic",
+    "cache_mode": "cold",
+    "early_stop": false,
+    "outage_wait_seconds": 600,
+    "max_consecutive_provider_errors": 10,
+    "max_consecutive_timeouts": 10,
+    "max_consecutive_evaluator_errors": 10
+  },
+  "harness": {
+    "name": "@57block/agenteval",
+    "version": "0.5.0",
+    "git_sha": "ead1abf59",
+    "node": "v24.14.0"
+  },
+  "started_at": "2026-12-10T05:41:55.442Z",
+  "finished_at": "2026-12-10T05:46:15.353Z"
+}

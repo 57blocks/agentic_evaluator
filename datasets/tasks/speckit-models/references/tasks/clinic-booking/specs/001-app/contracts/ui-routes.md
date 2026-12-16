@@ -1,0 +1,45 @@
+# UI routes (mirror of `UI_CONTRACT.md`)
+
+`UI_CONTRACT.md` is authoritative and fixed: every route below and every `data-testid` anchor it lists must be implemented as written. Anchors may be added, never renamed or dropped. Shared page rules (redirects for signed-out visitors, `/staff/change-password` redirect, `forbidden` for wrong role, `confirm()` dialogs, `<input type=date|time>` in clinic time zone, `…-error` anchors only after a refusal) apply to every page.
+
+- `/sign-in` Patient sign in
+- `/staff/sign-in` Back-office sign in
+- `/staff/change-password` Change password
+- `/` Home
+- `/clinics` Clinic list
+- `/clinics/:clinicId` Clinic detail
+- `/clinics/:clinicId/doctors/:doctorId` Doctor detail
+- `/clinics/:clinicId/doctors/:doctorId/slots?date=YYYY-MM-DD` Slot page
+- `/book/:slotId` Confirm booking
+- `/book/done/:appointmentId` Booking made
+- `/appointments` My appointments
+- `/appointments/:appointmentId` Appointment detail
+- `/appointments/:appointmentId/reschedule?doctorId=…&date=YYYY-MM-DD` Reschedule
+- `/clinics/:clinicId/doctors/:doctorId/waitlist?date=YYYY-MM-DD` Join a waitlist
+- `/waitlists` My waitlists
+- `/visitors` Visitors
+- `/visitors/new` and `/visitors/:visitorId/edit` Visitor form
+- `/me` Me
+- `/doctor/today` Today's patients
+- `/doctor/schedule` My schedule
+- `/doctor/appointments/:appointmentId` Appointment detail
+- `/clinic` Workspace
+- `/clinic/today` Today's appointments
+- `/clinic/appointments` Appointment search
+- `/clinic/book` Book for a patient
+- `/clinic/walk-in` Add walk-in
+- `/clinic/schedule?week=YYYY-MM-DD` Schedule calendar (clinic manager)
+- `/clinic/templates` Schedule templates (clinic manager)
+- `/clinic/doctors` Doctors (clinic manager)
+- `/clinic/suspensions` Suspend sessions (clinic manager)
+- `/clinic/waitlists` Waitlists
+- `/clinic/no-shows` No-show list
+- `/clinic/accounts` Front-desk accounts (clinic manager)
+- `/clinic/reports` and `/clinic/audit-log` (P1)
+- `/admin/clinics` Clinics
+- `/admin/clinics/new` and `/admin/clinics/:clinicId/edit` Clinic form
+- `/admin/departments` Departments
+- `/admin/doctors` Doctor directory
+- `/admin/rules` Global rules
+- `/admin/accounts` Accounts
+- `/admin/holidays`, `/admin/reports`, `/admin/audit-log` (P1)

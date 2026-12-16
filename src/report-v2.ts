@@ -19,9 +19,9 @@ import type { CostLedger } from "./canon/cost.js";
 import type { RunManifest } from "./canon/manifest.js";
 import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import { gapsFor, type CanonSummary } from "./canon/write.js";
-import { recommendFromCanon, type Recommendation } from "./canon/select.js";
+import { pickedOnCost, recommendFromCanon, type Recommendation } from "./canon/select.js";
 import { FIRMNESS_LABEL, firmnessNote, gateRows, judgeNote, modeLabel, promptLabel } from "./report-copy.js";
-import { NO_PICK, plural, SCORECARD_PICK } from "./report-format.js";
+import { NO_PICK, plural, SCORECARD_PICK, TIED_LEADERS } from "./report-format.js";
 import {
   candidateViews, evaluatorErrorSubject, fmtCost, fmtPct, fmtScore, fmtSec, fmtUsd, judgeFavourite, judgeFit, judgeLabel,
   ledgerNote, reviewGapLines, reviewSummary, sha8, stateTone, subtitleReasons, verdictFacts, verdictText,
@@ -185,9 +185,9 @@ function filterList(rec: Recommendation): string {
     .join("");
 }
 
-function candidateMark(gated: boolean, chosen: boolean): string {
+function candidateMark(gated: boolean, chosen: boolean, onCost: boolean): string {
   if (gated) return `<span class="model">gated out</span>`;
-  if (chosen) return `<span class="model">recommended</span>`;
+  if (chosen) return `<span class="model">${onCost ? TIED_LEADERS : "recommended"}</span>`;
   return "";
 }
 
@@ -430,7 +430,7 @@ export function renderRunReport(b: RunBundle): string {
         .join("");
       const outcomes = `<span class="ok">${v.outcomes.success} success</span><span class="bad">${v.outcomes.failure} failure</span><span class="warn">${v.outcomes.undetermined} undetermined</span>`;
       return `<tr${rowClass ? ` class="${rowClass}"` : ""}>
-        <td class="cand"><span class="sw sw${colorOf.get(v.id) ?? 0}"></span>${escapeHtml(v.id)}${candidateMark(gated, chosen)}<span class="model">${escapeHtml(v.model)} · ${escapeHtml(v.deployment)}</span>${promptVariants ? promptLine(v, b.prompts?.stepFile ?? null) : ""}</td>
+        <td class="cand"><span class="sw sw${colorOf.get(v.id) ?? 0}"></span>${escapeHtml(v.id)}${candidateMark(gated, chosen, pickedOnCost(rec))}<span class="model">${escapeHtml(v.model)} · ${escapeHtml(v.deployment)}</span>${promptVariants ? promptLine(v, b.prompts?.stepFile ?? null) : ""}</td>
         <td><div class="state-list">${outcomes}</div></td>
         <td class="num">${checkPill(v, !(rec.firmness === "scorecard" && b.about?.checkReport))}</td>
         <td class="num">${winBar(v.winRate)}${fmtPct(v.winRate)}<span class="sub">${v.comparisons} matches</span></td>
@@ -497,7 +497,7 @@ export function renderRunReport(b: RunBundle): string {
 
   ${rec.firmness === "scorecard" ? scorecardTop(b, views, candidateTable) : `${renderHero(b, views, support)}
 
-  ${renderRanking(views.map((v) => ({ ...v, gated: !rec.eligible.includes(v.id), chosen: rec.chosen === v.id })))}
+  ${renderRanking(views.map((v) => ({ ...v, gated: !rec.eligible.includes(v.id), chosen: rec.chosen === v.id })), pickedOnCost(rec))}
 
   ${renderCostSuccess(costSuccessChart(
     views.map((v) => ({ ...v, isControl: m.control_candidate === v.id, gated: !rec.eligible.includes(v.id), chosen: rec.chosen === v.id })),

@@ -1,0 +1,1708 @@
+```file:.specify/memory/constitution.md
+# Gearshelf Constitution
+
+## Core Principles
+
+### I. The PRD Is the Scope
+
+`docs/PRD.md` defines what is built. Nothing else does.
+
+- Every feature, page, rule, and setting in the build MUST trace to a statement in the PRD.
+  Work that cannot be traced MUST NOT be built.
+- Everything under "Out of scope for v1" MUST NOT be built, in whole or in part.
+- The PRD's P2 list (waitlist, member-to-member handover, training requirements) is not part
+  of this build; neither contract provides for it.
+- The PRD's open questions and "to be confirmed" items MUST NOT be settled by inventing
+  product behavior. Where a build decision is unavoidable, the smallest behavior consistent
+  with the PRD's stated default is chosen and recorded as an assumption in the feature spec.
+- Where the PRD contradicts itself, the acceptance criteria table takes precedence over the
+  prose, and the resolution is recorded as an assumption in the feature spec.
+- Order of delivery follows the PRD's priorities: P0 before P1.
+
+Rationale: the workshop asked for a specific tool. Extra features cost time, add untested
+surface, and drift from what the operators agreed to.
+
+### II. The Design Decisions Are Fixed
+
+`docs/DESIGN.md` defines how the app is built and run. Its decisions (DEC-001 through
+DEC-011) are binding.
+
+- The stack is the one in DEC-001: React, Vite, and TypeScript in `client/`; Node.js,
+  Express, and TypeScript in `server/`; SQLite in a file under `server/`; npm; Vitest, with
+  Supertest for the API.
+- No other service may be introduced: no Docker, no Redis, no mail server, no object
+  storage, no external database.
+- A dependency, tool, or pattern that replaces or contradicts a DEC MUST NOT be adopted.
+  Additions that a DEC neither names nor excludes are allowed only when a PRD requirement
+  needs them, and MUST be justified in the plan.
+- The DECs settle how the app is built; they do not settle product questions the PRD leaves
+  open (Principle I applies to those).
+
+Rationale: these decisions are already taken. Reopening them produces a build that the
+given contracts, seed data, and development routes no longer fit.
+
+### III. The Contracts Are Immutable (NON-NEGOTIABLE)
+
+`_contracts/api-routes.json` is the API. `UI_CONTRACT.md` is the set of page routes and
+`data-testid` anchors. Neither file may be edited, and no build may deviate from them.
+
+- Every endpoint in the API contract MUST exist with the listed method, path, auth level,
+  request shape, response shape, and error codes.
+- Every route and anchor in the UI contract MUST exist with the listed name, element type
+  where one is given, and data attributes.
+- Nothing listed may be renamed, dropped, or have its meaning changed. Response fields and
+  anchors may be added, as each contract permits; listed ones may not be altered.
+- The two contract files MUST NOT be modified, moved, or regenerated. A task that appears
+  to require changing one is wrong and MUST be reworked or escalated.
+- If a contract and the PRD disagree on an interface detail, the contract wins for the
+  interface and the PRD wins for the behavior behind it; the conflict is recorded as an
+  assumption in the feature spec.
+
+Rationale: clients and tests outside this repository depend on these names and shapes.
+A build that passes its own tests but breaks a contract is a failed build.
+
+### IV. Every Acceptance Criterion Has an Automated Test
+
+Each acceptance criterion in `docs/PRD.md` (AC-01 through AC-34) MUST be covered by at
+least one automated test.
+
+- Each test MUST name the criterion it covers by ID, so coverage can be checked by
+  searching for the ID.
+- A test MUST exercise the behavior through the app's real interface (the API via
+  Supertest, or the rendered page), not a re-implementation of the rule inside the test.
+- Criteria that depend on elapsed time MUST be tested deterministically, using the
+  mechanisms DESIGN.md provides (DEC-007, DEC-008), never by waiting on a real clock.
+- A criterion is done only when its test passes. A skipped, pending, or permanently
+  failing test counts as no test.
+- The whole suite MUST run from one npm command at the repository root with no manual
+  setup and no network access.
+
+Rationale: the acceptance criteria are the definition of done. A criterion without a
+test is a claim nobody has checked.
+
+### V. One Command Starts the App
+
+After `npm install` at the repository root, `npm run dev` MUST start the whole app
+locally: the API and the web page together, as DEC-002 specifies.
+
+- No other step may be required: no hand-edited configuration, no separately started
+  process, no manual database creation. `.env.example` values MUST work as they are, and
+  the server MUST create and seed an empty database on start (DEC-004).
+- `npm run db:fresh` MUST reset the database to the seeded state at any time in
+  development.
+- A change that makes the one-command start fail, or adds a prerequisite to it, MUST NOT
+  be merged.
+
+Rationale: anyone reviewing or evaluating the build has to be able to run it without
+asking how.
+
+## Sources of Truth and Precedence
+
+Four given documents govern the build. They are inputs, not outputs: none of them is
+edited as part of feature work.
+
+| Document | Governs |
+|---|---|
+| `docs/PRD.md` | What the app does: features, rules, permissions, acceptance criteria |
+| `docs/DESIGN.md` | How it is built and run: stack, layout, sessions, time, errors |
+| `_contracts/api-routes.json` | The API surface |
+| `UI_CONTRACT.md` | Page routes and `data-testid` anchors |
+
+When they appear to conflict:
+
+1. The contracts decide names, shapes, routes, and anchors.
+2. DESIGN.md decides technology and runtime behavior.
+3. The PRD decides product behavior; within it, acceptance criteria outrank prose.
+4. Anything still unresolved is decided in the narrowest way, written down as an
+   assumption in the feature spec, and never resolved by editing a given document.
+
+Personal data rules in the PRD (who may see member emails, who may export) are product
+behavior and are binding under Principle I.
+
+## Development Workflow and Quality Gates
+
+- Specs, plans, and task lists MUST cite the PRD feature IDs (F-xx), acceptance criteria
+  (AC-xx), and design decisions (DEC-xxx) they implement.
+- Every plan MUST pass a constitution check against the five principles before work
+  starts and again before it is declared complete.
+- Work is complete only when all of these hold:
+  - the full test suite passes from the single root command;
+  - every AC-xx in scope has a passing test that names it;
+  - every endpoint and anchor in scope matches its contract;
+  - `npm install` followed by `npm run dev` starts the app from a clean checkout;
+  - `git diff` shows no change to `docs/PRD.md`, `docs/DESIGN.md`,
+    `_contracts/api-routes.json`, or `UI_CONTRACT.md`.
+- Any deviation from a principle MUST be listed in the plan's complexity tracking with the
+  reason and the simpler alternative that was rejected. Principle III admits no deviation.
+
+## Governance
+
+This constitution supersedes other practices and conventions in this repository. Where a
+spec, plan, task, or habit conflicts with it, the constitution wins.
+
+- **Amendments**: a change is made by editing this file in a commit of its own, stating
+  what changed and why, and updating the version and amended date below. Dependent specs,
+  plans, and task lists that the change invalidates MUST be brought into line in the same
+  change set or listed as follow-up.
+- **Versioning**: semantic. MAJOR for removing or redefining a principle in a
+  backward-incompatible way; MINOR for adding a principle or section or materially
+  expanding guidance; PATCH for clarifications and wording.
+- **Compliance review**: every plan and every review of completed work MUST verify
+  compliance with the five principles and the quality gates above. Unjustified
+  non-compliance blocks the work.
+- **Given documents**: the four documents under "Sources of Truth" are outside the reach
+  of amendment here. This constitution can change how the project uses them; it cannot
+  authorize changing them.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
+
+```
+
+```file:specs/001-app/checklists/requirements.md
+# Specification Quality Checklist: Gearshelf — Equipment Lending for a Community Workshop
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-10
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- Validation run 1 (2026-12-10): all items pass.
+- The spec names the four given documents (`docs/PRD.md`, `docs/DESIGN.md`,
+  `_contracts/api-routes.json`, `UI_CONTRACT.md`) and cites F-xx, AC-xx and DEC-xxx ids, as
+  the constitution's workflow section requires. It cites them as fixed inputs and does not
+  restate the stack, endpoints or anchors; the page-coverage table lists the routes the UI
+  contract fixes so every PRD page can be traced. This is not counted as implementation
+  leakage.
+- All 34 acceptance criteria appear on a scenario and on a requirement (see the spec's
+  "Acceptance criteria coverage" table). All 22 PRD pages appear in "Page coverage".
+- No [NEEDS CLARIFICATION] markers: this was an unattended run, so every open point was
+  decided and recorded as an assumption (A-01 to A-51). The ones marked **(confirm)** are
+  the candidates for `/speckit-clarify`: A-02 (no-shows and suspension), A-03 (who runs a
+  stock count), A-05 (what counts as a desk session), A-06 (retention), A-14 (high-value
+  request past its deadline), A-19 and A-20 (item status while reserved and during the
+  inspection buffer), A-21 (item after an incomplete return), A-25 (flagged reservations),
+  A-46 (marking an item Missing or found).
+- Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
+
+```
+
+```file:specs/001-app/spec.md
+# Feature Specification: Gearshelf — Equipment Lending for a Community Workshop
+
+**Feature Branch**: `001-app`
+
+**Created**: 2026-12-10
+
+**Status**: Draft
+
+**Input**: User description: "Write the feature specification for the product described in docs/PRD.md. Cover every page, rule and acceptance criterion of the PRD, and keep the PRD's AC ids on the requirements or scenarios they belong to. Already decided and not to be changed: docs/PRD.md (requirements and acceptance criteria), docs/DESIGN.md (decisions DEC-001 onwards, including the stack and how the app runs locally), _contracts/api-routes.json (the API: paths, methods, request and response fields, error codes) and UI_CONTRACT.md (page routes and data-testid anchors)."
+
+## Overview
+
+Gearshelf replaces the Alder Street Workshop's paper sign-out binder and Friday spreadsheet.
+Members see what is available and reserve it before coming in; desk volunteers record every
+checkout and return against a member and an item, with condition notes; overdue items are
+chased by email without staff effort; high-value items need a coordinator's approval before
+they leave the building; and a stock count is done by scanning shelves.
+
+### Fixed inputs
+
+Four given documents govern this specification and are not changed by it:
+
+| Document | What it fixes |
+|---|---|
+| `docs/PRD.md` | Features F-01 to F-16, pages, rules, permissions, settings, acceptance criteria AC-01 to AC-34 |
+| `docs/DESIGN.md` | Decisions DEC-001 to DEC-011: how the app is built and run |
+| `_contracts/api-routes.json` | The service interface: operations, fields, refusal codes |
+| `UI_CONTRACT.md` | Page routes and the named anchors on each page |
+
+This specification states *what* the product does. It refers to the contracts by name
+instead of restating them; every page and operation they list is in scope exactly as listed.
+Where the PRD is silent, tentative, or contradicts itself, the choice made is recorded under
+[Assumptions](#assumptions) (A-01 onwards) and never by editing a given document.
+
+### Scope
+
+- **In scope, first delivery (PRD P0)**: F-01 to F-12. These are the user stories marked
+  Priority P1 below.
+- **In scope, second delivery (PRD P1)**: F-13 to F-16. These are the user stories marked
+  Priority P2 below.
+- **Not built**: the PRD's P2 list (waitlist, member-to-member handover, training
+  requirements) and everything under "Out of scope for v1": payments, deposits and late
+  fees; consumables; booking rooms or machines that stay in the building; native mobile
+  apps; integration with the membership billing system.
+
+### Roles
+
+A person has exactly one role. Each role includes everything the role before it may do.
+
+| Role | May do |
+|---|---|
+| Member | Browse the catalog, reserve, see and extend own loans, manage own account |
+| Desk volunteer | Also: check items out and in for others, look up members and their loans, run stock counts |
+| Coordinator | Also: approve high-value reservations, change a due date, manage items, categories, maintenance and suspensions, read reports and the audit log |
+| Admin | Also: member import, role assignment, settings |
+
+Desk volunteers, coordinators and admins are also members and can borrow, but can never
+check out to themselves or decide their own approval request.
+
+## User Scenarios & Testing *(mandatory)*
+
+Priorities: **P1** = PRD P0 (first delivery), **P2** = PRD P1 (second delivery). Within a
+priority, stories are listed in the order that makes each one demonstrable on its own.
+
+### User Story 1 - Get into my account (Priority: P1)
+
+A member who was added by the workshop receives an invitation email, opens its link, chooses
+a password and is signed in. Later they sign in with email and password, can ask for a new
+link if they forget the password or the invitation lapsed, and can sign out. There is no way
+to register oneself. (F-01)
+
+**Why this priority**: nothing else can be used without an account, and accounts are
+invitation-only.
+
+**Independent Test**: on a fresh installation, sign in as the seeded admin (DEC-004); import
+one member; open that member's invitation link, set a password, land on the catalog; sign
+out and sign in again.
+
+**Acceptance Scenarios**:
+
+1. **Given** an imported member with an invitation, **When** they open the link within 7
+   days and submit a password of at least 10 characters, **Then** the password is set, they
+   are signed in, and they land on the catalog.
+2. **AC-01** — **Given** an invitation link issued 8 days ago, **When** the member opens it,
+   **Then** they are told the link has expired and are offered a way to request a new one;
+   requesting it sends a fresh invitation link.
+3. **Given** a set-password link, **When** a password shorter than 10 characters is
+   submitted, **Then** it is refused with the reason and the link stays usable.
+4. **Given** a link that was already used, **When** it is opened again, **Then** it is
+   refused as invalid.
+5. **Given** a member who has a password, **When** they ask for a new link, **Then** they
+   receive a password-reset link valid for 1 hour; the page shows the same confirmation
+   whether or not the email belongs to anyone.
+6. **Given** a member, **When** the wrong password is entered five times in a row, **Then**
+   the account is locked for 15 minutes and even the correct password is refused with a
+   "locked" reason until the lock ends.
+7. **Given** a deactivated member, **When** they try to sign in or use an existing session,
+   **Then** they are refused.
+8. **Given** a signed-out visitor, **When** they open any page other than sign-in,
+   forgot-password or set-password, **Then** they are sent to sign-in.
+9. **Given** a member signed in on their own device, **When** they come back within 14
+   days, **Then** they are still signed in; after 14 days they must sign in again.
+10. **AC-34** — **Given** a desk session on the front-desk laptop, **When** 30 minutes pass
+    without activity, **Then** the session has ended and the next action requires signing
+    in again.
+
+---
+
+### User Story 2 - See what the workshop has and whether it is free (Priority: P1)
+
+A member opens the catalog on their phone, searches or filters, and sees one card per kind
+of item with how many are available ("3 of 5 available"). Opening a card shows one item's
+photos, description, kit contents, condition, loan period, whether it is high-value, when it
+is next available, and a way to reserve it. (F-02, F-03)
+
+**Why this priority**: "nobody knows whether an item is available without walking to the
+shelf" is the first problem the PRD names; reserving depends on it.
+
+**Independent Test**: with a handful of items in two categories (some sharing a name), open
+the catalog as a member; check the grouping and counts, search by a tag word, filter by
+category and by availability, open a card.
+
+**Acceptance Scenarios**:
+
+1. **Given** five items with the same name and category, three of them available, **When**
+   a member opens the catalog, **Then** they see one card for the five showing 3 available
+   of 5.
+2. **Given** items whose name, tags or description contain a word, **When** the member
+   searches for that word, **Then** exactly the groups containing such items are shown,
+   those with something available first.
+3. **Given** the availability filter is on, **When** the catalog is shown, **Then** only
+   groups with at least one available item appear.
+4. **Given** a category is chosen, **When** the catalog is shown, **Then** only groups in
+   that category (or, for a top-level category, in its subcategories) appear.
+5. **Given** nothing matches, **When** the catalog is shown, **Then** an empty-result
+   message appears instead of cards.
+6. **Given** a retired item, **When** a member browses, searches or opens its address,
+   **Then** it is not counted, not listed, and its page says there is no such item.
+7. **Given** an item with kit contents, **When** a member opens it, **Then** each kit part
+   is listed with its quantity, along with the loan period, condition, the high-value mark
+   when it applies, and the next date it can be picked up.
+8. **Given** an item on loan to someone, **When** another member views it, **Then** they see
+   that it is unavailable and until when, but never who has it.
+9. **Given** 1,000 items in the catalog, **When** a member searches, **Then** results
+   appear in under 1 second.
+
+---
+
+### User Story 3 - Reserve an item for a pickup date (Priority: P1)
+
+From an item's page a member picks a pickup date, sees the return date the workshop will
+expect, and reserves. The item is then held for them. They can see the reservation under My
+loans and cancel it any time before pickup. If they do not come, the reservation lapses at
+closing time. (F-04)
+
+**Why this priority**: the first PRD goal — "members can see what is available and reserve
+it before coming in".
+
+**Independent Test**: as a member, reserve an ordinary item five days ahead; confirm it
+appears under My loans → Reservations as Confirmed, that a second member cannot reserve the
+same item for overlapping days, and that cancelling frees it.
+
+**Acceptance Scenarios**:
+
+1. **AC-02** — **Given** an available ordinary item, **When** a member reserves it with a
+   pickup date 5 days ahead, **Then** the reservation is Confirmed, the member is emailed a
+   confirmation, and no one else can reserve or take that item for any day from the pickup
+   date through the return date plus the inspection buffer.
+2. **AC-03** — **Given** a reservation horizon of 21 days, **When** a member asks for a
+   pickup date 22 days ahead, **Then** the reservation is rejected as beyond the horizon.
+3. **AC-04** — **Given** a pickup date whose pickup date + loan period falls on a day the
+   workshop is closed (a closed weekday or a listed closed date), **When** the return date
+   is shown and the reservation is made, **Then** the return date is the next open day.
+4. **Given** a pickup date on a closed day or in the past, **When** the member submits,
+   **Then** the reservation is rejected with that reason.
+5. **AC-05** — **Given** a member who already has 5 items reserved or on loan, **When** they
+   reserve another, **Then** it is rejected and the message shows the limit.
+6. **AC-06** — **Given** a member who already has one high-value item reserved or on loan,
+   **When** they reserve a second high-value item, **Then** it is rejected.
+7. **AC-26** — **Given** a suspended member, **When** they open the reserve page or try to
+   reserve, **Then** reserving is blocked and they are shown the day their suspension ends
+   (or that it has no end date).
+8. **Given** a group of identical items, **When** a member reserves "one of these" rather
+   than a particular item, **Then** the system assigns a specific item of the group that is
+   free for the whole range, or refuses if none is.
+9. **Given** a reservation that is Pending approval or Confirmed, **When** its member
+   cancels it before pickup, **Then** it becomes Cancelled and the item is free for those
+   days again.
+10. **AC-10** — **Given** a Confirmed reservation, **When** closing time on the pickup date
+    passes without a pickup, **Then** the reservation becomes No-show, the member is emailed
+    that it was cancelled automatically, and the item is free again.
+11. **Given** two members submitting reservations for the same item and overlapping days at
+    the same moment, **When** both are processed, **Then** exactly one succeeds.
+
+---
+
+### User Story 4 - High-value items need a coordinator's yes (Priority: P1)
+
+When a member reserves an item whose replacement value is at or above the threshold, they
+must say what it is for, and the reservation waits for a coordinator. Coordinators see the
+pending requests with the member's borrowing history and approve or decline. Requests nobody
+decides are declined automatically. A high-value item never leaves without an approved
+reservation. (F-10)
+
+**Why this priority**: "zero unapproved checkouts of high-value items" is a launch metric;
+two expensive items were lost last year.
+
+**Independent Test**: with the threshold at its default, reserve a $450 item as a member
+with a purpose note; as a coordinator see it under Approvals, approve it; confirm the member
+sees it Confirmed. Repeat with a decline and with nobody deciding.
+
+**Acceptance Scenarios**:
+
+1. **AC-07** — **Given** the default threshold and a camera with a replacement value of
+   $450, **When** a member reserves it, **Then** a purpose note of at least 20 characters is
+   required, the reservation starts as Pending approval, the item is held for the member,
+   and coordinators are emailed that an approval is needed.
+2. **Given** a high-value item, **When** a member reserves it with no purpose note or one
+   shorter than 20 characters, **Then** the reservation is refused with that reason.
+3. **Given** a pending request by another person, **When** a coordinator approves it,
+   **Then** it becomes Confirmed and the member is emailed the confirmation.
+4. **Given** a pending request, **When** a coordinator declines it with a reason, **Then**
+   it becomes Declined, the hold on the item ends, and the member is emailed the reason;
+   declining without a reason is refused.
+5. **AC-08** — **Given** a coordinator (or admin) who made a high-value request themselves,
+   **When** they try to approve or decline it, **Then** it is not allowed; another
+   coordinator or admin must decide.
+6. **AC-09** — **Given** a pending request, **When** 48 hours pass with no decision,
+   **Then** it is declined automatically with the reason "not reviewed in time", the hold
+   ends, and the member and the coordinators are notified.
+7. **Given** a pending request whose pickup date arrives sooner than 48 hours after it was
+   made, **When** noon on the pickup date passes with no decision, **Then** it is declined
+   automatically in the same way.
+8. **Given** a request that is no longer pending, **When** a coordinator tries to approve
+   or decline it, **Then** it is refused as no longer pending.
+9. **Given** an existing reservation, **When** the item's replacement value or the
+   threshold later changes so that the item crosses the threshold, **Then** that
+   reservation keeps the standing it had when it was made (no approval is added or
+   removed).
+10. **AC-14** — **Given** a high-value item and a member with no approved reservation for
+    it, **When** a volunteer tries to check it out as a walk-in, **Then** checkout is
+    blocked and the volunteer is told to ask a coordinator.
+
+---
+
+### User Story 5 - Hand items over at the desk (Priority: P1)
+
+A desk volunteer scans the member's card, scans each item, ticks each kit part as it goes
+into the bag, and confirms. Every item of the visit goes on loan with a due date and the
+member gets a receipt by email. The whole flow works from the handheld scanner alone. (F-05)
+
+**Why this priority**: every checkout must be recorded against a member and an item; this is
+the binder's replacement.
+
+**Independent Test**: reserve an item for today as a member; as a desk volunteer scan the
+member number and the asset tag, tick the kit, confirm; check the loan under the member's
+My loans and the receipt in the outbox. Then check out an unreserved item as a walk-in.
+
+**Acceptance Scenarios**:
+
+1. **Given** the desk home page, **When** a member number is scanned into the scan field,
+   **Then** the checkout page opens for that member showing their name, their current
+   loans, and any suspension.
+2. **AC-11** — **Given** a member with a Confirmed reservation for today, **When** the
+   volunteer scans that item for that member and confirms, **Then** the reservation becomes
+   Picked up, a loan is created that is due at closing time on the reservation's return
+   date, the item is On loan, and the member is emailed a receipt listing the items and due
+   dates.
+3. **Given** an unreserved, ordinary item that is free for its whole loan period (including
+   the buffer before any later reservation), **When** the volunteer scans it for a member
+   and confirms, **Then** a walk-in loan is created, due at closing time on today + the
+   item's loan period (moved to the next open day if that day is closed).
+4. **AC-12** — **Given** an item reserved by another member for tomorrow, **When** the
+   volunteer scans it for this member, **Then** checkout is blocked because the item is
+   reserved by someone else for an overlapping range.
+5. **AC-13** — **Given** a volunteer (or coordinator, or admin) at the desk, **When** they
+   try to check out items to themselves, **Then** it is blocked; another volunteer or a
+   coordinator must sign in to do it.
+6. **AC-14** — see User Story 4, scenario 10.
+7. **AC-15** — **Given** two desks with the same item in their visits, **When** both confirm
+   at the same moment, **Then** exactly one checkout succeeds and the other is told the item
+   is already on loan.
+8. **AC-16** — **Given** an item with kit contents, **When** the volunteer confirms with a
+   part left unticked that is not already recorded as missing on the item, **Then** checkout
+   is blocked until the part is ticked or a coordinator records it as missing.
+9. **Given** an item with a kit part a coordinator has already recorded as missing, **When**
+   the item is added to a visit, **Then** that part is shown as missing with nothing to
+   tick, and checkout can proceed without it.
+10. **Given** a member who is suspended or deactivated, or who would hold more than 5 items
+    after this visit, **When** the volunteer confirms, **Then** checkout is blocked with the
+    reason.
+11. **Given** an item that is Under repair, Missing or Retired, **When** it is scanned for
+    checkout, **Then** it is refused with the reason.
+12. **Given** a visit of several items of which one is refused at confirmation, **When**
+    the volunteer confirms, **Then** nothing goes on loan and the reason names the problem;
+    after removing or fixing that item the rest can be confirmed.
+13. **Given** only a barcode scanner as input, **When** the volunteer scans the member card,
+    scans each item and presses Enter to confirm (for items without unticked kit parts),
+    **Then** the checkout completes without touching a mouse or keyboard.
+
+---
+
+### User Story 6 - Take items back and record their condition (Priority: P1)
+
+A desk volunteer scans a returning item, sees who borrowed it and when it was due, ticks the
+kit parts that came back, picks a condition, optionally adds notes and photos, and confirms.
+The loan closes; what happens to the item depends on its condition and completeness. (F-06)
+
+**Why this priority**: damage is currently found by the next borrower with no trail to the
+previous one.
+
+**Independent Test**: check an item out, then return it as a desk volunteer in Good
+condition; confirm the loan shows Returned with the condition notes and the item is
+available only after the buffer. Repeat with "inspected now", with Needs repair, and with a
+missing kit part.
+
+**Acceptance Scenarios**:
+
+1. **Given** the desk home page, **When** the asset tag of an item on loan is scanned into
+   the scan field, **Then** the return page opens for it showing the borrower's name, the
+   due date and the kit checklist with every part unticked.
+2. **AC-17** — **Given** an item on loan, **When** it is returned complete in Good condition
+   and "inspected now" is not ticked, **Then** the loan is Returned and the item becomes
+   available only after the 1-day inspection buffer.
+3. **Given** the same return, **When** "inspected now" is ticked, **Then** the item is
+   available immediately.
+4. **AC-18** — **Given** an item on loan, **When** it is returned with condition Needs
+   repair, **Then** the item becomes Under repair, every reservation on it with a pickup
+   date within the next 14 days is flagged for coordinator review (none is cancelled), and
+   coordinators are notified.
+5. **AC-19** — **Given** an item with kit contents on loan, **When** it is returned with a
+   part not ticked, **Then** the loan closes as Returned incomplete, the missing part is
+   recorded on the item, and coordinators are notified.
+6. **AC-27** — **Given** a suspended (or deactivated) borrower, **When** their item is
+   returned, **Then** the return is accepted as usual.
+7. **Given** someone other than the borrower brings the item back, **When** the return is
+   recorded, **Then** it is accepted and the borrower remains the responsible member.
+8. **Given** a return, **When** the volunteer adds notes and up to 3 photos, **Then** they
+   are kept with the loan and visible on the loan's detail page; a fourth photo is refused.
+9. **Given** an asset tag with no open loan, **When** it is scanned for return, **Then** the
+   volunteer is told the item is not on loan.
+10. **Given** a loan returned more than the late grace (1 day) after its due date, **When**
+    the return is recorded, **Then** the loan is marked as a late return (see User Story 8).
+
+---
+
+### User Story 7 - Follow my loans and ask for more time (Priority: P1)
+
+A member sees what they currently have and when it is due, their upcoming reservations, and
+their history. On a loan's page they see the condition notes from checkout and return, and
+— in the last two days before it is due — a button to extend. The answer is immediate.
+(F-07, F-08)
+
+**Why this priority**: members need to know their due dates, and automatic extensions keep
+honest borrowers from becoming late ones.
+
+**Independent Test**: with one open loan, one reservation and one returned loan, open My
+loans and check each tab; open the loan; when it is within two days of due, extend it and
+see the new due date.
+
+**Acceptance Scenarios**:
+
+1. **Given** a member with open loans, reservations awaiting pickup and closed loans,
+   **When** they open My loans, **Then** the Current tab lists open loans (On loan or
+   Overdue) with due dates, the Reservations tab lists reservations awaiting pickup with
+   their status, and the History tab lists closed loans newest first; an empty tab says so.
+2. **Given** a loan, **When** its borrower opens it, **Then** they see the item, dates,
+   status, the notes recorded at checkout, and — once returned — the condition and notes
+   recorded at return.
+3. **Given** a loan or reservation of another member, **When** a member (not staff) opens
+   its address, **Then** it is not found.
+4. **AC-20** — **Given** a loan due in 3 days, **When** its borrower opens it, **Then**
+   extending is not offered yet (and a direct request is refused as too early).
+5. **AC-21** — **Given** a loan within 2 days of its due date, not yet extended, with no
+   reservation overlapping the extended range (including the inspection buffer), **When**
+   the borrower extends, **Then** it is approved at once, the due date moves later by the
+   item's loan period, and the total time out is at most 14 days.
+6. **AC-22** — **Given** another member has the item reserved inside the extended range (or
+   its buffer), **When** the borrower extends, **Then** it is refused and the reason is
+   shown.
+7. **AC-23** — **Given** a loan already extended once, **When** the borrower asks again,
+   **Then** it is refused.
+8. **Given** a loan that is Overdue, a borrower who is suspended, or a high-value item,
+   **When** the borrower asks to extend, **Then** it is refused with the matching reason and
+   the button is not offered.
+9. **Given** an open loan, **When** a coordinator changes its due date by hand, **Then** the
+   new due date applies (this is how a high-value loan gets more time) and the change is
+   recorded.
+10. **Given** the Account page, **When** a member opens it, **Then** they see their name,
+    email, member number, suspension status, and a switch for the "due tomorrow" reminder
+    that saves as soon as it is changed.
+
+---
+
+### User Story 8 - Late items are chased and repeat lateness has consequences (Priority: P1)
+
+Without anyone at the workshop doing anything, a member is reminded before and after the due
+date, a loan not returned by closing time shows as Overdue, a loan 30 days overdue is
+declared Lost, and members who are repeatedly late are suspended from borrowing for a while.
+Coordinators can see, lift and impose suspensions. (F-09)
+
+**Why this priority**: overdue rate today is an estimated 25–30% and the only reminder is a
+volunteer writing emails by hand; the launch target is below 10%.
+
+**Independent Test**: check out an item, age the loan past its due date (DEC-008), and
+confirm it shows Overdue on the desk overdue list and the reminder emails are in the outbox;
+return three aged loans late and confirm the suspension, its email, and that reserving is
+blocked.
+
+**Acceptance Scenarios**:
+
+1. **AC-24** — **Given** a loan not returned, **When** closing time on its due date passes,
+   **Then** its status is Overdue wherever it is shown, and reminder emails go to the member
+   1 day before due, on the due date, and 1, 3 and 7 days after due, with coordinators
+   copied on the day-7 reminder.
+2. **Given** a member who switched off the "due tomorrow" reminder, **When** their loan is
+   due tomorrow, **Then** that one email is not sent; all others still are.
+3. **Given** a loan returned on its due date or the day after, **When** the return is
+   recorded, **Then** it does not count as a late return; returned later than that, it
+   counts as one.
+4. **AC-25** — **Given** a member with two late returns in the last 90 days, **When** a
+   third late return is recorded, **Then** the member is suspended for 30 days and emailed
+   that the suspension has started.
+5. **AC-26** — see User Story 3, scenario 7; a suspended member likewise cannot check out
+   (User Story 5, scenario 10) or extend (User Story 7, scenario 8), but can browse and
+   return.
+6. **AC-27** — see User Story 6, scenario 6.
+7. **AC-28** — **Given** a loan 30 days overdue, **When** anyone next looks, **Then** the
+   loan is Lost, the item is Missing, the member is suspended with no end date until a
+   coordinator lifts it, and the member and coordinators are notified.
+8. **Given** an open loan, **When** a coordinator marks it Lost before 30 days, **Then** the
+   same consequences follow.
+9. **Given** a Lost loan whose item turns up, **When** its return is recorded, **Then** the
+   loan becomes Returned and is marked late; the suspension stays until a coordinator lifts
+   it.
+10. **Given** a suspended member, **When** a coordinator lifts the suspension with a reason,
+    **Then** the member can borrow again at once and is emailed that the suspension ended;
+    lifting without a reason is refused.
+11. **Given** a member who is not suspended, **When** a coordinator suspends them with a
+    reason and an end date, **Then** they are suspended until that date and emailed.
+12. **Given** a timed suspension, **When** its end date is reached, **Then** the member is
+    no longer suspended and is emailed that it ended.
+13. **Given** the Suspensions page, **When** a coordinator opens it, **Then** they see every
+    member suspended now with the reason and end date (or none).
+
+---
+
+### User Story 9 - Run the desk day and find a member (Priority: P1)
+
+The desk home page tells the volunteer on duty what today holds: reservations to be picked
+up, loans due back, and everything overdue. Member lookup finds a member by name, email or
+member number and shows their current loans and suspension status — without exposing more
+personal data than a volunteer needs. (F-05, F-06 pages; Permissions)
+
+**Why this priority**: it is the desk's starting screen and the place personal-data limits
+are enforced.
+
+**Independent Test**: with one reservation for today, one loan due today and one overdue
+loan, open desk home as a volunteer and check the three lists; look a member up by name and
+by number.
+
+**Acceptance Scenarios**:
+
+1. **Given** reservations with today's pickup date, loans due today and overdue loans,
+   **When** a desk volunteer opens desk home, **Then** each appears in its own list.
+2. **Given** a deactivated member with an open loan that is overdue, **When** desk home is
+   opened, **Then** the loan is on the overdue list as usual.
+3. **AC-33** — **Given** a desk volunteer, **When** they look a member up or open a member's
+   profile, **Then** they see the name, member number, current loans and suspension status,
+   and the email address is not shown anywhere.
+4. **Given** a coordinator or admin, **When** they look the same member up, **Then** the
+   email address is shown.
+5. **Given** a member (not staff), **When** they open any desk page, **Then** they are told
+   the page is not for their role and see none of its content.
+
+---
+
+### User Story 10 - Keep the catalog (Priority: P1)
+
+Coordinators add items, edit every field including kit contents and photos, record a kit
+part as missing or found, retire items that have left the inventory, organise categories in
+a two-level tree, and print a barcode label for an asset tag. (F-11)
+
+**Why this priority**: nothing can be lent until it is in the catalog with a label.
+
+**Independent Test**: as a coordinator, create a category and a subcategory, add an item
+with kit contents and a photo, see it in the catalog as a member, edit it, print its label,
+retire it and confirm members no longer see it.
+
+**Acceptance Scenarios**:
+
+1. **Given** the item editor, **When** a coordinator saves an item with a unique asset tag
+   in the form `AS-` + 5 digits, a name, a leaf category and a replacement value, **Then**
+   the item exists as Available with a loan period of 7 days and condition Good unless
+   stated otherwise.
+2. **Given** an asset tag already used, a malformed tag, a name over 80 characters, a
+   description over 2,000 characters, more than 10 tags, a loan period outside 1–14 days, a
+   replacement value that is not a whole number of dollars, or a category that is not a
+   leaf, **When** the coordinator saves, **Then** it is refused with the reason.
+3. **Given** an item, **When** a coordinator adds photos, **Then** up to 6 are kept, each at
+   most 5 MB; a seventh or an oversized one is refused; a photo can be removed.
+4. **Given** an item's kit contents, **When** a coordinator marks a part as missing (or as
+   found again), **Then** checkout treats that part accordingly (User Story 5, scenarios 8
+   and 9).
+5. **Given** an item with a replacement value at or above the threshold, **When** anyone
+   views it, **Then** it is marked high-value; the mark follows the value and the threshold.
+6. **AC-31** — **Given** an item with a future reservation (or an open loan), **When** a
+   coordinator tries to retire it, **Then** it is rejected.
+7. **Given** an item with no open loan or reservation, **When** a coordinator retires it,
+   **Then** it becomes Retired, disappears for members, and stays in history and in the
+   coordinators' item table.
+8. **Given** the items table, **When** a coordinator searches by asset tag, name, tag or
+   description, or filters by status or category, **Then** matching items in every status
+   are listed with their status.
+9. **Given** the categories page, **When** a coordinator adds a top-level category or a
+   subcategory under a top-level one, **Then** it is created; adding under a subcategory is
+   refused (two levels only); a category can be renamed, and removed only when nothing uses
+   it.
+10. **Given** an item's edit page, **When** the coordinator chooses to print its label,
+    **Then** a printable label opens showing the asset tag as a barcode the desk scanner
+    reads and as text.
+11. **Given** a member or desk volunteer, **When** they open a catalog-management page,
+    **Then** they are told it is not for their role.
+
+---
+
+### User Story 11 - Bring the membership in (Priority: P1)
+
+The admin uploads the membership list as a CSV. The app shows what it would do — create,
+update, deactivate, and which rows it rejects — and changes nothing until the admin
+confirms. New members get invitations. The admin also assigns roles. (F-12)
+
+**Why this priority**: it is the only way accounts come to exist.
+
+**Independent Test**: as the seeded admin, preview and confirm a file of a few members;
+check the invitations in the outbox; change one row's email and re-import; tick full sync
+with a member left out and confirm they are deactivated.
+
+**Acceptance Scenarios**:
+
+1. **Given** a CSV with the columns member_number, first_name, last_name, email, status,
+   **When** the admin previews it, **Then** the counts and rows to create, to update, to
+   deactivate and in error are shown, and nothing has changed.
+2. **Given** a preview, **When** the admin confirms it, **Then** new member numbers become
+   accounts (role Member) and each receives an invitation; existing member numbers have
+   their name and email updated; and the result counts are shown.
+3. **Given** an existing member whose email differs in the file, **When** the import is
+   confirmed, **Then** a confirmation email goes to the new address.
+4. **Given** a row with status inactive for an existing member, **When** the import is
+   confirmed, **Then** that account is deactivated.
+5. **AC-29** — **Given** a file of 200 rows of which one has an invalid email, **When** the
+   admin previews and confirms, **Then** the preview lists that 1 row as an error with its
+   line number and reason, and the other 199 are processed after confirmation.
+6. **Given** rows with duplicate emails, **When** the file is previewed, **Then** those rows
+   are rejected individually and the rest still import.
+7. **AC-30** — **Given** "full sync" is ticked and the file omits a member who has an open
+   loan, **When** the import is confirmed, **Then** the account is deactivated, the member
+   can no longer sign in, and the loan remains open and tracked (due date, reminders,
+   overdue list) as before.
+8. **Given** "full sync" is not ticked, **When** a member is missing from the file, **Then**
+   nothing happens to them.
+9. **Given** any file, **When** the admin who runs the import is missing from it or marked
+   inactive in it, **Then** that admin is not deactivated (DEC-004).
+10. **Given** a file over 2 MB or over 5,000 rows, or without the expected header, **When**
+    it is previewed, **Then** it is refused as a whole with the reason.
+11. **Given** a preview already confirmed, **When** it is confirmed again, **Then** it is
+    refused; nothing is applied twice.
+12. **Given** the members page, **When** the admin changes a person's role, **Then** it is
+    saved at once and applies to that person's next action, even in a session they already
+    have open.
+13. **Given** a coordinator who is not the admin, **When** they open the members page,
+    **Then** they are told it is not for their role.
+
+---
+
+### User Story 12 - Set the workshop's rules (Priority: P1)
+
+The admin sets the numbers the rules run on — the high-value threshold, loan periods,
+limits, buffer, horizon, lateness rules — and the workshop's opening days, hours and closed
+dates. (PRD Settings)
+
+**Why this priority**: every date and limit in the other stories is computed from these.
+
+**Independent Test**: as admin, add a closed date and lower the item limit; confirm a
+return date that would have fallen on that date now moves, and that the new limit is
+enforced on the next reservation.
+
+**Acceptance Scenarios**:
+
+1. **Given** a fresh installation, **When** the admin opens Settings, **Then** every
+   setting holds the PRD's default (see FR-090).
+2. **Given** the settings page, **When** the admin saves valid changes, **Then** a saved
+   confirmation appears and the new values govern everything that happens afterwards;
+   reservations and loans that already exist keep their dates.
+3. **Given** an invalid value (a negative number, a closing time before the opening time, a
+   malformed date), **When** the admin saves, **Then** it is refused with the reason and
+   nothing changes.
+4. **Given** a coordinator who is not the admin, **When** they open Settings, **Then** they
+   are told it is not for their role.
+
+---
+
+### User Story 13 - Count the inventory by scanning (Priority: P2)
+
+A stock count is started for the whole inventory, one category, or one shelf prefix. People
+walk the shelves scanning asset tags. Closing the session lists the differences; a
+coordinator then resolves each one. (F-13)
+
+**Why this priority**: PRD P1 — valuable (three volunteers lose a weekend each year) but not
+needed to start lending.
+
+**Independent Test**: with ten items on shelf B, start a session for shelf prefix "B", scan
+seven of them plus one unknown tag, close, and read the report.
+
+**Acceptance Scenarios**:
+
+1. **Given** no open session, **When** a session is started for a scope, **Then** it opens
+   and reports how many items are expected; items on loan are not expected.
+2. **Given** an open session, **When** another is started, **Then** it is refused: only one
+   session can be open at a time.
+3. **Given** an open session, **When** a tag is scanned, **Then** the item is marked Seen
+   with the scanning person's name and the time; an unknown tag is recorded, not refused.
+4. **AC-32** — **Given** a session in which 3 expected items were not scanned, **When** it
+   is closed, **Then** the report lists those 3 as expected-but-not-seen and no item's
+   status has changed; each stays as it was until a coordinator resolves the line.
+5. **Given** a closed session, **When** the report is read, **Then** it also lists items
+   seen but expected elsewhere (wrong shelf), items seen although their status says On loan
+   (unrecorded return), and unknown tags.
+6. **Given** a report line, **When** a coordinator resolves it, **Then** they can mark the
+   item Missing, correct its shelf location, or record the return — each as a deliberate
+   action.
+7. **Given** a closed session, **When** a scan or a second close is attempted, **Then** it
+   is refused.
+
+---
+
+### User Story 14 - Take items out of service for repair (Priority: P2)
+
+A coordinator moves an item to Under repair with a note, keeps a log of what was done, and
+returns it to service when it is fit to lend. (F-14)
+
+**Why this priority**: PRD P1. (Items already become Under repair through a Needs-repair
+return in the first delivery; this adds the coordinator's side.)
+
+**Independent Test**: move an item with a reservation next week to Under repair; confirm the
+reservation is flagged; add a log entry; return the item to service and confirm it can be
+borrowed.
+
+**Acceptance Scenarios**:
+
+1. **Given** an item, **When** a coordinator moves it to Under repair with a note, **Then**
+   its status is Under repair, it cannot be reserved or checked out, and reservations on it
+   with a pickup date in the next 14 days are flagged for review (not cancelled).
+2. **Given** an item, **When** a coordinator adds a repair log entry, **Then** the entry
+   records the date, who, what was done, an optional cost and the parts replaced, and the
+   log lists the item's entries.
+3. **Given** an item Under repair, **When** a coordinator returns it to service with a
+   condition (Good or Worn), **Then** the condition is set and the item can be lent again.
+4. **Given** the Maintenance page, **When** a coordinator opens it, **Then** they see the
+   items under repair and each one's repair log.
+
+---
+
+### User Story 15 - See how the inventory is used (Priority: P2)
+
+Coordinators read reports on utilization, lateness, popularity and no-shows, and export any
+table. (F-15)
+
+**Why this priority**: PRD P1; it measures the launch metrics but lending works without it.
+
+**Independent Test**: after a handful of loans, returns (some late) and a no-show, open
+Reports and check each figure against the records; export one table.
+
+**Acceptance Scenarios**:
+
+1. **Given** loan history, **When** a coordinator opens Reports, **Then** they see
+   utilization per item and per category (days on loan ÷ days available in the period),
+   overdue rate by month (loans returned late ÷ loans returned), the 20 most-borrowed
+   items, the items not borrowed in the last 12 months, and the no-show rate for
+   reservations.
+2. **Given** any report table, **When** the coordinator exports it, **Then** they receive
+   the same rows as a CSV file.
+3. **Given** a report or export, **When** a coordinator (not admin) reads it, **Then** it
+   contains no member names or email addresses.
+
+---
+
+### User Story 16 - Know who did what (Priority: P2)
+
+Coordinators can look up who did what to which loan, item, member or setting, and when.
+(F-16)
+
+**Why this priority**: PRD P1.
+
+**Independent Test**: perform a checkout, a return, an approval and an item edit; open the
+audit log and find each with its actor, time, action and target; filter by action.
+
+**Acceptance Scenarios**:
+
+1. **Given** any of: a checkout, a return, an extension, a due-date change, an approval
+   decision, a suspension change, an item being created, edited or retired, an item status
+   change, an import, a settings change, **When** it happens, **Then** an entry records the
+   actor, the time, the action and the target.
+2. **Given** the audit log, **When** a coordinator filters it (by action, actor, target or
+   date), **Then** only matching entries are listed.
+3. **Given** the audit log, **When** anyone tries to change or delete an entry, **Then**
+   there is no way to do so; entries are kept for 3 years.
+
+---
+
+### Edge Cases
+
+Dates and opening hours
+
+- The pickup date itself must be an open day; a closed pickup date is refused rather than
+  moved.
+- A pickup date of today is accepted only while the workshop has not yet closed today
+  (A-10).
+- Several closed days in a row: the return date moves to the first open day after them.
+- A day is always a day in the workshop's time zone, whatever the member's device says
+  (DEC-007).
+- A walk-in loan's due date and an extended due date follow the same open-day rule as a
+  reservation's return date; an extended due date never passes the 14-day cap (A-17).
+
+Reservations and holds
+
+- A reservation for the day immediately after another reservation's return date is refused
+  (that day is the inspection buffer); the day after that is accepted.
+- An item returned early is free again from the end of its actual buffer, not the planned
+  one.
+- A high-value request made when its decision deadline has already passed (pickup today,
+  after noon) is declined at once as "not reviewed in time" (A-14).
+- A reservation flagged for review whose item is still under repair on the pickup date
+  cannot be picked up and lapses like any other at closing time (A-25).
+- A deactivated member's reservations are not touched by the deactivation; they cannot be
+  picked up and lapse at closing time (A-33).
+- A member whose reservation was assigned from a group must take the assigned item; a
+  sibling item is treated as a walk-in.
+
+Desk
+
+- An asset tag or member number that does not exist is reported as not found; nothing is
+  created.
+- An item still inside its inspection buffer cannot go out as a walk-in until the buffer
+  ends or it is marked inspected.
+- A member at the 5-item limit can pick up an item they reserved (it already counts) but
+  cannot add a walk-in.
+- A part missing at checkout is not expected back at return and does not make the return
+  incomplete.
+- A return that is both incomplete and Needs repair closes as Returned incomplete, puts the
+  item Under repair, and sends both notifications.
+- Staff may record the return of an item they borrowed themselves; only checkout and
+  approval are barred (A-23).
+
+Lateness and suspension
+
+- A loan that becomes Lost while its member already has a timed suspension makes the
+  suspension open-ended.
+- A late return by a member who is already suspended is still counted but does not start a
+  second suspension or shorten the first.
+- A member suspended while holding other loans keeps them, cannot extend them, and is still
+  reminded.
+- An item whose loan period already uses the full 14 days cannot be extended; the button is
+  not offered (A-18).
+
+Accounts and import
+
+- Requesting a link for an unknown or deactivated email shows the same confirmation and
+  sends nothing.
+- A row for a deactivated member with status active reactivates the account (A-30).
+- A row with status inactive for an unknown member number creates nothing (A-31).
+- A person whose role is lowered while signed in loses the corresponding pages on their
+  next action (DEC-003).
+
+Stock count
+
+- An item scanned twice in a session is seen once (the latest scan's name and time).
+- A whole-inventory session has no "wrong shelf" lines; a scoped session lists a known item
+  scanned outside its scope there.
+
+## Requirements *(mandatory)*
+
+Each requirement names the PRD feature it comes from and the acceptance criteria it carries.
+
+### Functional Requirements
+
+**Accounts, sign-in and sessions (F-01)**
+
+- **FR-001**: The system MUST NOT offer self-registration; accounts come only from the
+  member import, plus the one seeded admin of DEC-004.
+- **FR-002**: The system MUST email each newly created member an invitation with a
+  set-password link valid for 7 days; an expired or used link MUST be refused, and the
+  member MUST be able to request a new one. **(AC-01)**
+- **FR-003**: The system MUST accept only passwords of at least 10 characters.
+- **FR-004**: The system MUST lock an account for 15 minutes after five failed sign-in
+  attempts and refuse sign-in during the lock with a reason distinct from "wrong email or
+  password".
+- **FR-005**: The system MUST let anyone ask for a new link by email address: an invitation
+  link for a member who has never set a password, otherwise a password-reset link valid for
+  1 hour. The response MUST be identical whether or not the address belongs to an active
+  member. Links are single-use.
+- **FR-006**: A session MUST last 14 days on a member's device. A desk session MUST end
+  after 30 minutes without activity. **(AC-34)** (A-05)
+- **FR-007**: A deactivated member MUST NOT be able to sign in or continue an existing
+  session; a change of role, active flag or suspension MUST take effect on the person's
+  next action.
+- **FR-008**: Signed-out visitors MUST be sent to sign-in from every page except sign-in,
+  forgot-password and set-password. A signed-in person opening a page their role may not
+  use MUST see a "not for your role" notice and none of the page's content.
+- **FR-009**: Every signed-in page MUST offer navigation to the catalog, My loans and
+  Account, to the desk for desk volunteers and above, to management for coordinators and
+  admins, and a way to sign out.
+
+**Catalog and items (F-02, F-03)**
+
+- **FR-010**: Every physical item MUST be its own record with the fields, limits and
+  allowed values of the PRD's item table: asset tag (unique, `AS-` + 5 digits), name (≤ 80
+  characters), leaf category, up to 10 tags, description (≤ 2,000 characters), up to 6
+  photos of at most 5 MB each, kit contents (name and quantity per part), replacement value
+  (whole dollars), loan period (1–14 days, default 7), condition (Good / Worn / Needs
+  repair), status (Available / Reserved / On loan / Under repair / Missing / Retired), and
+  shelf location.
+- **FR-011**: An item MUST be treated as high-value exactly when its replacement value is
+  at or above the high-value threshold.
+- **FR-012**: The catalog MUST group items that share a name and category into one card
+  showing how many of them are available and how many there are.
+- **FR-013**: Catalog search MUST match name, tags and description, MUST list groups with
+  something available first, and MUST support a category filter and an "available only"
+  filter. It MUST answer in under 1 second with 1,000 items.
+- **FR-014**: Retired items MUST be hidden from members everywhere (cards, counts, search,
+  detail) while remaining in history and visible to coordinators.
+- **FR-015**: The item page MUST show photos, description, kit contents, condition, loan
+  period, the high-value mark, the next available date, the day ranges on which the item
+  cannot be reserved, and a way to reserve.
+- **FR-016**: Members MUST NOT be shown who currently has, or has reserved, an item.
+  (A-07)
+
+**Reservations (F-04)**
+
+- **FR-020**: A member MUST be able to reserve a specific item, or a group (same name and
+  category) from which the system assigns a specific free item, for a pickup date from
+  today up to the reservation horizon (21 days) ahead; a later date MUST be rejected.
+  **(AC-02, AC-03)**
+- **FR-021**: The return date MUST be the pickup date plus the item's loan period. The
+  pickup date MUST be an open day. If the computed return date is a closed day it MUST move
+  to the next open day. **(AC-04)**
+- **FR-022**: An item MUST NOT be reservable for a range that overlaps another active
+  reservation or open loan on that item, extended by the inspection buffer (1 day) after
+  each return. Once reserved, the item is unavailable to others for the range plus the
+  buffer. **(AC-02)**
+- **FR-023**: A member MUST NOT have more than 5 items reserved or on loan at once; the
+  refusal MUST show the limit. **(AC-05)**
+- **FR-024**: Of those, at most 1 may be high-value. **(AC-06)**
+- **FR-025**: A suspended member MUST NOT be able to create a reservation; the refusal and
+  the reserve page MUST show the day the suspension ends, or that it has none. **(AC-26)**
+- **FR-026**: A reservation for an item that is not high-value MUST be Confirmed at once
+  and the member emailed.
+- **FR-027**: A member MUST be able to cancel their own reservation at any time before
+  pickup; the item is then free for those days.
+- **FR-028**: A reservation not picked up by closing time on its pickup date MUST become
+  No-show, free the item, and the member MUST be emailed that it was cancelled
+  automatically. **(AC-10)**
+- **FR-029**: A reservation MUST have exactly one of the statuses Pending approval,
+  Confirmed, Picked up, Cancelled, No-show, Declined.
+- **FR-030**: Two reservations MUST never both succeed for the same item on overlapping
+  days, whatever arrives at the same moment (DEC-010).
+
+**High-value approval (F-10)**
+
+- **FR-035**: A reservation for a high-value item MUST require a purpose note of at least
+  20 characters and MUST start as Pending approval, with the item held for the member and
+  the coordinators emailed. **(AC-07)**
+- **FR-036**: A coordinator MUST be able to approve (→ Confirmed, member emailed) or
+  decline (→ Declined, hold released, member emailed) a pending request. Declining MUST
+  require a reason, and the member MUST be given that reason.
+- **FR-037**: Nobody MUST be able to approve or decline their own request. **(AC-08)**
+- **FR-038**: A request still pending 48 hours after it was made, or at noon on its pickup
+  date, whichever comes first, MUST be declined automatically with the reason "not reviewed
+  in time", and the member and the coordinators MUST be notified. **(AC-09)**
+- **FR-039**: The Approvals page MUST list pending requests with the requesting member and
+  their history (number of loans, number of late returns).
+- **FR-040**: A change to an item's replacement value or to the threshold MUST NOT change
+  the standing of reservations that already exist.
+- **FR-041**: A high-value item MUST NOT be checked out as a walk-in; without an approved
+  reservation for that member the desk MUST block it and tell the volunteer to ask a
+  coordinator. **(AC-14)**
+
+**Checkout (F-05)**
+
+- **FR-045**: The desk MUST load a member by scanned or typed member number and show their
+  name, current loans and any suspension.
+- **FR-046**: Scanning an item for a member who has a reservation on it for today MUST
+  match that reservation; on confirmation the reservation becomes Picked up and the loan is
+  due on the reservation's return date. **(AC-11)**
+- **FR-047**: Scanning an unreserved item MUST create a walk-in loan on confirmation,
+  provided the item is free for its whole loan period (including the buffer before the next
+  reservation).
+- **FR-048**: Every kit part of an item MUST be ticked at checkout, except parts already
+  recorded as missing on the item, which are shown as missing and need no tick. Confirming
+  with any other part unticked MUST be blocked. **(AC-16)**
+- **FR-049**: Checkout MUST be blocked, with the reason, when the member is suspended, is
+  deactivated, or would exceed the 5-item limit.
+- **FR-050**: Checkout MUST be blocked, with the reason, when the item is Under repair,
+  Missing, Retired, already on loan, or reserved by someone else for an overlapping range.
+  **(AC-12)**
+- **FR-051**: Nobody MUST be able to check items out to themselves. **(AC-13)**
+- **FR-052**: Confirming a visit MUST be all-or-nothing: every item goes On loan or none
+  does. When two desks confirm the same item at once, exactly one MUST succeed and the
+  other MUST be told the item is already on loan. **(AC-15)** (DEC-010)
+- **FR-053**: Each loan MUST be due at closing time on its due date.
+- **FR-054**: The member MUST be emailed one receipt per visit listing the items and their
+  due dates. **(AC-11)**
+- **FR-055**: The checkout flow MUST be operable with scanner input alone: scan member,
+  scan items, Enter to confirm.
+- **FR-056**: The volunteer MUST be able to add a note per item at checkout and to remove
+  an item from the visit before confirming.
+
+**Returns (F-06)**
+
+- **FR-060**: The desk MUST load an open loan by scanned or typed asset tag and show the
+  borrower, the due date and the kit checklist.
+- **FR-061**: A return MUST record the parts that came back, a condition (Good / Worn /
+  Needs repair), optional notes, and up to 3 photos, and MUST close the loan.
+- **FR-062**: A complete return in Good or Worn condition MUST close the loan as Returned
+  and make the item available after the inspection buffer, or immediately when "inspected
+  now" is ticked. **(AC-17)**
+- **FR-063**: A return in Needs repair condition MUST put the item Under repair, flag (not
+  cancel) reservations on it within the next 14 days for coordinator review, and notify
+  coordinators. **(AC-18)**
+- **FR-064**: A return with parts missing MUST close the loan as Returned incomplete,
+  record the missing parts on the item, and notify coordinators. **(AC-19)**
+- **FR-065**: A return MUST be accepted whoever brings the item and whatever the borrower's
+  state (suspended, deactivated); the borrower stays the responsible member. **(AC-27)**
+- **FR-066**: A loan MUST have exactly one of the statuses On loan, Overdue, Returned,
+  Returned incomplete, Lost, and MUST show whether its return counted as late.
+
+**My loans, loan detail, account (F-07)**
+
+- **FR-070**: My loans MUST show three tabs: Current (open loans with due dates),
+  Reservations (reservations awaiting pickup) and History (closed loans, newest first).
+- **FR-071**: The loan page MUST show the item, dates, status, the notes from checkout, the
+  condition and notes from return, and the extend action when it is available.
+- **FR-072**: A member MUST see only their own loans and reservations; desk volunteers,
+  coordinators and admins can see anyone's.
+- **FR-073**: The Account page MUST show name, email, member number and suspension status
+  (with end date), and MUST let the member switch the "due tomorrow" reminder on or off —
+  and nothing else.
+
+**Extensions (F-08)**
+
+- **FR-075**: A borrower MUST be able to request an extension from 2 days before the due
+  date until the due date; earlier, it MUST NOT be offered. **(AC-20)**
+- **FR-076**: An extension MUST add the item's loan period again, capped so that the total
+  time out is at most 14 days. **(AC-21)**
+- **FR-077**: An extension MUST be approved automatically when no reservation overlaps the
+  extended range (including the inspection buffer) and the member is not suspended;
+  otherwise it MUST be refused with the reason shown. **(AC-21, AC-22)**
+- **FR-078**: A loan MUST be extendable at most once. **(AC-23)**
+- **FR-079**: A member MUST NOT be able to extend a high-value item or an overdue loan.
+- **FR-080**: A coordinator MUST be able to change the due date of an open loan by hand.
+
+**Overdue and suspension (F-09)**
+
+- **FR-082**: A loan not returned by closing time on its due date MUST become Overdue.
+  **(AC-24)**
+- **FR-083**: The member MUST be emailed a reminder 1 day before due, on the due date, and
+  on days 1, 3 and 7 after due; coordinators MUST be copied on the day-7 reminder. Each
+  reminder is sent once per loan and due date. **(AC-24)**
+- **FR-084**: A loan overdue for 30 days MUST become Lost automatically and its item
+  Missing; a coordinator MUST also be able to mark an open loan Lost earlier. The member
+  and coordinators MUST be notified. **(AC-28)**
+- **FR-085**: If a Lost item turns up, recording its return MUST make the loan Returned,
+  marked late.
+- **FR-086**: A loan returned more than the late grace (1 day) after its due date MUST
+  count as one late return.
+- **FR-087**: A third late return within a rolling 90 days MUST suspend the member for 30
+  days. **(AC-25)** A Lost loan MUST suspend the member until a coordinator lifts it.
+  **(AC-28)**
+- **FR-088**: A suspended member MUST still be able to browse and to return items, and MUST
+  NOT be able to reserve, check out or extend. **(AC-26, AC-27)**
+- **FR-089**: A coordinator MUST be able to lift a suspension early with a reason, and to
+  suspend a member manually with a reason and an end date. The Suspensions page MUST list
+  members suspended now with reason and end date. The member MUST be emailed when a
+  suspension starts and when it ends, however it starts or ends. **(AC-25)**
+
+**Settings (PRD Settings)**
+
+- **FR-090**: The admin MUST be able to read and change these settings, which start at
+  these defaults:
+
+  | Setting | Default |
+  |---|---|
+  | High-value threshold | $300 (A-01) |
+  | Default loan period | 7 days |
+  | Maximum total days out, including extension | 14 |
+  | Reservation horizon | 21 days |
+  | Inspection buffer | 1 day |
+  | Items per member | 5 |
+  | High-value items per member | 1 |
+  | Late grace | 1 day |
+  | Late returns before suspension | 3 in 90 days |
+  | Suspension length | 30 days |
+  | Days overdue before Lost | 30 |
+  | Opening days and hours | Tue–Fri 12:00–20:00, Sat 10:00–17:00; closed Sun and Mon |
+  | Closed dates | none |
+
+- **FR-091**: Wherever this specification states one of those numbers, the current setting
+  applies. A changed setting MUST govern what happens after the change and MUST NOT rewrite
+  the dates of existing reservations and loans.
+- **FR-092**: Invalid settings MUST be refused with a reason.
+
+**Catalog management (F-11)**
+
+- **FR-095**: Coordinators MUST be able to add and edit items with every field of FR-010,
+  including kit contents (and marking a part missing or found) and photos, with each field
+  rule enforced and a reason given on refusal.
+- **FR-096**: Coordinators MUST be able to retire an item, except one with an open loan or
+  an active reservation, which MUST be rejected. **(AC-31)**
+- **FR-097**: Coordinators MUST be able to list all items in every status, search them by
+  asset tag, name, tags and description, and filter by status and category.
+- **FR-098**: Coordinators MUST be able to manage a category tree of exactly two levels:
+  add, rename, and remove a category nothing uses. Items belong to leaf categories.
+- **FR-099**: Coordinators MUST be able to open a printable barcode label for an item's
+  asset tag.
+
+**Members, roles and import (F-12)**
+
+- **FR-100**: The admin MUST be able to upload a CSV with the columns member_number,
+  first_name, last_name, email, status (active / inactive), of at most 2 MB and 5,000 rows.
+- **FR-101**: The import MUST first show a preview — to create, to update, to deactivate,
+  rows with errors — and MUST change nothing until the admin confirms. A preview can be
+  confirmed once.
+- **FR-102**: On confirmation: a new member number MUST create an account and send an
+  invitation; an existing member number MUST update name and email, with a confirmation
+  sent to the new address when the email changes; status inactive MUST deactivate the
+  account; and, when "full sync" is ticked, every member missing from the file MUST be
+  deactivated.
+- **FR-103**: Rows with invalid or duplicate emails MUST be rejected individually, listed
+  with line number and reason, while the rest of the file imports. **(AC-29)**
+- **FR-104**: Deactivation MUST leave the member's open loans in place and tracked exactly
+  as before (due dates, reminders, overdue list, Lost rule). **(AC-30)**
+- **FR-105**: An import MUST never deactivate the admin who runs it (DEC-004).
+- **FR-106**: The admin MUST be able to list and search members and assign each exactly one
+  role.
+- **FR-107**: Desk volunteers, coordinators and admins MUST be able to look a member up by
+  name, email or member number and see their current loans and suspension status.
+- **FR-108**: A desk volunteer MUST see a member's name, member number and loans but never
+  their email address, on any page or in any answer the app gives them. **(AC-33)**
+
+**Desk home**
+
+- **FR-110**: Desk home MUST show a scan field, today's pickups, today's due returns and
+  the overdue list (including loans of deactivated members). A scanned member number MUST
+  open checkout for that member; a scanned asset tag of an item on loan MUST open its
+  return.
+
+**Notifications**
+
+- **FR-115**: All notifications MUST be email, sent for exactly these events to these
+  recipients:
+
+  | Event | To |
+  |---|---|
+  | Invitation | New member |
+  | Password reset link | The member who asked |
+  | Email changed by import | The member's new address |
+  | Reservation confirmed / declined / auto-cancelled | Member |
+  | Approval needed | Coordinators |
+  | Approval timed out | Member and coordinators |
+  | Checkout receipt | Member |
+  | Due tomorrow, due today, overdue day 1 / 3 / 7 | Member (coordinators copied from day 7) |
+  | Returned incomplete, Needs repair | Coordinators |
+  | Suspension started / ended | Member |
+  | Loan marked Lost | Member and coordinators |
+
+- **FR-116**: A member MUST be able to turn off the "due tomorrow" reminder and no other
+  notification.
+- **FR-117**: In development and test setups no real email is sent; every email MUST be
+  recorded, one entry per recipient, where it can be read back (DEC-005).
+
+**Time (DEC-007, DEC-008)**
+
+- **FR-120**: All dates and times MUST be shown and judged in the workshop's local time
+  zone.
+- **FR-121**: Whatever follows from time having passed — a missed pickup, an undecided
+  approval request, a loan past its due time or 30 days overdue, a suspension reaching its
+  end, and everything the rules attach to those, including their emails — MUST already be
+  in effect whenever anyone sees or acts on the record. No page or answer may show a state
+  the clock has made stale.
+- **FR-122**: Outside production it MUST be possible to move one loan or one reservation a
+  whole number of days (1–400) into the past, so that time-dependent rules can be
+  demonstrated without waiting (DEC-008). These facilities MUST NOT exist in production.
+
+**Permissions**
+
+- **FR-125**: The system MUST enforce the PRD's permissions table for every page and every
+  action, on the service side as well as in what pages show:
+
+  | Action | Member | Desk volunteer | Coordinator | Admin |
+  |---|---|---|---|---|
+  | Browse catalog, reserve, extend own loans | ✓ | ✓ | ✓ | ✓ |
+  | Check out and return items for others | | ✓ | ✓ | ✓ |
+  | Look up members and their loans | | ✓ | ✓ | ✓ |
+  | Approve high-value reservations | | | ✓ | ✓ |
+  | Change a due date manually | | | ✓ | ✓ |
+  | Manage items, categories, maintenance | | | ✓ | ✓ |
+  | Run stock counts | | ✓ | ✓ | ✓ |
+  | Manage suspensions | | | ✓ | ✓ |
+  | Reports and audit log | | | ✓ | ✓ |
+  | Member import, roles, settings | | | | ✓ |
+
+**Stock count (F-13, second delivery)**
+
+- **FR-130**: A stock-count session MUST be startable for the whole inventory, one
+  category, or one shelf prefix; only one session may be open at a time.
+- **FR-131**: Each scan in an open session MUST mark the item Seen with the scanner's name
+  and the time; unknown tags MUST be recorded. Items on loan MUST be excluded from the
+  expected list.
+- **FR-132**: Closing a session MUST produce four lists: expected-but-not-seen,
+  seen-but-expected-elsewhere, seen-but-status-says-on-loan, and unknown tags. Closing MUST
+  change no item. **(AC-32)**
+- **FR-133**: A coordinator MUST be able to resolve each line by marking the item Missing,
+  correcting its shelf, or recording the return; nothing is resolved automatically.
+  **(AC-32)**
+
+**Maintenance (F-14, second delivery)**
+
+- **FR-135**: A coordinator MUST be able to move an item to Under repair with a note;
+  reservations on it within the next 14 days MUST be flagged for review, not cancelled.
+- **FR-136**: The system MUST keep a repair log per item: date, who, what was done,
+  optional cost, parts replaced.
+- **FR-137**: Returning an item to service MUST set its condition and make it available.
+- **FR-138**: The Maintenance page MUST list items under repair with their repair logs.
+
+**Reports (F-15, second delivery)**
+
+- **FR-140**: Coordinators MUST be able to see: utilization per item and per category;
+  overdue rate by month; the top 20 most-borrowed items; items not borrowed in the last 12
+  months; and the no-show rate for reservations.
+- **FR-141**: Every report table MUST be exportable as CSV.
+
+**Audit log (F-16, second delivery)**
+
+- **FR-145**: The system MUST record actor, time, action and target for: checkout, return,
+  extension, due-date change, approval decisions, suspension changes, item create / edit /
+  retire, status changes, imports, and settings changes.
+- **FR-146**: The audit log MUST be read-only, filterable, visible to coordinators and
+  admins, and kept for 3 years.
+
+**Qualities (PRD Non-functional)**
+
+- **FR-150**: The app MUST be usable on phones (members) and on a laptop (desk and
+  management), on the current and previous major versions of Chrome, Safari, Firefox and
+  Edge.
+- **FR-151**: Member names and emails are personal data: no export containing them MUST be
+  available to anyone but the admin.
+- **FR-152**: A member's personal data MUST be deleted 24 months after deactivation, unless
+  one of their loans is still open. (A-06)
+- **FR-153**: The workshop's data MUST be backed up daily. (A-40)
+- **FR-154**: A fresh installation MUST start with one admin account, no members,
+  categories or items, and the default settings (DEC-004).
+
+**Conformance to the given contracts**
+
+- **FR-160**: Every page in `UI_CONTRACT.md` MUST exist at its route with every listed
+  anchor; every operation in `_contracts/api-routes.json` MUST exist with its listed access
+  level, fields and refusal codes. Nothing listed is renamed, dropped or given another
+  meaning.
+- **FR-161**: Every refusal MUST carry a stable reason code and a human-readable message
+  (DEC-009), and pages MUST show the person why an action was refused.
+
+### Page coverage
+
+Every PRD page, the route `UI_CONTRACT.md` gives it, who may open it, and where it is
+specified.
+
+| PRD page | Route | For | Stories |
+|---|---|---|---|
+| Sign in / set password | `/sign-in`, `/forgot-password`, `/set-password` | Everyone | US1 |
+| Catalog | `/` | Signed-in | US2 |
+| Item detail | `/items/:itemId` | Signed-in | US2 |
+| Reserve | `/items/:itemId/reserve` | Signed-in | US3, US4 |
+| My loans | `/my-loans` | Signed-in | US7, US3 |
+| Loan detail | `/loans/:loanId` | Borrower; desk and above | US7 |
+| Account | `/account` | Signed-in | US7, US8 |
+| Desk home | `/desk` | Desk and above | US9 |
+| Checkout | `/desk/checkout` | Desk and above | US5 |
+| Return | `/desk/return` | Desk and above | US6 |
+| Member lookup | `/desk/members` | Desk and above | US9 |
+| Approvals | `/manage/approvals` | Coordinator, admin | US4 |
+| Items | `/manage/items` | Coordinator, admin | US10 |
+| Item editor | `/manage/items/new`, `/manage/items/:itemId/edit` | Coordinator, admin | US10 |
+| Categories and tags | `/manage/categories` | Coordinator, admin | US10 |
+| Suspensions | `/manage/suspensions` | Coordinator, admin | US8 |
+| Members | `/manage/members` | Admin | US11 |
+| Settings | `/manage/settings` | Admin | US12 |
+| Stock count | `/stock-count` | Desk and above (A-03) | US13 |
+| Maintenance | `/manage/maintenance` | Coordinator, admin | US14 |
+| Reports | `/manage/reports` | Coordinator, admin | US15 |
+| Audit log | `/manage/audit-log` | Coordinator, admin | US16 |
+
+### Acceptance criteria coverage
+
+| AC | Story / scenario | Requirement |
+|---|---|---|
+| AC-01 | US1 / 2 | FR-002 |
+| AC-02 | US3 / 1 | FR-020, FR-022 |
+| AC-03 | US3 / 2 | FR-020 |
+| AC-04 | US3 / 3 | FR-021 |
+| AC-05 | US3 / 5 | FR-023 |
+| AC-06 | US3 / 6 | FR-024 |
+| AC-07 | US4 / 1 | FR-035 |
+| AC-08 | US4 / 5 | FR-037 |
+| AC-09 | US4 / 6 | FR-038 |
+| AC-10 | US3 / 10 | FR-028 |
+| AC-11 | US5 / 2 | FR-046, FR-054 |
+| AC-12 | US5 / 4 | FR-050 |
+| AC-13 | US5 / 5 | FR-051 |
+| AC-14 | US4 / 10 | FR-041 |
+| AC-15 | US5 / 7 | FR-052 |
+| AC-16 | US5 / 8 | FR-048 |
+| AC-17 | US6 / 2 | FR-062 |
+| AC-18 | US6 / 4 | FR-063 |
+| AC-19 | US6 / 5 | FR-064 |
+| AC-20 | US7 / 4 | FR-075 |
+| AC-21 | US7 / 5 | FR-076, FR-077 |
+| AC-22 | US7 / 6 | FR-077 |
+| AC-23 | US7 / 7 | FR-078 |
+| AC-24 | US8 / 1 | FR-082, FR-083 |
+| AC-25 | US8 / 4 | FR-087, FR-089 |
+| AC-26 | US3 / 7 | FR-025, FR-088 |
+| AC-27 | US6 / 6 | FR-065, FR-088 |
+| AC-28 | US8 / 7 | FR-084, FR-087 |
+| AC-29 | US11 / 5 | FR-103 |
+| AC-30 | US11 / 7 | FR-104 |
+| AC-31 | US10 / 6 | FR-096 |
+| AC-32 | US13 / 4 | FR-132, FR-133 |
+| AC-33 | US9 / 3 | FR-108 |
+| AC-34 | US1 / 10 | FR-006 |
+
+### Key Entities
+
+- **Member**: a person with an account. Member number, first and last name, email, exactly
+  one role (member, desk volunteer, coordinator, admin), active or deactivated, an optional
+  current suspension, and the "due tomorrow" reminder preference.
+- **Suspension**: a period in which a member cannot reserve, check out or extend. Reason,
+  start day, end day or none (until lifted).
+- **Category**: a node in a two-level tree. Items belong to leaf categories.
+- **Item**: one physical, lendable thing with its own asset tag (see FR-010). Has kit
+  contents, photos, a condition, a status, and is high-value or not depending on the
+  threshold.
+- **Kit part**: a named part of an item with a quantity, that must go out and come back
+  with it; may be recorded as missing.
+- **Catalog group**: the items sharing a name and category, as members see them: total,
+  number available.
+- **Reservation**: a member's hold on one item from a pickup date to a return date. Status;
+  whether it was high-value when made; purpose note; decline reason; whether it is flagged
+  for coordinator review.
+- **Loan**: one item out with one responsible member. Checkout time, due date and time,
+  return time, status, whether it was extended, whether its return counted as late,
+  checkout notes, return condition and notes, parts missing at return, return photos. May
+  come from a reservation or be a walk-in.
+- **Settings**: the workshop's rules and opening calendar (FR-090).
+- **Member import**: one uploaded file with its preview (create / update / deactivate /
+  errors) and whether it has been confirmed.
+- **Email**: one message to one recipient, of one of the notification types, about a
+  reservation or one or more loans where that applies.
+- **Stock-count session** *(second delivery)*: a scope, open or closed, the scans made in
+  it (tag, who, when), and the discrepancy report.
+- **Repair log entry** *(second delivery)*: date, who, what was done, cost, parts replaced,
+  for one item.
+- **Audit entry** *(second delivery)*: actor, time, action, target.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Within two months of launch, 90% of checkouts are recorded in the app, and
+  the paper binder is retired after month two.
+- **SC-002**: The overdue rate (loans returned late ÷ loans returned) is below 10%, down
+  from an estimated 25–30%.
+- **SC-003**: Zero high-value items leave the building without an approved reservation.
+- **SC-004**: Two people complete a stock count of the whole inventory (about 650 items)
+  in one day.
+- **SC-005**: A member finds out whether an item is available, and reserves it, from their
+  phone without visiting the workshop; a catalog search over 1,000 items shows results in
+  under 1 second.
+- **SC-006**: A desk volunteer completes a checkout using only the barcode scanner: scan
+  member, scan items, Enter.
+- **SC-007**: No item is ever on loan to, or reserved for, two people for the same days,
+  including when two desks act at the same moment.
+- **SC-008**: Reminder emails for every due and overdue loan go out on schedule with no
+  staff action.
+- **SC-009**: For every returned loan, staff can tell who had the item, when, and in what
+  condition it went out and came back.
+- **SC-010**: No desk volunteer can obtain a member's email address through the app, and no
+  one but the admin can export member names or emails.
+- **SC-011**: Each of the 34 acceptance criteria (AC-01 to AC-34) is demonstrated by at
+  least one repeatable check that names it, including the criteria that depend on days or
+  weeks passing, without waiting for real time.
+- **SC-012**: A person with a clean copy of the project has the whole app running locally,
+  signed in as the first admin, with one install step and one start step and nothing
+  filled in by hand.
+
+## Assumptions
+
+Each entry records a choice made where the given documents are silent, tentative or in
+conflict. Entries marked **(confirm)** are the ones most worth the workshop's confirmation;
+`/speckit-clarify` may revisit them.
+
+**Contradictions inside the PRD (acceptance criteria outrank prose)**
+
+- **A-01** — *High-value threshold default.* The prose says "default $500", the Settings
+  table says "$300", and AC-07 sends a $450 camera to approval. AC-07 can only hold with
+  the Settings table's figure, so the default is **$300**.
+- **A-02** — *No-shows and suspension.* The prose says three no-shows in 60 days count like
+  a late return "(to be confirmed with the member council)", and Open Question 1 asks the
+  same. It is not confirmed and has no setting, so no-shows are recorded and reported
+  (no-show rate) but have **no effect on suspension**. **(confirm)**
+- **A-03** — *Who runs a stock count.* The roles table and the stock-count prose name the
+  coordinator; the permissions table also ticks the desk volunteer, and the page's route is
+  outside the management area. The permissions table is followed: desk volunteers,
+  coordinators and admins may start a session, scan and close it. Resolving a line needs
+  whatever permission that action needs anyway (marking Missing and fixing a shelf:
+  coordinator; recording a return: desk). **(confirm)**
+- **A-04** — *Email templates.* The Pages table lists "email templates" under Settings, but
+  the Settings table and both contracts have nothing for them. Email wording is fixed in
+  v1; templates are not editable.
+
+**Things the PRD marks as open or to be confirmed**
+
+- **A-05** — *What a "desk session" is (AC-34).* The PRD does not say how the app knows it
+  is on the desk laptop. Assumed: the session of anyone who can work the desk (desk
+  volunteer, coordinator, admin) ends after 30 minutes without activity, on any device; a
+  session of a person with the Member role lasts 14 days from sign-in. This errs on the
+  shorter side for staff phones. **(confirm)**
+- **A-06** — *Retention after deactivation.* "24 months … (retention period to be
+  confirmed)", Open Question 4. The stated 24 months is used. "Deleted" is taken to mean
+  the member's name and email are erased; their loan history and audit entries remain
+  without them. A member with an open loan is not erased. **(confirm)**
+- **A-07** — *Seeing who has an item* (Open Question 2): the stated default, no.
+- **A-08** — *Member satisfaction* (Open Question 3): no measurement is built and no
+  success criterion depends on it.
+- **A-09** — *Not handled in v1, per the PRD*: a responsible adult for under-18s (Open
+  Question 5); skipping the inspection buffer per category (Open Question 6) — the buffer
+  is one workshop-wide setting. *Label printer* (Open Question 7): the label is an ordinary
+  printable page showing the asset tag as a barcode and text; no printer model or label
+  size is targeted.
+
+**Dates, hours and time**
+
+- **A-10** — A pickup date of today is accepted only until closing time today; after that
+  today counts as past, because the reservation would lapse as a no-show the moment it was
+  made.
+- **A-11** — The inspection buffer is counted in calendar days after the return day: with a
+  1-day buffer, an item returned (or due back) on day D can next be picked up on D + 2.
+  "Inspected now" removes the buffer for that return.
+- **A-12** — "More than 1 day after its due date" is counted in calendar days: a return on
+  the due date or the next day is on time; from the second day after, it is late.
+- **A-13** — "2 days before the due date" is counted in calendar days: the extension window
+  opens at the start of the day two days before the due date and closes at closing time on
+  the due date, when the loan becomes Overdue.
+- **A-14** — A high-value request whose deadline (noon on the pickup date) has already
+  passed when it is made is accepted and then declined at once as "not reviewed in time",
+  by plain application of the rule; no extra refusal is invented. **(confirm)**
+- **A-15** — A suspension's end day is the first day the member can borrow again: a 30-day
+  suspension starting on day D has end day D + 30.
+- **A-16** — Reminders are judged by calendar day against the loan's current due date; if a
+  due date moves (extension, manual change), the reminders follow the new date. The time
+  of day they go out is not specified and is not relied upon.
+- **A-17** — A walk-in's due date is today + the loan period, moved to the next open day
+  like a reservation's return date. An extended due date is moved to the next open day
+  too, unless that would pass the maximum total days out, in which case it is the last
+  open day within the cap. Total days out is counted from the checkout day to the due day.
+- **A-18** — When the cap leaves no later due date to move to, extension is not offered.
+
+**Item status and availability**
+
+- **A-19** — *Status shown for an item.* Under repair, Missing and Retired are set
+  explicitly. Otherwise: On loan while it has an open loan; Reserved while it has at least
+  one reservation awaiting pickup (Pending approval or Confirmed); Available otherwise. The
+  catalog's "available" count is the number of a group's items whose status is Available;
+  its total counts every item that is not retired. A Reserved item can still go out as a
+  walk-in when the whole loan fits before the reservation (the PRD's "free for its whole
+  loan period"). **(confirm)**
+- **A-20** — *Status during the inspection buffer.* The PRD says the item becomes Available
+  only after the buffer but names no status for the wait, and the status list is fixed.
+  During the buffer the item shows as Reserved (held), cannot be reserved for those days or
+  checked out, and its next available date is the day the buffer ends. **(confirm)**
+- **A-21** — *Item after an incomplete return.* The PRD does not say what becomes of the
+  item. Its status follows the condition chosen, exactly as for a complete return (Needs
+  repair → Under repair; otherwise available after the buffer), with the missing parts
+  recorded on it — which is what later allows checkout without them. **(confirm)**
+- **A-22** — Items that are Under repair or Missing cannot be newly reserved; reservations
+  that already exist are kept (and flagged, per the PRD). "Next available date" is the
+  first open day on which the item could be picked up, or none when that is unknown.
+- **A-24** — "Leaf category" means a category with no subcategories. A subcategory cannot
+  be added under a category that already holds items. A top-level category chosen as a
+  catalog filter includes its subcategories.
+- **A-25** — A reservation flagged for review stays flagged until its item returns to
+  service or the reservation ends. The PRD gives coordinators no action on a flagged
+  reservation beyond reviewing it and contacting the member; if the item is not back by the
+  pickup date the reservation lapses like any other. **(confirm)**
+- **A-26** — Free tags are entered on the item; there is no separate tag-management
+  screen. "Categories and tags" manages the category tree.
+
+**Limits and standing**
+
+- **A-27** — "Reserved or on loan" counts reservations that are Pending approval or
+  Confirmed plus loans that are On loan or Overdue. Lost loans are closed and do not count.
+- **A-28** — Whether a reservation, and the loan made from it, counts as high-value (for
+  the one-item limit and for the ban on member extensions) is fixed when the reservation is
+  made; for a walk-in loan it is fixed at checkout.
+
+**Desk**
+
+- **A-23** — Only the PRD's two self-service bars are enforced: nobody checks out to
+  themselves or decides their own approval. Staff may record the return of their own loan.
+- **A-29** — A reservation is matched at the desk on its pickup date, to the reserving
+  member and the reserved item. Picking up before the pickup date is not a v1 feature.
+- **A-32** — "A coordinator records the return" of a Lost item is done through the ordinary
+  return flow, which the permissions table opens to the desk; anyone who may record returns
+  may record this one.
+- **A-34** — The member photo mentioned in the checkout steps "(if any)" has no source (the
+  import has no photo column), so no member photo is shown in v1.
+- **A-35** — Return photos have the same 5 MB limit as item photos. Photos are common image
+  formats.
+- **A-36** — A manually set due date must be an open day, today or later; it is the
+  coordinator's override and is not limited by the 14-day cap.
+- **A-37** — For a desk volunteer, the email search term of member lookup matches only a
+  complete email address, so that typing fragments cannot be used to work out addresses the
+  volunteer may not see (AC-33). Coordinators and admins get partial matches.
+
+**Lateness and suspension**
+
+- **A-38** — Each time a late return is recorded, the member is suspended if they then have
+  3 or more late returns in the last 90 days and are not already suspended. A Lost loan
+  makes any existing suspension open-ended. Finding a Lost item does not lift the
+  suspension; a coordinator does.
+- **A-39** — "Coordinators" as email recipients means every active coordinator and admin.
+  Reminders keep going to deactivated members who still hold items.
+
+**Import and accounts**
+
+- **A-30** — A row with status active for a deactivated member reactivates the account;
+  every valid active row for an existing member number counts as an update.
+- **A-31** — A row with status inactive for an unknown member number is skipped: nothing is
+  created. New accounts get the Member role.
+- **A-33** — Deactivation does not cancel the member's reservations; they cannot be picked
+  up and lapse at closing time on the pickup date.
+- **A-41** — "Duplicate email" means an email shared with another row of the file or with a
+  different existing member; every row sharing it is rejected, since the file cannot say
+  which is right. Rows with a missing member number or name, an unknown status, or a member
+  number repeated in the file are rejected the same way.
+- **A-42** — On an email change the address is updated when the import is confirmed; the
+  "confirmation" email tells the member at the new address and carries a link back to the
+  app. Nothing has to be clicked for the change to hold (neither contract has a
+  confirm-email step).
+- **A-43** — "Five failed attempts" means five in a row; a successful sign-in resets the
+  count. The number of admins is not constrained by the app.
+- **A-44** — The Reservations tab of My loans lists reservations awaiting pickup (Pending
+  approval, Confirmed), following the contract's wording. A declined, cancelled or lapsed
+  reservation leaves the tab; the member learns of a decline, and its reason, from the
+  email.
+
+**Second delivery (PRD P1)**
+
+- **A-45** — Stock count: the expected list is every in-scope item that is not on loan and
+  not retired. "Shelf prefix" matches items whose shelf location starts with it.
+- **A-46** — The API contract names no operation for marking an item Missing outside a Lost
+  loan, nor for bringing a found Missing item back; the plan adds what FR-133 needs without
+  altering anything the contract lists. A Missing item that turns up without an open Lost
+  loan is brought back with the return-to-service action. **(confirm)**
+- **A-47** — An item on loan cannot be moved to Under repair until it is returned.
+- **A-48** — Utilization's "days available" are the days of the chosen period on which the
+  item was in the lending inventory (not retired, missing or under repair). Reports default
+  to the last 12 months. Report tables contain no member names or emails, so coordinators
+  may export them; any export that would contain them is for the admin only.
+- **A-49** — "Kept for 3 years" is a minimum: audit entries are not removed earlier.
+
+**Environment**
+
+- **A-40** — The daily backup is a copy of the workshop's data from which it can be
+  restored to a state at most one day old. DESIGN.md allows no background scheduler beyond
+  reminder emails, so how the copy is triggered is left to the plan, within DEC-001 and
+  DEC-007.
+- **A-50** — The app is used with a working internet connection; the desk scanner types
+  into the focused field and ends each scan with Enter. All organizations and people in the
+  PRD are fictional, and no real member data is needed to build or test.
+- **A-51** — Rollout activities in the PRD (labelling items, running alongside the binder,
+  retiring it) are the workshop's operations, not software deliverables.
+
+```

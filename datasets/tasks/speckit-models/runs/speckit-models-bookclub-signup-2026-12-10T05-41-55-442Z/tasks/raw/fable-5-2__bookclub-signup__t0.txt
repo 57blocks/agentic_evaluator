@@ -1,0 +1,467 @@
+```file:specs/001-app/tasks.md
+---
+
+description: "Task list for Pagegather — Book Club Event Sign-up"
+---
+
+# Tasks: Pagegather — Book Club Event Sign-up
+
+**Input**: Design documents from `/specs/001-app/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, quickstart.md, contracts/ui.md. The API contract is `_contracts/api-routes.json` and the UI contract is `UI_CONTRACT.md` (both immutable, Constitution III). `plan.md` mentions `contracts/api.md`, which does not exist in the feature directory; tasks therefore cite `_contracts/api-routes.json` directly.
+
+**Tests**: REQUIRED. Constitution IV and the task-generation input ask for a test task for every acceptance criterion. Each of AC-1 … AC-19 has its own test task (see "Acceptance Criteria → Test Task" at the end); the remaining acceptance scenarios of each story are covered by one further test task per story and by page tests. Tests are written first and must fail before the implementation tasks of the same story.
+
+**Organization**: Tasks are grouped by user story (spec.md US1 … US11) in priority order.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependency on an incomplete task)
+- **[Story]**: User story the task belongs to (US1 … US11)
+- Every task ends by naming what it implements or serves: `Endpoint:` (method and path from `_contracts/api-routes.json`) and/or `Page:` (route from `UI_CONTRACT.md`)
+- Field constraints are not restated; they are cited as `data-model.md` `entity.field` and that document is the source of truth
+- Error codes and response shapes are those of the named endpoint in `_contracts/api-routes.json`; anchors are those of the named page in `UI_CONTRACT.md`
+
+## Path Conventions
+
+Web application with npm workspaces: `server/src/`, `server/tests/`, `client/src/`, `client/tests/`, root `package.json` (plan.md "Project Structure").
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Workspaces, tooling and configuration
+
+- [ ] T001 Create root `package.json` (npm workspaces `client`, `server`; scripts `dev` via concurrently, `db:fresh`, `test`) and `.gitignore` (node_modules, `server/data/`, `.env`) per DEC-002. Endpoint: all `/api/*`. Page: all routes
+- [ ] T002 [P] Create `server/package.json`, `server/tsconfig.json` and `server/vitest.config.ts` with Express, better-sqlite3, zod, cookie-parser, tsx, Vitest, Supertest (plan.md Technical Context). Endpoint: all `/api/*`
+- [ ] T003 [P] Create `client/package.json`, `client/tsconfig.json`, `client/index.html`, `client/vite.config.ts` (dev proxy `/api` → `http://localhost:3001`, Vitest jsdom config, exposes `CLUB_TIME_ZONE` to the client build) and `client/tests/setup.ts` (Testing Library matchers). Page: all routes
+- [ ] T004 [P] Create `.env.example` (working local values for `APP_URL`, `PORT`, `CLUB_TIME_ZONE`, `SEED_ORGANIZER_EMAIL`, `DB_PATH`, `NODE_ENV`) and `server/src/config.ts` that reads them with defaults (DEC-002, DEC-004, DEC-007). Endpoint: all `/api/*`
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Database, app skeleton, shared services and test helpers that every story needs
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+- [ ] T005 Create `server/src/db/schema.sql` with tables `members`, `login_tokens`, `sessions`, `meetings`, `signups`, `outbox`, encoding as column constraints/indexes the canonical definitions of `data-model.md` `members.email`, `members.display_name`, `members.role`, `members.active`, `members.notify_new_meetings`, `login_tokens.token_hash`, `login_tokens.expires_at`, `login_tokens.used_at`, `sessions.expires_at`, `meetings.book_title`, `meetings.author`, `meetings.starts_at`, `meetings.duration_minutes`, `meetings.address`, `meetings.capacity`, `meetings.host_id`, `meetings.host_note`, `meetings.signup_opens_at`, `meetings.signup_closes_at`, `meetings.state`, `signups.meeting_id`/`signups.member_id` (uniqueness), `signups.state`, `signups.seq`, `signups.late`, `signups.attended`, `signups.promoted_at`, `outbox.type`. Endpoint: all `/api/*`
+- [ ] T006 Create `server/src/db/connection.ts` (`openDb(path | ':memory:')` with better-sqlite3, applies `schema.sql`, foreign keys on). Endpoint: all `/api/*`
+- [ ] T007 [P] Create `server/src/lib/clock.ts` (injectable `Clock` with `now()`, system and fake implementations, R4) and `server/src/lib/ids.ts` (UUID ids). Endpoint: all `/api/*`
+- [ ] T008 [P] Create `server/src/lib/errors.ts` (`AppError(status, code, message)`) and `server/src/middleware/errorHandler.ts` producing the DEC-008 body and statuses, mapping zod failures to the endpoint's 400 code (R3). Endpoint: all `/api/*`
+- [ ] T009 [P] Create `server/src/lib/overlap.ts` implementing the overlap rule of research.md R6 (back-to-back does not overlap). Endpoint: `POST /api/meetings/:meetingId/signup`, `POST /api/meetings/:meetingId/waitlist`
+- [ ] T010 Create `server/src/db/seed.ts` (first organizer per DEC-004, only when `members` is empty) and `server/src/db/fresh.ts` (delete file, create tables, seed) wired to root `npm run db:fresh`. Endpoint: `POST /api/auth/request-link` (seed organizer can sign in)
+- [ ] T011 [P] Create `server/src/services/mail.ts` with `send(type, to, { meetingId?, memberId?, link? })` inserting an `outbox` row; `type` restricted to `data-model.md` `outbox.type`. Endpoint: `GET /api/dev/outbox`
+- [ ] T012 Create `server/src/middleware/session.ts` (resolves the HTTP-only session cookie to an active member; expired sessions and inactive members are ignored, per `data-model.md` `sessions.expires_at` and `members.active`), `server/src/middleware/requireMember.ts` (401) and `server/src/middleware/requireOrganizer.ts` (403 `organizer_only`, per `data-model.md` `members.role`). Endpoint: every `auth: member` and `auth: organizer` endpoint
+- [ ] T013 Create `server/src/app.ts` (`createApp(db, clock)`: JSON body, cookie-parser, session middleware, mounts one router file per group under `/api` — `server/src/routes/auth.ts`, `me.ts`, `meetings.ts`, `signup.ts`, `waitlist.ts`, `attendees.ts`, `members.ts`, `calendar.ts`, `dev.ts`, each created as an empty router — then the error handler) and `server/src/index.ts` (opens the DB, seeds when empty, listens on `PORT`). Endpoint: all `/api/*`
+- [ ] T014 Write `server/tests/helpers.ts`: `makeApp()` (temporary DB + fake clock + `createApp`), `seedMember`, `seedMeeting`, `seedSignup` (direct inserts), `agentFor(member)` (Supertest agent carrying a session cookie), `outbox(to?)`, `advance(clock, duration)`. Endpoint: all `/api/*` (test support)
+- [ ] T015 Write the test for the dev outbox in `server/tests/dev-outbox.test.ts` (oldest first, `?to=` filter, route absent when `NODE_ENV=production`), then implement it in `server/src/routes/dev.ts`. Endpoint: `GET /api/dev/outbox`
+- [ ] T016 Create seat primitives in `server/src/services/seats.ts`: `countGoing`, `hasOverlappingGoing` (uses `lib/overlap.ts`), `addGoing`, `freeSeat` and a `promoteWaitlist(meetingId)` placeholder that promotes nobody (filled in T059); every mutator runs inside one `BEGIN IMMEDIATE` transaction and enforces the seat invariants of `data-model.md` (`signups.state`, `signups.seq`, `meetings.capacity`) per DEC-009. Endpoint: `POST`/`DELETE /api/meetings/:meetingId/signup`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/attendees`
+- [ ] T017 [P] Create `client/src/api/types.ts` (`Member`, `MeetingSummary`, `MeetingDetail`, `MeetingInput`, error shape, copied from the notes of `_contracts/api-routes.json`) and `client/src/api/client.ts` (same-origin fetch wrapper with credentials that throws `{ code, message }` on a DEC-008 error). Endpoint: all `/api/*`
+- [ ] T018 [P] Create `client/src/lib/time.ts`: format UTC ISO strings in `CLUB_TIME_ZONE` and convert `datetime-local` values (interpreted in the club zone) to UTC ISO and back (R4, FR-073). Page: `/`, `/meetings/:meetingId`, `/my-meetings`, `/meetings/new`, `/meetings/:meetingId/edit`
+- [ ] T019 [P] Create `client/src/components/Nav.tsx` (`nav-my-meetings-link`, `nav-profile-link`, `nav-members-link` for organizers only, plus an extra `nav-sign-out-button` calling `POST /api/auth/logout`) and `client/src/components/Forbidden.tsx` (`forbidden`). Page: every signed-in page; `/members`, `/meetings/new`, `/meetings/:meetingId/edit`, `/meetings/:meetingId/attendees` (forbidden notice). Endpoint: `POST /api/auth/logout`
+- [ ] T020 Create `client/src/main.tsx`, `client/src/App.tsx` (auth context loaded from `GET /api/me`; route guard sending signed-out visitors to `/sign-in` from every route except `/sign-in` and `/auth/verify`; `Nav` on signed-in pages; all ten routes of `UI_CONTRACT.md`) and placeholder components `SignIn.tsx`, `Verify.tsx`, `Meetings.tsx`, `MeetingDetail.tsx`, `MyMeetings.tsx`, `MeetingForm.tsx`, `Attendees.tsx`, `Members.tsx`, `Profile.tsx` in `client/src/pages/` so later stories edit only their own page file. Page: all routes. Endpoint: `GET /api/me`
+- [ ] T021 [P] Write `client/tests/helpers.tsx`: `renderApp(route, { me, handlers })` rendering `App` in a memory router with a mocked `fetch` keyed by method + `/api` path. Page: all routes (test support)
+
+**Checkpoint**: `npm run db:fresh` and `npm run dev` start an empty app; user stories can begin
+
+---
+
+## Phase 3: User Story 1 - Sign in with an emailed one-time link (Priority: P1) 🎯 MVP
+
+**Goal**: An invited, active member signs in through a one-time emailed link and holds a 60-day session; nobody else gets in.
+
+**Independent Test**: The seed organizer requests a link, the link is read from `GET /api/dev/outbox`, opened at `/auth/verify`, and the visitor lands on `/` signed in.
+
+### Tests for User Story 1 ⚠️ write first, must fail
+
+- [ ] T022 [US1] Test **AC-1** in `server/tests/auth.test.ts`: an uninvited email gets `{ ok: true }`, no `outbox` row and no `login_tokens` row; the response is identical to that for an invited email. Endpoint: `POST /api/auth/request-link`
+- [ ] T023 [US1] Test **AC-2** in `server/tests/auth.test.ts`: a link opened 20 minutes after issue (fake clock) answers 400 `invalid_token`, and a new link can then be requested and used. Endpoint: `POST /api/auth/verify`, `POST /api/auth/request-link`
+- [ ] T024 [US1] Test US1 scenarios 3–7 in `server/tests/auth.test.ts`: valid link signs in once only and sets an HTTP-only cookie valid 60 days; sixth link in an hour → 429 `too_many_links`; deactivated member gets no link and cannot verify; no session → 401 on `GET /api/me`; malformed email → 400 `invalid_email`; logout ends the session; display name accepted/refused (400 `invalid_display_name`) and `notifyNewMeetings` saved. Endpoint: `POST /api/auth/request-link`, `POST /api/auth/verify`, `POST /api/auth/logout`, `GET /api/me`, `PATCH /api/me`
+- [ ] T025 [P] [US1] Page test in `client/tests/SignIn.test.tsx`: submitting `signin-email-input` with `signin-submit-button` shows the same `signin-confirmation` for any email (AC-1, UI side). Page: `/sign-in`
+- [ ] T026 [P] [US1] Page test in `client/tests/Verify.test.tsx`: a good token posts to the API and navigates to `/`; a bad token shows `verify-error` with a link back to `/sign-in` (AC-2, UI side). Page: `/auth/verify`
+- [ ] T027 [P] [US1] Page test in `client/tests/Guard.test.tsx`: a signed-out visitor opening `/`, `/profile` or `/members` is sent to `/sign-in`; `/auth/verify` is not redirected (US1 scenario 6). Page: `/sign-in` (redirect target), all guarded routes
+
+### Implementation for User Story 1
+
+- [ ] T028 [P] [US1] Create `server/src/lib/tokens.ts` (random token, SHA-256 hash, constant-time compare) for `data-model.md` `login_tokens.token_hash`. Endpoint: `POST /api/auth/request-link`, `POST /api/auth/verify`
+- [ ] T029 [US1] Implement request-link in `server/src/routes/auth.ts`: validate the email, apply the rate limit of research.md R8, and for an invited active member store a token (`data-model.md` `login_tokens.expires_at`) and queue a `sign_in_link` email with link `<APP_URL>/auth/verify?token=…` (DEC-006); always answer `{ ok: true }` otherwise (FR-001). Endpoint: `POST /api/auth/request-link`
+- [ ] T030 [US1] Implement verify in `server/src/routes/auth.ts`: reject unknown, expired, used tokens and inactive members with 400 `invalid_token`; mark `data-model.md` `login_tokens.used_at`; create a session (`data-model.md` `sessions.expires_at`) and set the HTTP-only cookie (DEC-003). Endpoint: `POST /api/auth/verify`
+- [ ] T031 [US1] Implement logout in `server/src/routes/auth.ts` (delete the session row, clear the cookie). Endpoint: `POST /api/auth/logout`
+- [ ] T032 [US1] Implement who-am-I and profile update in `server/src/routes/me.ts` with a zod schema validating `displayName` against `data-model.md` `members.display_name` and updating `data-model.md` `members.notify_new_meetings`. Endpoint: `GET /api/me`, `PATCH /api/me`
+- [ ] T033 [P] [US1] Implement `client/src/pages/SignIn.tsx` with `signin-email-input`, `signin-submit-button`, `signin-confirmation` (shown after any submit, including API errors other than 429). Page: `/sign-in`. Endpoint: `POST /api/auth/request-link`
+- [ ] T034 [P] [US1] Implement `client/src/pages/Verify.tsx`: post the `token` query parameter, refresh the auth context, go to `/`; on error render `verify-error` with a link to `/sign-in`. Page: `/auth/verify`. Endpoint: `POST /api/auth/verify`
+
+**Checkpoint**: Sign-in works end to end with the seed organizer
+
+---
+
+## Phase 4: User Story 2 - Browse meetings and see my status (Priority: P1)
+
+**Goal**: Signed-in members see upcoming published meetings soonest first and open a meeting's detail with the right visibility.
+
+**Independent Test**: With two published meetings seeded (test helper), the list shows both soonest first with correct seat counts; opening one shows its detail.
+
+### Tests for User Story 2 ⚠️ write first, must fail
+
+- [ ] T035 [P] [US2] Test **AC-14** in `server/tests/visibility.test.ts`: a member who is not going gets `neighbourhood` but `address: null` and `attendees: null`; a going member and an organizer get the address and attendees with `firstName` only; no response contains another member's email (US2 scenarios 4–6, FR-054). Endpoint: `GET /api/meetings/:meetingId`
+- [ ] T036 [P] [US2] Test US2 scenarios 1–3 in `server/tests/meetings-list.test.ts`: soonest first; draft, cancelled and ended meetings excluded; `seatsLeft`, `goingCount`, `waitlistCount`, `myStatus`, `myWaitlistPosition` correct; `?scope=all` returns every status for an organizer and 403 `organizer_only` for a member; a draft answers 404 `not_found` to a member; an ended published meeting has `status: "past"`. Endpoint: `GET /api/meetings`, `GET /api/meetings/:meetingId`
+- [ ] T037 [P] [US2] Page test in `client/tests/Meetings.test.tsx`: `meeting-list` with `meeting-card` (`data-meeting-id`), `meeting-card-title`, `meeting-card-seats` (number, or the full/waitlist text when `seatsLeft` is 0), `meeting-card-status` (`data-status`); `meetings-empty` when there are none; `new-meeting-button` and `nav-members-link` for organizers only. Page: `/`
+- [ ] T038 [P] [US2] Page test in `client/tests/MeetingDetail.test.tsx`: `meeting-title`, `meeting-neighbourhood`, `meeting-seats`, `meeting-my-status`; `meeting-address` and `attendee-name` absent when the API returns null (AC-14, UI side) and present otherwise; `manage-attendees-link` and `edit-meeting-link` for organizers only. Page: `/meetings/:meetingId`
+
+### Implementation for User Story 2
+
+- [ ] T039 [US2] Create the read side of `server/src/services/meetings.ts`: `toSummary` and `toDetail` (derived `status` per `data-model.md` `meetings.state` and research.md R5, counts, caller's status and waitlist position by `data-model.md` `signups.seq`, address/attendee gating per `data-model.md` `meetings.address`, first name = first word of the display name), `listUpcoming`, `listAll`, `getVisible`. Endpoint: `GET /api/meetings`, `GET /api/meetings/:meetingId`
+- [ ] T040 [US2] Implement the list and detail handlers in `server/src/routes/meetings.ts`. Endpoint: `GET /api/meetings`, `GET /api/meetings/:meetingId`
+- [ ] T041 [P] [US2] Create `client/src/components/MeetingCard.tsx` (link to the detail; date in club time, book, neighbourhood, seats, my status). Page: `/`
+- [ ] T042 [US2] Implement `client/src/pages/Meetings.tsx` (list or empty state, `new-meeting-button` for organizers). Page: `/`. Endpoint: `GET /api/meetings`
+- [ ] T043 [US2] Implement the read-only part of `client/src/pages/MeetingDetail.tsx` (title, date, neighbourhood, address, seats, host and host note, my status, attendee names, organizer links, `meeting-error` for a 404). Page: `/meetings/:meetingId`. Endpoint: `GET /api/meetings/:meetingId`
+
+**Checkpoint**: List and detail render with correct visibility
+
+---
+
+## Phase 5: User Story 3 - Sign up and cancel my seat (Priority: P1)
+
+**Goal**: One-tap sign-up and cancel, with every refusal explained.
+
+**Independent Test**: A member signs up → Going, a `signed_up` email is in the outbox, seats left drops by one; cancelling restores the seat.
+
+### Tests for User Story 3 ⚠️ write first, must fail
+
+- [ ] T044 [US3] Test **AC-4** in `server/tests/signup.test.ts`: sign-up with seats left answers `{ status: "going" }`, queues a `signed_up` email to the member, and `seatsLeft` on the detail decreases by one. Endpoint: `POST /api/meetings/:meetingId/signup`
+- [ ] T045 [US3] Test **AC-5** in `server/tests/signup.test.ts`: signing up for a meeting overlapping one the member is going to answers 409 `overlap`; a back-to-back meeting is accepted. Endpoint: `POST /api/meetings/:meetingId/signup`
+- [ ] T046 [US3] Test **AC-15** in `server/tests/signup.test.ts`: after sign-up closes the request answers 409 `signup_closed` with a message telling the member to contact an organizer. Endpoint: `POST /api/meetings/:meetingId/signup`
+- [ ] T047 [P] [US3] Test **AC-6** in `server/tests/concurrency.test.ts`: N parallel sign-ups for the last seat give exactly one 200 and 409 `full` for the rest, with `goingCount ≤ capacity` (research.md R2); a `full` loser can then join the waitlist. Endpoint: `POST /api/meetings/:meetingId/signup`
+- [ ] T048 [US3] Test US3 scenarios 5–9 in `server/tests/signup.test.ts`: 409 `signup_not_open`, `already_going`, `not_published` (draft, cancelled, past); cancel before sign-up closes → `{ status: "cancelled", late: false }` and the seat is free; cancel after close and before start → `late: true`; cancel after start → 409 `meeting_started`; cancel when not going → 409 `not_going`. Endpoint: `POST /api/meetings/:meetingId/signup`, `DELETE /api/meetings/:meetingId/signup`
+- [ ] T049 [P] [US3] Page test in `client/tests/MeetingDetail.signup.test.tsx`: `signup-button` when a seat can be taken; after success `meeting-my-status` is `going` and `cancel-signup-button` appears; a refused action shows the API message in `meeting-error` (AC-5 reason, AC-15 "contact an organizer"); on `full` the `join-waitlist-button` is offered (AC-6, UI side). Page: `/meetings/:meetingId`
+
+### Implementation for User Story 3
+
+- [ ] T050 [US3] Add `signUp(memberId, meetingId, now)` and `cancel(memberId, meetingId, now)` to `server/src/services/seats.ts`: checks in contract order of meaning (published, window per `data-model.md` `meetings.signup_opens_at`/`meetings.signup_closes_at`, already going, overlap, capacity), `signed_up` email, late flag per `data-model.md` `signups.late`, and a call to `promoteWaitlist` when a seat frees. Endpoint: `POST /api/meetings/:meetingId/signup`, `DELETE /api/meetings/:meetingId/signup`
+- [ ] T051 [US3] Implement the handlers in `server/src/routes/signup.ts`. Endpoint: `POST /api/meetings/:meetingId/signup`, `DELETE /api/meetings/:meetingId/signup`
+- [ ] T052 [US3] Add `signup-button`, `cancel-signup-button` and `meeting-error` handling (reload the detail after each action) to `client/src/pages/MeetingDetail.tsx`. Page: `/meetings/:meetingId`. Endpoint: `POST`/`DELETE /api/meetings/:meetingId/signup`
+
+**Checkpoint**: Members can take and give up seats; the going count never exceeds capacity
+
+---
+
+## Phase 6: User Story 4 - Waitlist with automatic promotion (Priority: P1)
+
+**Goal**: Full meetings take a waitlist; freed seats go to the first eligible member automatically, with an email.
+
+**Independent Test**: Fill a meeting, waitlist two members, cancel a going member 3 days out; the first waitlisted member becomes Going and a `promoted` email is queued.
+
+### Tests for User Story 4 ⚠️ write first, must fail
+
+- [ ] T053 [US4] Test **AC-7** in `server/tests/waitlist.test.ts`: joining the waitlist of a full meeting answers `{ status: "waitlisted", position }`, queues a `waitlisted` email, and the detail shows `myStatus: "waitlisted"` with `myWaitlistPosition` (2 for the second joiner). Endpoint: `POST /api/meetings/:meetingId/waitlist`, `GET /api/meetings/:meetingId`
+- [ ] T054 [US4] Test **AC-8** in `server/tests/waitlist.test.ts`: a going member cancels 3 days before start; the first waitlisted member is now going and has a `promoted` email; the second moves to position 1. Endpoint: `DELETE /api/meetings/:meetingId/signup`
+- [ ] T055 [US4] Test **AC-9** in `server/tests/waitlist.test.ts`: a going member cancels 6 hours before start; the response has `late: true`, the seat stays empty, the waitlist order and size are unchanged and no `promoted` email exists. Endpoint: `DELETE /api/meetings/:meetingId/signup`
+- [ ] T056 [US4] Test **AC-10** in `server/tests/waitlist.test.ts`: the first waitlisted member is going to an overlapping meeting; on a freed seat they stay waitlisted at position 1 and the next member is promoted; when every waitlisted member is ineligible the seat stays empty. Endpoint: `DELETE /api/meetings/:meetingId/signup`
+- [ ] T057 [US4] Test US4 scenarios 5–8 in `server/tests/waitlist.test.ts`: leave the waitlist at any time → `{ ok: true }`, 409 `not_waitlisted` otherwise; join refused with 409 `not_full`, `signup_closed`, `already_going`, `already_waitlisted`, `not_published`. Endpoint: `POST /api/meetings/:meetingId/waitlist`, `DELETE /api/meetings/:meetingId/waitlist`
+- [ ] T058 [P] [US4] Page test in `client/tests/MeetingDetail.waitlist.test.tsx`: `join-waitlist-button` when full and neither going nor waitlisted; when waitlisted, `leave-waitlist-button`, `meeting-my-status` = `waitlisted` and `waitlist-position` containing the number (AC-7, UI side). Page: `/meetings/:meetingId`
+
+### Implementation for User Story 4
+
+- [ ] T059 [US4] Replace the placeholder `promoteWaitlist` in `server/src/services/seats.ts` with the rule of plan.md "Promotion" (first by `data-model.md` `signups.seq` without an overlapping going seat, skipped members keep their place, only before `starts_at − 24h` unless the caller is a capacity raise, sets `data-model.md` `signups.promoted_at`, queues `promoted`). Endpoint: `DELETE /api/meetings/:meetingId/signup` (and every other seat-freeing endpoint)
+- [ ] T060 [US4] Add `joinWaitlist` and `leaveWaitlist` to `server/src/services/seats.ts` (one transaction each, `waitlisted` email, position by `data-model.md` `signups.seq`) and implement the handlers in `server/src/routes/waitlist.ts`. Endpoint: `POST /api/meetings/:meetingId/waitlist`, `DELETE /api/meetings/:meetingId/waitlist`
+- [ ] T061 [US4] Add `join-waitlist-button`, `leave-waitlist-button` and `waitlist-position` to `client/src/pages/MeetingDetail.tsx`. Page: `/meetings/:meetingId`. Endpoint: `POST`/`DELETE /api/meetings/:meetingId/waitlist`
+
+**Checkpoint**: Waitlist and automatic promotion work with the 24-hour cut-off
+
+---
+
+## Phase 7: User Story 5 - Organizers create, edit, publish and cancel meetings (Priority: P1)
+
+**Goal**: Organizers manage the whole life of a meeting from one form.
+
+**Independent Test**: An organizer creates and publishes a capacity-10 meeting with a host; the host is going and 9 seats are left.
+
+### Tests for User Story 5 ⚠️ write first, must fail
+
+- [ ] T062 [US5] Test **AC-3** in `server/tests/meetings.test.ts`: create a capacity-10 draft with a host and publish it; the host is going, `goingCount` is 1 and `seatsLeft` is 9. Endpoint: `POST /api/meetings`, `POST /api/meetings/:meetingId/publish`
+- [ ] T063 [US5] Test **AC-11** in `server/tests/meetings.test.ts`: capacity 10 full with 3 waitlisted; raising capacity by 2 promotes the first two (each gets `promoted`), the third stays at position 1; also holds inside the last 24 hours (spec assumption). Endpoint: `PATCH /api/meetings/:meetingId`
+- [ ] T064 [US5] Test **AC-12** in `server/tests/meetings.test.ts`: with 6 going, lowering capacity to 5 answers 409 `capacity_below_going` and nothing changes; lowering to 6 succeeds. Endpoint: `PATCH /api/meetings/:meetingId`
+- [ ] T065 [US5] Test **AC-13** in `server/tests/meetings.test.ts`: changing the address of a published meeting queues `meeting_changed` to every going and waitlisted member and to nobody else; the same for a changed start; no email for a change of host note only or for a draft. Endpoint: `PATCH /api/meetings/:meetingId`
+- [ ] T066 [US5] Test US5 scenarios 2, 6–9 in `server/tests/meetings.test.ts`: create answers 201 with `status: "draft"`; publish queues `meeting_published` to active members; publish of a non-draft → 409 `not_a_draft`; cancel queues `meeting_cancelled` to going and waitlisted members; edit or cancel of a cancelled meeting → 409 `meeting_cancelled`; each invalid input of scenario 7 → 400 `invalid_meeting`; defaults of scenario 8; members get 403 `organizer_only` on create. Endpoint: `POST /api/meetings`, `PATCH /api/meetings/:meetingId`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/cancel`
+- [ ] T067 [P] [US5] Page test in `client/tests/MeetingForm.test.tsx`: all `meeting-form-*` anchors with the input types of `UI_CONTRACT.md`; `meeting-form-save-button` posts a draft and goes to the detail; `meeting-form-publish-button` saves then publishes and is hidden for a published meeting; `meeting-cancel-button` only on the edit page of a published meeting; an API refusal shows in `meeting-form-error` (AC-12, UI side); a non-organizer sees only `forbidden` (scenario 10). Page: `/meetings/new`, `/meetings/:meetingId/edit`
+
+### Implementation for User Story 5
+
+- [ ] T068 [P] [US5] Create `server/src/services/meetingInput.ts`: zod schemas for `MeetingInput` and its partial, validating against `data-model.md` `meetings.book_title`, `meetings.author`, `meetings.starts_at`, `meetings.duration_minutes`, `meetings.capacity`, `meetings.host_id`, `meetings.host_note`, `meetings.signup_opens_at`, `meetings.signup_closes_at` and applying the defaults defined there; task-specific addition: `hostId` must be an active member. Endpoint: `POST /api/meetings`, `PATCH /api/meetings/:meetingId`
+- [ ] T069 [US5] Add `create`, `update`, `publish`, `cancel` to `server/src/services/meetings.ts`: state changes per `data-model.md` `meetings.state`; publish seats the host through `seats.addGoing` and queues `meeting_published` to active members with `data-model.md` `members.notify_new_meetings` on; update refuses a capacity below the going count, promotes on a capacity raise (no 24-hour limit), and queues `meeting_changed` when the start or address of a published meeting changes; cancel queues `meeting_cancelled`; each in one transaction. Endpoint: `POST /api/meetings`, `PATCH /api/meetings/:meetingId`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/cancel`
+- [ ] T070 [US5] Implement the four organizer handlers in `server/src/routes/meetings.ts` behind `requireOrganizer`. Endpoint: `POST /api/meetings`, `PATCH /api/meetings/:meetingId`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/cancel`
+- [ ] T071 [US5] Implement `client/src/pages/MeetingForm.tsx` for both routes (prefilled on edit; host options from `GET /api/members`, which arrives with T079 — until then the select lists only the signed-in organizer; `datetime-local` values converted with `lib/time.ts`; empty sign-up-closes means the default; `Forbidden` for non-organizers). Page: `/meetings/new`, `/meetings/:meetingId/edit`. Endpoint: `POST /api/meetings`, `PATCH /api/meetings/:meetingId`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/cancel`
+
+**Checkpoint**: Organizers can run a meeting from draft to cancelled
+
+---
+
+## Phase 8: User Story 6 - Attendee list and check-in (Priority: P1)
+
+**Goal**: Organizers (and the host, for ticking) see who is coming, tick attendance, add and remove people, and see reliability flags.
+
+**Independent Test**: Inside the check-in window, tick one of two going members; after the window closes the other is reported as Missed.
+
+### Tests for User Story 6 ⚠️ write first, must fail
+
+- [ ] T072 [US6] Test **AC-16** in `server/tests/attendance.test.ts`: two going members, one ticked inside the window; after advancing the clock past 24 hours after the end, the unticked member has `missedCount` 1 and the ticked member `attendedCount` 1 in the members list; before the window closes neither is missed. Endpoint: `PUT /api/meetings/:meetingId/attendees/:memberId/attendance`, `GET /api/members`
+- [ ] T073 [US6] Test US6 scenarios 1–2 in `server/tests/attendance.test.ts`: tick and untick inside the window (from 1 hour before start to 24 hours after end); 409 `outside_checkin_window` before and after; 409 `not_going` for a member without a seat; the meeting's host (a plain member) may tick, any other member gets 403 (research.md R11). Endpoint: `PUT /api/meetings/:meetingId/attendees/:memberId/attendance`
+- [ ] T074 [P] [US6] Test US6 scenarios 4–6 in `server/tests/attendees.test.ts`: going list and waitlist in order with `attended`, `flagged`, `position`; add after sign-up closes → 201 going with no overlap check; add when full → 409 `full`; add a going member → 409 `already_going`; adding a waitlisted member moves them to going; remove queues `removed` to the member and promotes under the normal rule, and is not a late cancellation; removing someone not on the meeting → 404 `not_found`; a member with 3 missed or late cancellations in their last 10 sign-ups is `flagged`, with 2 is not; members get 403 `organizer_only`. Endpoint: `GET /api/meetings/:meetingId/attendees`, `POST /api/meetings/:meetingId/attendees`, `DELETE /api/meetings/:meetingId/attendees/:memberId`
+- [ ] T075 [P] [US6] Page test in `client/tests/Attendees.test.tsx`: `going-row` (`data-member-id`) with `attendance-toggle`, `remove-attendee-button` and `member-flag` when flagged; `waitlist-row` in order; `add-attendee-select` + `add-attendee-button`; a refusal shows in `attendees-error`; a non-organizer sees only `forbidden`. Page: `/meetings/:meetingId/attendees`
+
+### Implementation for User Story 6
+
+- [ ] T076 [P] [US6] Create `server/src/services/flags.ts`: `outcomeOf(signup, meeting, now)` (attended / missed / cancelled / late, derived as in `data-model.md` "Derived outcomes" from `signups.state`, `signups.attended`, `signups.late`), per-member counts and the `flagged` rule of `data-model.md` (signups section). Endpoint: `GET /api/members`, `GET /api/meetings/:meetingId/attendees`, `GET /api/me/meetings`
+- [ ] T077 [US6] Add `organizerAdd` and `organizerRemove` to `server/src/services/seats.ts` (capacity only on add; remove sets `data-model.md` `signups.state` to `removed`, queues `removed`, then `promoteWaitlist`) and `setAttended` (check-in window from the injected clock, sets `data-model.md` `signups.attended`). Endpoint: `POST /api/meetings/:meetingId/attendees`, `DELETE /api/meetings/:meetingId/attendees/:memberId`, `PUT /api/meetings/:meetingId/attendees/:memberId/attendance`
+- [ ] T078 [US6] Implement the four handlers in `server/src/routes/attendees.ts`: list, add and remove behind `requireOrganizer`; attendance allowed for an organizer or the meeting's host (`data-model.md` `meetings.host_id`). Endpoint: `GET /api/meetings/:meetingId/attendees`, `POST /api/meetings/:meetingId/attendees`, `DELETE /api/meetings/:meetingId/attendees/:memberId`, `PUT /api/meetings/:meetingId/attendees/:memberId/attendance`
+- [ ] T079 [US6] Implement the members list in `server/src/routes/members.ts` (every member with `attendedCount`, `missedCount`, `lateCancellationCount`, `flagged` from `services/flags.ts`; organizers only) and switch the host select of `client/src/pages/MeetingForm.tsx` to it. Endpoint: `GET /api/members`. Page: `/meetings/new`, `/meetings/:meetingId/edit`
+- [ ] T080 [US6] Implement `client/src/pages/Attendees.tsx` (going rows with toggle, remove and flag; waitlist rows; add select fed by `GET /api/members` minus those already going; `attendees-error`; `Forbidden` for non-organizers). Page: `/meetings/:meetingId/attendees`. Endpoint: the four attendees endpoints and `GET /api/members`
+
+**Checkpoint**: Check-in, manual add/remove and flags work
+
+---
+
+## Phase 9: User Story 7 - Manage members and invitations (Priority: P1)
+
+**Goal**: Organizers invite people, change roles and deactivate or reactivate members.
+
+**Independent Test**: Invite two emails; both appear in the members list and each has an `invitation` email.
+
+### Tests for User Story 7 ⚠️ write first, must fail
+
+- [ ] T081 [US7] Test **AC-17** in `server/tests/members.test.ts`: deactivating a going member (more than 24 hours before start, with a waitlist) frees the seat, promotes the first waitlisted member, removes the deactivated member's own waitlist entries elsewhere, keeps their past sign-up rows, ends their session (401) and stops new sign-in links for them. Endpoint: `PATCH /api/members/:memberId`, `POST /api/auth/request-link`
+- [ ] T082 [US7] Test **AC-18** in `server/tests/members.test.ts`: the only organizer demoting themselves gets 409 `last_organizer` and keeps the role; deactivating the only organizer is refused the same way. Endpoint: `PATCH /api/members/:memberId`
+- [ ] T083 [US7] Test US7 scenarios 1, 2, 5–7 in `server/tests/members.test.ts`: an empty database gets the DEC-004 organizer on start; inviting several addresses answers 201 with each as a member and queues one `invitation` each; an existing member is returned without a second email; any invalid address → 400 `invalid_email` and nobody is invited; emails are stored lower-cased; one of two organizers demotes the other; a member is promoted; a reactivated member can sign in again; members get 403 `organizer_only` on all three endpoints. Endpoint: `POST /api/members/invitations`, `PATCH /api/members/:memberId`, `GET /api/members`
+- [ ] T084 [P] [US7] Page test in `client/tests/Members.test.tsx`: `member-row` (`data-member-id`) with `member-role` (`data-role`), `member-role-button`, `member-deactivate-button` for active members, `member-flag` when flagged; `invite-emails-input` split on commas and line breaks and sent by `invite-submit-button`; a refusal (AC-18 `last_organizer`) shows in `members-error`; a non-organizer sees only `forbidden`. Page: `/members`
+
+### Implementation for User Story 7
+
+- [ ] T085 [US7] Create `server/src/services/members.ts`: `invite(emails)` (normalises per `data-model.md` `members.email`, creates missing members, queues `invitation` with a link to `<APP_URL>/sign-in`), `setRole` (last-organizer rule of `data-model.md` `members.role`), `setActive` (one transaction: for every upcoming meeting free the going seat via `seats.freeSeat` + `promoteWaitlist`, delete waitlist entries, delete sessions, set `data-model.md` `members.active`; history rows kept). Endpoint: `POST /api/members/invitations`, `PATCH /api/members/:memberId`
+- [ ] T086 [US7] Implement the invitation and update handlers in `server/src/routes/members.ts` behind `requireOrganizer`. Endpoint: `POST /api/members/invitations`, `PATCH /api/members/:memberId`
+- [ ] T087 [US7] Implement `client/src/pages/Members.tsx` (rows with role, counts, flag, role and deactivate/reactivate buttons; invite form; `members-error`; `Forbidden` for non-organizers). Page: `/members`. Endpoint: `GET /api/members`, `POST /api/members/invitations`, `PATCH /api/members/:memberId`
+
+**Checkpoint**: The club can grow and be administered
+
+---
+
+## Phase 10: User Story 8 - Email notifications and preferences (Priority: P1)
+
+**Goal**: Every FR-040 event queues the right email; members can opt out of "new meeting published" only; going members get one reminder 48 hours ahead.
+
+**Independent Test**: Opt a member out, publish a meeting, check they got no `meeting_published` but still get `meeting_changed`.
+
+### Tests for User Story 8 ⚠️ write first, must fail
+
+- [ ] T088 [US8] Test **AC-19** in `server/tests/notifications.test.ts`: a member who set `notifyNewMeetings: false` gets no `meeting_published` when a meeting is published, but as a going member still gets `meeting_changed`, `meeting_cancelled` and `reminder`; an opted-in member gets `meeting_published`; deactivated members get none. Endpoint: `PATCH /api/me`, `POST /api/meetings/:meetingId/publish`, `PATCH /api/meetings/:meetingId`
+- [ ] T089 [US8] Test US8 scenarios 1 and 3 in `server/tests/notifications.test.ts`: one case per FR-040 event asserting type, recipient, `meetingId` and link in the outbox (`invitation`, `sign_in_link`, `meeting_published`, `signed_up`, `waitlisted`, `promoted`, `reminder`, `meeting_changed`, `meeting_cancelled`, `removed`); the reminder check run twice at 48 hours before start queues exactly one `reminder` per going member and none for waitlisted members or cancelled meetings. Endpoint: `GET /api/dev/outbox` (observing every email-producing endpoint)
+
+### Implementation for User Story 8
+
+- [ ] T090 [US8] Create `server/src/services/reminders.ts`: `sendDueReminders(db, clock)` per research.md R7 (going members of published meetings starting within 48 hours, de-duplicated on the `outbox` row as described in `data-model.md` outbox section) and start it on a 60-second interval in `server/src/index.ts` only (never in tests). Endpoint: `GET /api/dev/outbox` (emails of type `reminder`)
+- [ ] T091 [US8] Close any gap found by T089 in `server/src/services/mail.ts` and its callers so that every FR-040 event carries the stated recipient, `meetingId` and link. Endpoint: `GET /api/dev/outbox`, and the email-producing endpoints `POST /api/members/invitations`, `POST /api/meetings/:meetingId/publish`, `POST /api/meetings/:meetingId/signup`, `POST /api/meetings/:meetingId/waitlist`, `PATCH /api/meetings/:meetingId`, `POST /api/meetings/:meetingId/cancel`, `DELETE /api/meetings/:meetingId/attendees/:memberId`
+
+**Checkpoint**: All P1 stories complete; AC-1 … AC-19 have passing tests
+
+---
+
+## Phase 11: User Story 9 - My meetings and attendance history (Priority: P2)
+
+**Goal**: A member sees their upcoming seats and waitlist entries and their past outcomes.
+
+**Independent Test**: After a past meeting is checked in, it appears under past with the correct outcome.
+
+### Tests for User Story 9 ⚠️ write first, must fail
+
+- [ ] T092 [P] [US9] Test US9 scenarios 1–3 in `server/tests/me-meetings.test.ts`: `upcoming` holds published, not-ended meetings where the member is going or waitlisted, soonest first; `past` holds `attended`, `missed` (only once the check-in window has closed, AC-16 seen by the member) and `cancelled` (own cancellation, late cancellation, removal, or cancelled meeting); both empty for a new member. Endpoint: `GET /api/me/meetings`
+- [ ] T093 [P] [US9] Page test in `client/tests/MyMeetings.test.tsx`: `my-upcoming-item` (`data-meeting-id`, `data-status`), `my-past-item` (`data-meeting-id`, `data-outcome`), `my-meetings-empty` when both lists are empty. Page: `/my-meetings`
+
+### Implementation for User Story 9
+
+- [ ] T094 [US9] Implement the handler in `server/src/routes/me.ts` using `services/meetings.ts` (`toSummary`) and `services/flags.ts` (`outcomeOf`); past entries are meetings that have ended or been cancelled, or where the member's seat was cancelled or removed, pending "missed" entries excluded until the window closes. Endpoint: `GET /api/me/meetings`
+- [ ] T095 [US9] Implement `client/src/pages/MyMeetings.tsx` (two lists linking to the detail, empty state). Page: `/my-meetings`. Endpoint: `GET /api/me/meetings`
+
+---
+
+## Phase 12: User Story 10 - Profile (Priority: P2)
+
+**Goal**: A member edits their display name, sees their email and toggles new-meeting emails.
+
+**Independent Test**: Change the name and the toggle, save, reload: both persisted and "saved" was shown.
+
+### Tests for User Story 10 ⚠️ write first, must fail
+
+- [ ] T096 [P] [US10] Page test in `client/tests/Profile.test.tsx`: `profile-name-input`, read-only `profile-email`, `profile-notify-toggle` checkbox reflecting `notifyNewMeetings`; `profile-save-button` sends the changes and shows `profile-saved`; a 400 `invalid_display_name` shows `profile-error` and not `profile-saved` (US10 scenarios 1–2; server side covered by T024). Page: `/profile`
+
+### Implementation for User Story 10
+
+- [ ] T097 [US10] Implement `client/src/pages/Profile.tsx` and refresh the auth context after a save; a member without a display name is sent here after first sign-in (US1 scenario 7). Page: `/profile`. Endpoint: `GET /api/me`, `PATCH /api/me`
+
+---
+
+## Phase 13: User Story 11 - Add to calendar (Priority: P2)
+
+**Goal**: A member downloads a calendar file for a meeting.
+
+**Independent Test**: Request the file for a visible meeting; it is a valid VEVENT with title, start, end and place.
+
+### Tests for User Story 11 ⚠️ write first, must fail
+
+- [ ] T098 [P] [US11] Test US11 scenario 1 in `server/tests/calendar.test.ts`: `Content-Type: text/calendar`; one VEVENT with the book title, UTC `DTSTART`/`DTEND` from start and duration; `LOCATION` is the full address for a going member or organizer and only the neighbourhood otherwise; a draft answers 404 `not_found` to a member. Endpoint: `GET /api/meetings/:meetingId/calendar.ics`
+
+### Implementation for User Story 11
+
+- [ ] T099 [P] [US11] Create `server/src/services/ics.ts` (minimal iCalendar writer with text escaping, research.md R9). Endpoint: `GET /api/meetings/:meetingId/calendar.ics`
+- [ ] T100 [US11] Implement the handler in `server/src/routes/calendar.ts` using `meetings.getVisible` and `services/ics.ts`. Endpoint: `GET /api/meetings/:meetingId/calendar.ics`
+- [ ] T101 [US11] Add an extra `add-to-calendar-link` anchor (plain link to the `.ics` URL) to `client/src/pages/MeetingDetail.tsx`. Page: `/meetings/:meetingId`. Endpoint: `GET /api/meetings/:meetingId/calendar.ics`
+
+**Checkpoint**: All user stories functional
+
+---
+
+## Phase 14: Polish & Cross-Cutting Concerns
+
+**Purpose**: Contract parity, non-functional requirements and final validation
+
+- [ ] T102 [P] Write `server/tests/contract.test.ts`: for each of the 25 entries of `_contracts/api-routes.json`, assert the method + path is routed by `createApp` (non-public ones answer 401 with the DEC-008 body when signed out, never an unrouted 404) and that no `/api` route exists that is not in the contract (Constitution III). Endpoint: all 25 endpoints of `_contracts/api-routes.json`
+- [ ] T103 [P] Write `client/tests/anchors.test.tsx`: for each page section of `UI_CONTRACT.md`, render the page with representative data and assert every listed `data-testid` (and data attribute) is present under the stated condition. Page: all ten routes
+- [ ] T104 [P] Create `client/src/styles.css` (mobile-first, single column, controls reachable one-handed with ≥44px targets, no UI framework) and import it in `client/src/main.tsx` (FR-070, FR-071). Page: all routes
+- [ ] T105 [P] Add a privacy test in `server/tests/privacy.test.ts`: as a plain member, no response of the member-level endpoints contains another member's email (FR-054, FR-072). Endpoint: `GET /api/meetings`, `GET /api/meetings/:meetingId`, `GET /api/me/meetings`, `GET /api/meetings/:meetingId/calendar.ics`
+- [ ] T106 Run `npm test` at the root and fix failures until the whole suite passes; confirm each AC row of the table below has a passing test (SC-009). Endpoint: all `/api/*`. Page: all routes
+- [ ] T107 Run the four scenarios of `specs/001-app/quickstart.md` from a clean checkout (`npm install`, `cp .env.example .env`, `npm run db:fresh`, `npm run dev`) and fix anything that needs a manual step (Constitution V). Endpoint: all `/api/*`. Page: all routes
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: none
+- **Foundational (Phase 2)**: needs Setup; blocks every story
+- **User stories (Phases 3–13)**: need Foundational; see below
+- **Polish (Phase 14)**: needs all stories
+
+### User Story Dependencies
+
+Server tests seed their own data through `server/tests/helpers.ts`, so each story's API tests run without the pages of other stories. The real dependencies are:
+
+| Story | Depends on | Why |
+|---|---|---|
+| US1 | — | |
+| US2 | — (US1 to use it in a browser) | |
+| US3 | US2 | tests read `seatsLeft` from the detail; buttons live on the detail page |
+| US4 | US3 | promotion is triggered by cancelling a seat |
+| US5 | US2, US3, US4 | host seat (AC-3) and capacity-raise promotion (AC-11) |
+| US6 | US3, US4 | removal follows the promotion rule |
+| US7 | US1, US4, US6 | AC-17 needs sign-in refusal and promotion; the list endpoint comes from T079 |
+| US8 | US3–US7 | observes every email-producing endpoint |
+| US9 | US6 | outcomes come from `services/flags.ts` |
+| US10 | US1 | `PATCH /api/me` |
+| US11 | US2 | visibility rules of the detail |
+
+Suggested order: US1 → US2 → US3 → US4 → US5 → US6 → US7 → US8 → US9 → US10 → US11 (the spec's priority order).
+
+### Within Each User Story
+
+- Test tasks first; they must fail before implementation starts
+- Services before routes, routes before pages
+- Tasks touching the same file run in ID order: `server/tests/auth.test.ts` (T022–T024), `signup.test.ts` (T044–T046, T048), `waitlist.test.ts` (T053–T057), `meetings.test.ts` (T062–T066), `attendance.test.ts` (T072–T073), `members.test.ts` (T081–T083), `notifications.test.ts` (T088–T089), `server/src/services/seats.ts` (T016, T050, T059, T060, T077), `server/src/services/meetings.ts` (T039, T069), `server/src/routes/meetings.ts` (T040, T070), `server/src/routes/members.ts` (T079, T086), `server/src/routes/me.ts` (T032, T094), `client/src/pages/MeetingDetail.tsx` (T043, T052, T061, T101), `client/src/pages/MeetingForm.tsx` (T071, T079)
+
+### Parallel Opportunities
+
+- Setup: T002, T003, T004 together after T001
+- Foundational: T007, T008, T009, T011, T017, T018, T019, T021
+- In every story the page test(s) run in parallel with the server test file, and client implementation in parallel with server implementation once the tests exist
+- After US4: US5 and US6 can be built by different people (they share `seats.ts`; coordinate T069/T077)
+- After US6: US9, US10 and US11 are independent of each other
+- Polish: T102–T105 together
+
+---
+
+## Parallel Example: User Story 3
+
+```bash
+# Tests first, three files at once:
+Task: "T044–T046, T048 sign-up and cancel tests in server/tests/signup.test.ts (POST/DELETE /api/meetings/:meetingId/signup)"
+Task: "T047 AC-6 concurrency test in server/tests/concurrency.test.ts (POST /api/meetings/:meetingId/signup)"
+Task: "T049 page test in client/tests/MeetingDetail.signup.test.tsx (/meetings/:meetingId)"
+
+# Then server and client in parallel:
+Task: "T050 → T051 seats.signUp/cancel and routes/signup.ts"
+Task: "T052 buttons on client/src/pages/MeetingDetail.tsx"
+```
+
+## Parallel Example: User Story 1
+
+```bash
+Task: "T025 client/tests/SignIn.test.tsx (/sign-in)"
+Task: "T026 client/tests/Verify.test.tsx (/auth/verify)"
+Task: "T027 client/tests/Guard.test.tsx"
+Task: "T028 server/src/lib/tokens.ts"
+Task: "T033 client/src/pages/SignIn.tsx"
+Task: "T034 client/src/pages/Verify.tsx"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First
+
+1. Phase 1 and Phase 2
+2. US1 (sign-in) — the first demonstrable increment
+3. US2 + US3 with meetings seeded by hand give the core member value; adding US5 and US7 makes the app usable by a real club without touching the database
+4. Stop and validate at each checkpoint with `npm test` and the matching quickstart scenario
+
+### Incremental Delivery
+
+Each story adds its endpoints, its pages and the tests of its acceptance criteria, and leaves earlier stories passing. All P1 stories (US1–US8) are needed before all 19 acceptance criteria pass; US9–US11 follow.
+
+---
+
+## Acceptance Criteria → Test Task
+
+| AC | Test task | File | Endpoint / page under test |
+|---|---|---|---|
+| AC-1 | T022 (UI: T025) | `server/tests/auth.test.ts` | `POST /api/auth/request-link`; `/sign-in` |
+| AC-2 | T023 (UI: T026) | `server/tests/auth.test.ts` | `POST /api/auth/verify`; `/auth/verify` |
+| AC-3 | T062 | `server/tests/meetings.test.ts` | `POST /api/meetings/:meetingId/publish` |
+| AC-4 | T044 | `server/tests/signup.test.ts` | `POST /api/meetings/:meetingId/signup` |
+| AC-5 | T045 (UI: T049) | `server/tests/signup.test.ts` | `POST /api/meetings/:meetingId/signup` |
+| AC-6 | T047 (UI: T049) | `server/tests/concurrency.test.ts` | `POST /api/meetings/:meetingId/signup` |
+| AC-7 | T053 (UI: T058) | `server/tests/waitlist.test.ts` | `POST /api/meetings/:meetingId/waitlist`; `/meetings/:meetingId` |
+| AC-8 | T054 | `server/tests/waitlist.test.ts` | `DELETE /api/meetings/:meetingId/signup` |
+| AC-9 | T055 | `server/tests/waitlist.test.ts` | `DELETE /api/meetings/:meetingId/signup` |
+| AC-10 | T056 | `server/tests/waitlist.test.ts` | `DELETE /api/meetings/:meetingId/signup` |
+| AC-11 | T063 | `server/tests/meetings.test.ts` | `PATCH /api/meetings/:meetingId` |
+| AC-12 | T064 (UI: T067) | `server/tests/meetings.test.ts` | `PATCH /api/meetings/:meetingId` |
+| AC-13 | T065 | `server/tests/meetings.test.ts` | `PATCH /api/meetings/:meetingId` |
+| AC-14 | T035 (UI: T038) | `server/tests/visibility.test.ts` | `GET /api/meetings/:meetingId`; `/meetings/:meetingId` |
+| AC-15 | T046 (UI: T049) | `server/tests/signup.test.ts` | `POST /api/meetings/:meetingId/signup` |
+| AC-16 | T072 (also T092) | `server/tests/attendance.test.ts` | `PUT …/attendees/:memberId/attendance`, `GET /api/members` |
+| AC-17 | T081 | `server/tests/members.test.ts` | `PATCH /api/members/:memberId` |
+| AC-18 | T082 (UI: T084) | `server/tests/members.test.ts` | `PATCH /api/members/:memberId`; `/members` |
+| AC-19 | T088 | `server/tests/notifications.test.ts` | `PATCH /api/me`, `POST /api/meetings/:meetingId/publish` |
+
+## Assumptions made while generating tasks
+
+- `contracts/api.md` is absent from the feature directory; `_contracts/api-routes.json` is used as the API contract and T102 checks parity against it.
+- `GET /api/members` is implemented in US6 (T079), not US7, because AC-16's "Missed" is derived, not stored, and that endpoint's `missedCount` is the earliest P1 place it can be observed; the Members page itself stays in US7.
+- `PATCH /api/me` (API) is delivered with US1 because US1 scenario 7 needs it; the Profile page is US10.
+- The publish-time opt-out filter is built with publishing in US5 (T069); US8 owns its test (AC-19) and the reminder.
+- Sign-out (FR-005) has no anchor in `UI_CONTRACT.md`; an extra `nav-sign-out-button` is added, as is `add-to-calendar-link` (extra anchors are allowed).
+- The Attendees page stays organizer-only as `UI_CONTRACT.md` states; a host who is not an organizer may tick attendance through the API only (research.md R11, spec assumption on the host).
+- An organizer's manual add applies only the capacity rule (no overlap or window check) and moves a waitlisted member to going.
+- A late cancellation is one made after sign-up closes (`signups.late`); the promotion cut-off is separately 24 hours before start. With the default closing time the two coincide.
+- `hostId` must refer to an active member; the host's seat is created at publish. If the host is changed on a published meeting, the new host gets a seat when one is free and the request is refused with `invalid_meeting` otherwise; the previous host keeps their seat.
+- In "My meetings", a missed outcome appears only once the check-in window has closed; before that an ended meeting the member was going to is not listed under past.
+- The client learns `CLUB_TIME_ZONE` at build/dev time from `.env` through `vite.config.ts`; when unset it uses the browser's zone.
+
+## Notes
+
+- [P] = different files, no dependency on an incomplete task
+- Never edit `_contracts/api-routes.json` or `UI_CONTRACT.md`; rework the task instead (Constitution III)
+- Build nothing outside the PRD (Constitution I): no guests, payments, comments, recurring meetings
+- Commit after each task or logical group
+
+```

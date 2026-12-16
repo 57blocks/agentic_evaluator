@@ -1,0 +1,2077 @@
+```file:specs/001-app/contracts/api.md
+# API Contract: Oakmere Clinics
+
+**Source of truth**: `_contracts/api-routes.json` (fixed, Constitution III). This file **mirrors it endpoint by endpoint**
+(79 endpoints, same order, same method, same path, same auth, same request and response fields, same error codes and
+`details` keys) and adds only *behaviour notes*. These notes say how each endpoint carries out the PRD, with references to
+[research.md](../research.md) (R-…) and [data-model.md](../data-model.md). If this file and the JSON ever disagree, the JSON
+wins, and the conformance test below fails.
+
+## Common behaviour (all endpoints)
+
+- Base path `/api`, reached same-origin through the Vite dev proxy (DEC-002). JSON in and out, except
+  `GET /api/reports/export.csv` (`text/csv`).
+- Session: the `sid` HTTP-only cookie (DEC-003). No `Authorization` header.
+- Error body `{ "error": { "code", "message", "details"? } }` with the DEC-011 statuses. Common codes on every
+  endpoint: `401 unauthenticated`, `403 forbidden`, `403 password_change_required` (DEC-006: everything except
+  `GET /api/me`, `POST /api/auth/change-password` and `POST /api/auth/logout`), `404 not_found` for unknown routes and ids,
+  `400 invalid_request` for a malformed body where the endpoint names no more specific code. Precedence: R-C5.
+- Before every handler, the clock sweep (R-T8) applies auto no-shows, offer expiries and lapses.
+- Clinic scope (R-C3): front_desk and clinic_manager act only on their own clinic. A different `:clinicId` answers 403, and a thing of
+  another clinic named in the path answers 404 (AC-040).
+- Resolved auth strings (R-C1, R-C2):
+  - E60 `POST /api/restrictions/:patientId/lift` → `front_desk, clinic_manager, head_office_admin`.
+  - E69 to E71 `/api/clinics/:clinicId/front-desk-accounts*` → `clinic_manager` (own clinic), `head_office_admin` (any clinic).
+- Every limit, window and default comes from `GET /api/rules` at the moment of the request (PRD 8.5), except the stored
+  per-appointment cancel cutoff (R-B2).
+
+## Conformance
+
+`server/tests/contract/routes.test.ts` loads `_contracts/api-routes.json`, and for each endpoint it asserts that the Express app
+registers exactly that method and path and that the app registers no `/api` route missing from the file. Each
+integration test validates its response body with the zod response schema for that endpoint
+(`server/src/contract/schemas.ts`). `GET /api/dev/outbox` is asserted absent when `NODE_ENV=production` (R-C6).
+
+## Behaviour notes by endpoint
+
+| # | Endpoint | Notes (PRD, ACs, research) |
+|---|---|---|
+| E01 | `GET /api/config` | `{ timeZone }` = `CLINIC_TIME_ZONE` or the server zone (DEC-008, R-T7). |
+| E02 | `POST /api/auth/request-code` | Phone must be 11 digits (DEC-007). 60 s interval → `code_requested_too_soon { retryAfterSeconds }` (AC-002). 10 per day or the text cap → `daily_code_limit`. Locked → `phone_locked`. Writes `sign_in_code` to the outbox with `code` (R-B24, R-B17). |
+| E03 | `POST /api/auth/verify-code` | Correct, unexpired, unused code: creates the patient if the number is new (`created: true`, AC-001) and sets the cookie (30-day sliding). Wrong → `invalid_code`. The 5th wrong in a row → `phone_locked` for 15 min (AC-003). |
+| E04 | `POST /api/auth/login` | scrypt check. 5 wrong → `account_locked` for 30 min. Disabled → `account_disabled`. Sets the cookie (8 h idle). Response carries `mustChangePassword` (R-B23). |
+| E05 | `POST /api/auth/change-password` | Verifies `currentPassword` (`invalid_credentials`). New password rule (`weak_password`). Clears `must_change_password`. |
+| E06 | `POST /api/auth/logout` | Deletes the session row and clears the cookie. |
+| E07 | `GET /api/me` | `PatientAccount` (with `noShowCount`, `restriction`) or `StaffAccount`. Allowed while a password change is pending. |
+| E08 | `PATCH /api/me` | `reminderTexts` only (AC-039). |
+| E09 | `DELETE /api/me` | `has_unfinished_appointments` (AC-047). Otherwise anonymises (R-B18) and ends the session. |
+| E10 | `GET /api/me/messages` | In-app messages, newest first. |
+| E11–E14 | `/api/visitors…` | Rules R-B19. Limit → `visitor_limit { limit }` (AC-004). Delete with an unfinished appointment → `has_unfinished_appointments` (AC-005). A patch never touches appointment snapshots. |
+| E15–E16 | `/api/departments` | Global list. `code_exists` on a duplicate code. |
+| E17 | `GET /api/clinics` | R-B26. Patients and other non-head-office callers see open clinics only. |
+| E18 | `POST /api/clinics` | Created `open`. Assigns the internal clinic code (R-B1). Every `departmentIds` entry must exist (`invalid_clinic`). |
+| E19 | `GET /api/clinics/:clinicId` | `departments` offered here. `doctors` linked here and `active`. Disabled → 404 for every caller except head_office_admin. |
+| E20 | `PATCH /api/clinics/:clinicId` | `status: disabled` refused with `has_future_appointments { count }` (AC-043). |
+| E21–E24 | `/api/doctors…` | E22 creates the doctor and the `doctor` account in one transaction (DEC-006). E23 `bookableDates` = dates in today..today+horizon with ≥ 1 `bookable` slot at `clinicId` (patient view). A doctor who has left → 404 for patients. E24 `status: left` → R-B14 (doctor_left suspensions). |
+| E25–E26 | `/api/clinics/:clinicId/doctors…` | E26 links or updates the slot rule. Defaults 20 / 1 / 5. Allowed values R-C4 (`invalid_slot_rule`). Doctor unknown or `left` → `not_found`. Rule changes follow R-B6. |
+| E27–E28 | `…/template` | Replace the weekly template (`invalid_template` for an unknown weekday or period, or a duplicate). Nothing is generated at once. The Sunday job does that (R-B5, AC-035). |
+| E29 | `GET /api/clinics/:clinicId/sessions` | Between `from` and `to` inclusive, by date then start time. Optional `doctorId`. |
+| E30 | `POST …/sessions` | Validation order: `invalid_session` → `doctor_not_linked` → `date_in_past` → `outside_opening_hours` → `session_overlap { clinicId, sessionId }` (AC-030). Cuts slots (AC-036). Audit `session_added`. |
+| E31 | `PATCH …/sessions/:sessionId` | Recomputes the grid. Slots holding appointments that would change → `has_appointments { affected }` (AC-031, R-B15). Unchanged slots keep their ids (DEC-009). Audit `session_changed`. |
+| E32 | `DELETE …/sessions/:sessionId` | `date_in_past`, `session_started`, `has_appointments { affected }` (AC-031). Audit `session_removed`. |
+| E33 | `GET /api/clinics/:clinicId/slots` | `StaffSlot[]` for one doctor and date. `bookedCount` excludes walk-ins. |
+| E34 | `GET /api/slots` | Patient `Slot[]` with the four states (R-B6). Every slot of the date, in time order. Empty outside the horizon. |
+| E35 | `POST /api/appointments` | `noticeAccepted` must be `true` (`invalid_booking`). Checks per R-C5, including `no_show_restriction { until }` (AC-026), `same_day_department` (AC-008), `overlap` (AC-009), `too_many_appointments { limit }` (AC-010), then the guarded place-taking update → `slot_full` (AC-007). Creates `booked`, `source patient`, snapshot, number (R-B1) and cutoff snapshot (R-B2). Sends `booking_confirmed` (AC-006). |
+| E36 | `GET /api/appointments` | Tabs per R-B9. Includes `noShowCount`. |
+| E37 | `GET /api/appointments/:appointmentId` | Patient: own only. Back office: own clinic (head office: any). `phoneMasked` for back-office callers. |
+| E38 | `POST …/cancel` | Patient: no body, `booked`, before the stored cutoff, else `too_late_to_cancel` (AC-011, AC-012). Back office: `reason` required (`reason_required`), `note` when `other` (`note_required`), status booked or checked_in, else `not_cancellable`. Frees the place and triggers the waitlist (R-B13, AC-017, AC-020). Sends `appointment_cancelled`. Audit `appointment_cancelled` for back-office callers. |
+| E39 | `POST …/reschedule` | One transaction: take the new place (guarded) then cancel the original. Any failure leaves the original unchanged (AC-015). `different_clinic_or_department`, `reschedule_limit { limit }` (AC-014), `too_late_to_reschedule` (patient), `overlap` (ignoring the original). New appointment `source from_reschedule`, `reschedule_count + 1`, linked both ways. Sends `rescheduled` and **not** `booking_confirmed` (AC-013). The freed place goes to the waitlist. Back office: R-B8 slot freedom. Audit `appointment_rescheduled`. |
+| E40 | `GET /api/clinics/:clinicId/appointments` | `date` (Today's list) or `from`/`to`, plus `phone` (hash match), `doctorId`, `status`, `toHandle`. In slot order. Another clinic → 403 (AC-040). |
+| E41 | `POST /api/clinics/:clinicId/appointments` | Finds or creates the patient by phone. `visitorId` or a new `visitor`. DEC-010 slot freedom (R-B8). No restriction check (AC-027). Audit `booked_on_behalf`. Sends `booking_confirmed`. |
+| E42 | `GET /api/clinics/:clinicId/patients` | `unfinishedHere`, `unfinishedElsewhere` (count only, PRD 7), `restricted`. `null` when the number is unknown. |
+| E43 | `POST …/sessions/:sessionId/walk-ins` | R-B8. `walk_in_limit { limit }` (AC-037), `session_not_full`, `session_suspended`. |
+| E44 | `POST …/check-in` | `booked`: allowed from `slot_start − 60 min` (`too_early`) (AC-022). `no_show` of today: late check-in that clears `no_show_at` (AC-024). Audit `checked_in` or `late_checked_in`. |
+| E45 | `POST …/no-show` | `booked` with the slot started, otherwise `not_markable`. Restriction rule (R-B10, AC-025). Audit `no_show_marked`. |
+| E46 | `POST …/reveal-phone` | Full phone. Audit `phone_revealed` (AC-042). |
+| E47 | `GET /api/clinics/:clinicId/workspace` | Totals per R-B9. |
+| E48–E50 | `/api/doctor/…` | `DoctorAppointment` only (exact key set tested, AC-041). Order per R-B9. Schedule = sessions from today for the next 14 days (PRD 5.2) at every clinic. |
+| E51 | `POST …/start` | Own `checked_in` only (`not_checked_in`). Another of this doctor's appointments in visit → `another_in_visit { appointmentId }` (AC-029). |
+| E52 | `POST …/complete` | Own `in_visit` only (`not_in_visit`). |
+| E53 | `POST /api/waitlist` | R-B13 join rules: `not_full` (R-B7), `already_has_appointment`, `waitlist_account_limit { limit }`, `waitlist_full { limit }` (AC-021), `no_show_restriction { until }` (AC-026). Created `waiting` (AC-016). |
+| E54 | `GET /api/waitlist` | Newest first. |
+| E55 | `POST …/confirm` | `offer_expired`, `not_offered`. Creates `from_waitlist`, entry `converted` (AC-018). |
+| E56 | `POST …/decline` | Entry `expired`. The place passes on (AC-019). |
+| E57 | `DELETE /api/waitlist/:entryId` | `waiting` or `offered` → `withdrawn` (an offered hold is released and passed on). Otherwise `not_in_progress`. |
+| E58 | `GET /api/clinics/:clinicId/waitlist` | Joining order, with `phoneMasked` and `visitorName`. |
+| E59 | `GET /api/restrictions` | Active restrictions, scoped per R-B11. |
+| E60 | `POST /api/restrictions/:patientId/lift` | `reason_required`, `not_restricted`. Resets the count (R-B10). Audit `restriction_lifted` (AC-028). |
+| E61–E64 | `/api/clinics/:clinicId/suspensions…` | R-B14. Create (`nothing_to_suspend`, audit `suspension_created`), handle (`invalid_handling` for an unknown action, a `move` without `targetDoctorId`, ids not affected by this suspension, or a reversed suspension; AC-032, AC-033), reverse (`already_reversed`, audit `suspension_reversed`, AC-034). |
+| E65–E68 | `/api/accounts…` | Head office creates clinic_manager (needs `clinicId`, `invalid_account` otherwise) or head_office_admin. Disable (`active: false`) ends sessions, audit `account_disabled`. Create, audit `account_added`. Unlock clears the lock. |
+| E69–E71 | `/api/clinics/:clinicId/front-desk-accounts…` | R-C2. Same audits. |
+| E72–E73 | `/api/rules` | `rule_out_of_range { rule }`. One `rule_changed` audit per changed key. Applies to later events only (AC-044). |
+| E74–E75 | `/api/reports/…` | R-B20. `range_too_long { maxDays }` (AC-045), `too_many_rows { maxRows }` (AC-046). A clinic manager is forced to their own clinic. |
+| E76 | `GET /api/audit-log` | Newest first. Filters as listed. A clinic manager gets their own clinic only (R-B21). |
+| E77–E78 | `/api/holidays…` | Feeds the template job (R-B5). |
+| E79 | `GET /api/dev/outbox` | Not mounted in production (R-C6). Oldest first. `?to=` matched by hash. |
+
+---
+
+# Contract reference (generated, verbatim)
+
+<!-- GENERATED from _contracts/api-routes.json; do not edit by hand. Regenerate if the source changes (it must not). -->
+
+## Shared types (verbatim from the contract `notes`)
+
+- All bodies are JSON. Timestamps are ISO 8601 strings in UTC. A date is YYYY-MM-DD and a clock time HH:MM (24-hour), both in the clinics' time zone (DEC-008). Ids are opaque strings (DEC-013).
+- auth: public = no session needed; signed-in = any session; patient = a signed-in patient; front_desk, doctor, clinic_manager, head_office_admin = a signed-in back-office account of that role. Several roles separated by commas = any of them. A front_desk or clinic_manager account acts only on its own clinic: the same request for another clinic answers 403 (or 404 where the path names a thing of that clinic and not the clinic itself).
+- Errors follow DEC-011: { error: { code, message, details? } }. errorCodes lists the codes a client relies on; where a code is followed by a brace, those are the keys of details. Every endpoint can also answer 401 (no session) and 403 (wrong role, wrong clinic, or password_change_required).
+- Every limit, window, default and allowed range is the PRD's (or the current global rule's, GET /api/rules). The contract names the rule, never the number.
+- Period = "morning" | "afternoon" | "evening"
+- Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
+- PatientAccount = { id: string; role: "patient"; phone: string; reminderTexts: boolean; noShowCount: number; restriction: { until: string; reason: string } | null }. noShowCount is the count the PRD shows a patient in My appointments. restriction is null unless online booking is restricted now.
+- StaffAccount = { id: string; role: "front_desk" | "doctor" | "clinic_manager" | "head_office_admin"; username: string; displayName: string; clinicId: string | null; doctorId: string | null; active: boolean; locked: boolean; mustChangePassword: boolean }. clinicId is set for front_desk and clinic_manager; doctorId for doctor.
+- Visitor = { id: string; name: string; sex: "female" | "male" | "other"; dateOfBirth: string; relationship: "self" | "child" | "parent" | "spouse" | "other"; idType: string | null; idNumber: string | null }
+- VisitorInput = { name: string; sex: "female" | "male" | "other"; dateOfBirth: string; relationship: "self" | "child" | "parent" | "spouse" | "other"; idType?: string | null; idNumber?: string | null }
+- Department = { id: string; code: string; name: string }
+- OpeningHours = { [day in Weekday]: { open: string; close: string } | null }. null = closed that day.
+- Clinic = { id: string; name: string; address: string; latitude: number; longitude: number; phone: string; openingHours: OpeningHours; status: "open" | "disabled"; departmentIds: string[]; distanceKm: number | null }. distanceKm is set only when the request gave lat and lng.
+- ClinicInput = { name: string; address: string; latitude: number; longitude: number; phone: string; openingHours: OpeningHours; departmentIds: string[] }
+- Doctor = { id: string; name: string; title: string | null; photoUrl: string | null; departmentId: string; bio: string | null; specialities: string | null; status: "active" | "left"; clinicIds: string[] }
+- DoctorInput = { name: string; title?: string | null; photoUrl?: string | null; departmentId: string; bio?: string | null; specialities?: string | null }
+- ClinicDoctor = { doctorId: string; clinicId: string; name: string; departmentId: string; slotMinutes: number; capacityPerSlot: number; walkInLimitPerSession: number }. The slot rule of PRD 8.2 for this doctor at this clinic.
+- Session = { id: string; doctorId: string; clinicId: string; date: string; period: Period; startTime: string; endTime: string; startsAt: string; endsAt: string; status: "normal" | "suspended"; generatedFromTemplate: boolean }
+- Slot = { id: string; sessionId: string; clinicId: string; doctorId: string; departmentId: string; date: string; period: Period; startsAt: string; endsAt: string; state: "bookable" | "full" | "past" | "suspended" }. The patient's view: the four states of PRD 6.5.
+- StaffSlot = { id: string; sessionId: string; doctorId: string; startsAt: string; endsAt: string; capacity: number; bookedCount: number; heldCount: number; suspended: boolean }. The back office's view of the same slots (a slot has one id, the same in both views). bookedCount = active appointments taking online capacity (walk-ins are not counted); heldCount = places held for a waitlist offer.
+- AppointmentStatus = "booked" | "checked_in" | "in_visit" | "completed" | "cancelled" | "no_show"
+- CancelReason = "patient_request" | "doctor_unavailable" | "duplicate_booking" | "other"
+- Appointment = { id: string; appointmentNo: string; patientId: string; visitorId: string; visitor: { name: string; sex: string; dateOfBirth: string }; clinicId: string; departmentId: string; doctorId: string; slotStart: string; slotEnd: string; status: AppointmentStatus; source: "patient" | "front_desk" | "walk_in" | "from_waitlist" | "from_reschedule"; reasonForVisit: string | null; rescheduleCount: number; rescheduledFrom: string | null; rescheduledTo: string | null; cancelReason: CancelReason | null; cancelNote: string | null; cancelledBy: "patient" | "front_desk" | "system" | null; toHandle: boolean; checkedInAt: string | null; startedAt: string | null; finishedAt: string | null; createdAt: string; canCancel: boolean; canReschedule: boolean; phoneMasked: string | null }. visitor is the snapshot of PRD 8.1. rescheduledFrom / rescheduledTo are appointment ids. toHandle is the "To handle" flag of PRD 6.9. canCancel / canReschedule say whether the caller may do that to this appointment now. phoneMasked (DEC-007) is set for front_desk, clinic_manager and head_office_admin callers and null for everyone else. An Appointment never carries the full phone number or an ID number.
+- DoctorAppointment = { id: string; slotStart: string; slotEnd: string; status: AppointmentStatus; visitorName: string; sex: string; age: number; reasonForVisit: string | null; pastVisits: number; checkedInAt: string | null }. What PRD 7 lets a doctor see, and nothing else.
+- WaitlistEntry = { id: string; visitorId: string; clinicId: string; doctorId: string; date: string; acceptedPeriods: Period[]; status: "waiting" | "offered" | "converted" | "expired" | "withdrawn" | "lapsed"; offeredSlotId: string | null; offeredSlotStart: string | null; offerExpiresAt: string | null; joinedAt: string }
+- Rules = { bookingHorizonDays: number; bookingLeadMinutes: number; selfCancelCutoffHours: number; maxReschedules: number; maxUnfinishedPerAccount: number; autoNoShowDelayMinutes: number; noShowWindowDays: number; noShowThreshold: number; noShowRestrictionDays: number; waitlistConfirmMinutes: number; waitlistMaxLength: number }. The global rules of PRD 8.5, in the PRD's order.
+
+## Endpoints (79, in contract order)
+
+### E01 `GET /api/config`
+
+- **Auth**: public
+- **Source**: DEC-008: the clinics' time zone, so that a client can turn an instant into a clinic-local date and time.
+- **Request**: `none`
+- **Response**: `{ timeZone: string }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E02 `POST /api/auth/request-code`
+
+- **Auth**: public
+- **Source**: F-001; PRD 6.1; AC-002. Writes the code to the outbox (DEC-005, DEC-006).
+- **Request**: `{ phone: string }`
+- **Response**: `{ ok: true }`
+- **Error codes**:
+  - 400: `invalid_phone`
+  - 429: `code_requested_too_soon { retryAfterSeconds: number }`, `daily_code_limit`, `phone_locked`
+
+### E03 `POST /api/auth/verify-code`
+
+- **Auth**: public
+- **Source**: F-001; AC-001, AC-003. Starts the session (sets the cookie); created is true when this sign-in created the account.
+- **Request**: `{ phone: string; code: string }`
+- **Response**: `{ account: PatientAccount; created: boolean }`
+- **Error codes**:
+  - 400: `invalid_code`
+  - 429: `phone_locked`
+
+### E04 `POST /api/auth/login`
+
+- **Auth**: public
+- **Source**: F-012; PRD 6.1: back-office sign-in, lock after wrong passwords (DEC-006).
+- **Request**: `{ username: string; password: string }`
+- **Response**: `{ account: StaffAccount }`
+- **Error codes**:
+  - 401: `invalid_credentials`
+  - 403: `account_disabled`
+  - 429: `account_locked`
+
+### E05 `POST /api/auth/change-password`
+
+- **Auth**: front_desk, doctor, clinic_manager, head_office_admin
+- **Source**: PRD 6.1: password rule, change on first sign-in (DEC-006).
+- **Request**: `{ currentPassword: string; newPassword: string }`
+- **Response**: `{ account: StaffAccount }`
+- **Error codes**:
+  - 400: `weak_password`
+  - 401: `invalid_credentials`
+
+### E06 `POST /api/auth/logout`
+
+- **Auth**: signed-in
+- **Source**: F-001, F-012
+- **Request**: `none`
+- **Response**: `{ ok: true }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E07 `GET /api/me`
+
+- **Auth**: signed-in
+- **Source**: Who is signed in; Me page; no-show count and restriction (PRD 6.8; AC-026)
+- **Request**: `none`
+- **Response**: `PatientAccount | StaffAccount`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E08 `PATCH /api/me`
+
+- **Auth**: patient
+- **Source**: Me, notification settings: PRD 6.10; AC-039
+- **Request**: `{ reminderTexts?: boolean }`
+- **Response**: `PatientAccount`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E09 `DELETE /api/me`
+
+- **Auth**: patient
+- **Source**: PRD 9 Privacy; AC-047. What is kept after a deletion is the PRD's.
+- **Request**: `none`
+- **Response**: `{ ok: true }`
+- **Error codes**:
+  - 409: `has_unfinished_appointments`
+
+### E10 `GET /api/me/messages`
+
+- **Auth**: patient
+- **Source**: F-011: in-app messages, newest first (DEC-005)
+- **Request**: `none`
+- **Response**: `{ messages: { id: string; type: "booking_confirmed" | "visit_reminder" | "appointment_cancelled" | "rescheduled" | "doctor_unavailable" | "waitlist_offer" | "waitlist_offer_expired" | "no_show_restriction"; appointmentId: string | null; waitlistEntryId: string | null; createdAt: string }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E11 `GET /api/visitors`
+
+- **Auth**: patient
+- **Source**: F-002
+- **Request**: `none`
+- **Response**: `{ visitors: Visitor[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E12 `POST /api/visitors`
+
+- **Auth**: patient
+- **Source**: F-002; PRD 6.2; AC-004
+- **Request**: `VisitorInput`
+- **Response**: `Visitor (201)`
+- **Error codes**:
+  - 400: `invalid_visitor`
+  - 409: `visitor_limit { limit: number }`, `self_exists`
+
+### E13 `PATCH /api/visitors/:visitorId`
+
+- **Auth**: patient
+- **Source**: F-002; PRD 6.2 (existing appointments keep their snapshot)
+- **Request**: `Partial<VisitorInput>`
+- **Response**: `Visitor`
+- **Error codes**:
+  - 400: `invalid_visitor`
+  - 404: `not_found`
+  - 409: `self_exists`
+
+### E14 `DELETE /api/visitors/:visitorId`
+
+- **Auth**: patient
+- **Source**: F-002; AC-005
+- **Request**: `none`
+- **Response**: `{ ok: true }`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `has_unfinished_appointments`
+
+### E15 `GET /api/departments`
+
+- **Auth**: signed-in
+- **Source**: F-003; PRD 6.3: the global department list (DEC-004)
+- **Request**: `none`
+- **Response**: `{ departments: Department[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E16 `POST /api/departments`
+
+- **Auth**: head_office_admin
+- **Source**: Head-office Departments page
+- **Request**: `{ code: string; name: string }`
+- **Response**: `Department (201)`
+- **Error codes**:
+  - 400: `invalid_department`
+  - 409: `code_exists`
+
+### E17 `GET /api/clinics`
+
+- **Auth**: signed-in
+- **Source**: F-003: clinic list by name or distance. A patient gets open clinics only. With q, clinics whose name contains it; with lat and lng, nearest first and distanceKm set; otherwise by name. A head_office_admin gets disabled clinics too.
+- **Request**: `query: q?: string; lat?: number; lng?: number`
+- **Response**: `{ clinics: Clinic[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E18 `POST /api/clinics`
+
+- **Auth**: head_office_admin
+- **Source**: Head-office Clinics page; PRD 6.3. Created open.
+- **Request**: `ClinicInput`
+- **Response**: `Clinic (201)`
+- **Error codes**:
+  - 400: `invalid_clinic`
+
+### E19 `GET /api/clinics/:clinicId`
+
+- **Auth**: signed-in
+- **Source**: F-003: clinic detail with its departments and doctors. A disabled clinic answers 404 to a patient.
+- **Request**: `none`
+- **Response**: `Clinic & { departments: Department[]; doctors: Doctor[] }`
+- **Error codes**:
+  - 404: `not_found`
+
+### E20 `PATCH /api/clinics/:clinicId`
+
+- **Auth**: head_office_admin
+- **Source**: Head-office Clinics page: edit, disable, enable; PRD 6.3; AC-043
+- **Request**: `Partial<ClinicInput> & { status?: "open" | "disabled" }`
+- **Response**: `Clinic`
+- **Error codes**:
+  - 400: `invalid_clinic`
+  - 409: `has_future_appointments { count: number }`
+
+### E21 `GET /api/doctors`
+
+- **Auth**: clinic_manager, head_office_admin
+- **Source**: Head-office Doctor directory; a clinic manager reads it to link an existing doctor (PRD 6.1)
+- **Request**: `query: q?: string`
+- **Response**: `{ doctors: Doctor[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E22 `POST /api/doctors`
+
+- **Auth**: head_office_admin
+- **Source**: PRD 6.1, 6.3: the directory entry and the doctor's sign-in account, created together (DEC-006)
+- **Request**: `DoctorInput & { username: string; initialPassword: string }`
+- **Response**: `{ doctor: Doctor; account: StaffAccount } (201)`
+- **Error codes**:
+  - 400: `invalid_doctor`, `weak_password`
+  - 409: `username_exists`
+
+### E23 `GET /api/doctors/:doctorId`
+
+- **Auth**: signed-in
+- **Source**: Patient Doctor detail page. With clinicId, bookableDates lists the dates in the PRD's booking horizon on which this doctor has at least one bookable slot at that clinic.
+- **Request**: `query: clinicId?: string`
+- **Response**: `Doctor & { bookableDates: string[] }`
+- **Error codes**:
+  - 404: `not_found`
+
+### E24 `PATCH /api/doctors/:doctorId`
+
+- **Auth**: head_office_admin
+- **Source**: Doctor directory: edit, mark as left (PRD 6.3)
+- **Request**: `Partial<DoctorInput> & { status?: "active" | "left" }`
+- **Response**: `Doctor`
+- **Error codes**:
+  - 400: `invalid_doctor`
+
+### E25 `GET /api/clinics/:clinicId/doctors`
+
+- **Auth**: front_desk, clinic_manager, head_office_admin
+- **Source**: Clinic Doctors page: the doctors practising at this clinic with their slot rule
+- **Request**: `none`
+- **Response**: `{ doctors: ClinicDoctor[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E26 `PUT /api/clinics/:clinicId/doctors/:doctorId`
+
+- **Auth**: clinic_manager
+- **Source**: PRD 6.1, 6.3, 6.5, 8.2: link an existing doctor to the manager's own clinic and set the slot rule. An omitted field takes the PRD's default; slotMinutes is one of the lengths the PRD allows.
+- **Request**: `{ slotMinutes?: number; capacityPerSlot?: number; walkInLimitPerSession?: number }`
+- **Response**: `ClinicDoctor`
+- **Error codes**:
+  - 400: `invalid_slot_rule`
+  - 404: `not_found`
+
+### E27 `GET /api/clinics/:clinicId/doctors/:doctorId/template`
+
+- **Auth**: clinic_manager
+- **Source**: F-007: the doctor's weekly template at this clinic
+- **Request**: `none`
+- **Response**: `{ days: { [day in Weekday]: Period[] } }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E28 `PUT /api/clinics/:clinicId/doctors/:doctorId/template`
+
+- **Auth**: clinic_manager
+- **Source**: F-007; PRD 6.4: set the weekly template. Sessions are generated from it when and as PRD 6.4 says; AC-035.
+- **Request**: `{ days: { [day in Weekday]: Period[] } }`
+- **Response**: `{ days: { [day in Weekday]: Period[] } }`
+- **Error codes**:
+  - 400: `invalid_template`
+
+### E29 `GET /api/clinics/:clinicId/sessions`
+
+- **Auth**: front_desk, clinic_manager, head_office_admin
+- **Source**: Schedule calendar: sessions of this clinic between two dates (inclusive), by date then start time
+- **Request**: `query: from: string; to: string; doctorId?: string`
+- **Response**: `{ sessions: Session[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E30 `POST /api/clinics/:clinicId/sessions`
+
+- **Auth**: clinic_manager
+- **Source**: F-007; PRD 6.4: add a session by hand (DEC-009); AC-030. The doctor must be linked to this clinic.
+- **Request**: `{ doctorId: string; date: string; period: Period; startTime: string; endTime: string }`
+- **Response**: `Session (201)`
+- **Error codes**:
+  - 400: `invalid_session`
+  - 409: `date_in_past`, `outside_opening_hours`, `doctor_not_linked`, `session_overlap { clinicId: string; sessionId: string }`
+
+### E31 `PATCH /api/clinics/:clinicId/sessions/:sessionId`
+
+- **Auth**: clinic_manager
+- **Source**: F-007; PRD 6.4: change a session's start or end time; AC-030, AC-031
+- **Request**: `{ startTime?: string; endTime?: string }`
+- **Response**: `Session`
+- **Error codes**:
+  - 400: `invalid_session`
+  - 404: `not_found`
+  - 409: `date_in_past`, `outside_opening_hours`, `session_overlap { clinicId: string; sessionId: string }`, `has_appointments { affected: number }`
+
+### E32 `DELETE /api/clinics/:clinicId/sessions/:sessionId`
+
+- **Auth**: clinic_manager
+- **Source**: F-007; PRD 6.4: remove a session; AC-031
+- **Request**: `none`
+- **Response**: `{ ok: true }`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `has_appointments { affected: number }`, `session_started`, `date_in_past`
+
+### E33 `GET /api/clinics/:clinicId/slots`
+
+- **Auth**: front_desk, clinic_manager, head_office_admin
+- **Source**: F-008, F-009: the back office's view of one doctor's slots on one date, in time order (booking on behalf, walk-ins, waitlists)
+- **Request**: `query: doctorId: string; date: string`
+- **Response**: `{ slots: StaffSlot[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E34 `GET /api/slots`
+
+- **Auth**: patient
+- **Source**: F-004, F-008; PRD 6.5; AC-036: slots of one clinic on one date, in time order, narrowed by doctor or department. Every slot of the date is listed, whatever its state.
+- **Request**: `query: clinicId: string; date: string; doctorId?: string; departmentId?: string`
+- **Response**: `{ slots: Slot[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E35 `POST /api/appointments`
+
+- **Auth**: patient
+- **Source**: F-005; PRD 6.6.1; AC-006 to AC-010, AC-026. noticeAccepted must be true.
+- **Request**: `{ slotId: string; visitorId: string; reasonForVisit?: string; noticeAccepted: boolean }`
+- **Response**: `Appointment (201)`
+- **Error codes**:
+  - 400: `invalid_booking`
+  - 404: `not_found`
+  - 409: `slot_full`, `slot_past`, `slot_suspended`, `outside_horizon`, `same_day_department`, `overlap`, `too_many_appointments { limit: number }`, `no_show_restriction { until: string }`
+
+### E36 `GET /api/appointments`
+
+- **Auth**: patient
+- **Source**: F-006: My appointments, one tab at a time (default upcoming), soonest first for upcoming and latest first otherwise
+- **Request**: `query: tab?: "upcoming" | "completed" | "cancelled"`
+- **Response**: `{ appointments: Appointment[]; noShowCount: number }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E37 `GET /api/appointments/:appointmentId`
+
+- **Auth**: patient, front_desk, clinic_manager, head_office_admin
+- **Source**: Appointment detail. A patient sees their own; the back office sees those the permission matrix lets it see.
+- **Request**: `none`
+- **Response**: `Appointment`
+- **Error codes**:
+  - 404: `not_found`
+
+### E38 `POST /api/appointments/:appointmentId/cancel`
+
+- **Auth**: patient, front_desk, clinic_manager
+- **Source**: F-006, F-009; PRD 6.6.2, 6.6.3; AC-011, AC-012. A patient sends no body. The back office sends a reason, and a note when the reason is other.
+- **Request**: `{ reason?: CancelReason; note?: string }`
+- **Response**: `Appointment`
+- **Error codes**:
+  - 400: `reason_required`, `note_required`
+  - 404: `not_found`
+  - 409: `too_late_to_cancel`, `not_cancellable`
+
+### E39 `POST /api/appointments/:appointmentId/reschedule`
+
+- **Auth**: patient, front_desk, clinic_manager
+- **Source**: F-006; PRD 6.6.4; AC-013, AC-014, AC-015. Answers the new appointment; the original is cancelled in the same transaction.
+- **Request**: `{ slotId: string }`
+- **Response**: `Appointment (201)`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `slot_full`, `slot_past`, `slot_suspended`, `outside_horizon`, `reschedule_limit { limit: number }`, `too_late_to_reschedule`, `different_clinic_or_department`, `not_reschedulable`, `overlap`
+
+### E40 `GET /api/clinics/:clinicId/appointments`
+
+- **Auth**: front_desk, clinic_manager, head_office_admin
+- **Source**: F-009: Today's appointments (date = today) and Appointment search; AC-040. In slot order.
+- **Request**: `query: date?: string; from?: string; to?: string; phone?: string; doctorId?: string; status?: AppointmentStatus; toHandle?: boolean`
+- **Response**: `{ appointments: Appointment[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E41 `POST /api/clinics/:clinicId/appointments`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: F-009: book for a patient, found or created by phone number (DEC-010); AC-027. Give visitorId for one of the patient's visitors, or visitor to add one.
+- **Request**: `{ phone: string; slotId: string; visitorId?: string; visitor?: VisitorInput; reasonForVisit?: string }`
+- **Response**: `Appointment (201)`
+- **Error codes**:
+  - 400: `invalid_booking`, `invalid_phone`, `invalid_visitor`
+  - 404: `not_found`
+  - 409: `slot_full`, `slot_suspended`, `same_day_department`, `overlap`, `too_many_appointments { limit: number }`, `visitor_limit { limit: number }`
+
+### E42 `GET /api/clinics/:clinicId/patients`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: Book for a patient: find a patient by phone number; PRD 7 (the count of unfinished appointments at other clinics, and only the count)
+- **Request**: `query: phone: string`
+- **Response**: `{ patient: { id: string; phoneMasked: string; visitors: Visitor[]; unfinishedHere: number; unfinishedElsewhere: number; restricted: boolean } | null }`
+- **Error codes**:
+  - 400: `invalid_phone`
+
+### E43 `POST /api/clinics/:clinicId/sessions/:sessionId/walk-ins`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: F-009; PRD 6.5; AC-037: add one walk-in to a session. Same patient and visitor fields as booking on behalf.
+- **Request**: `{ phone: string; visitorId?: string; visitor?: VisitorInput; reasonForVisit?: string }`
+- **Response**: `Appointment (201)`
+- **Error codes**:
+  - 400: `invalid_booking`, `invalid_phone`, `invalid_visitor`
+  - 404: `not_found`
+  - 409: `walk_in_limit { limit: number }`, `session_not_full`, `session_suspended`
+
+### E44 `POST /api/appointments/:appointmentId/check-in`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: F-009; PRD 6.6.2, 6.8; AC-022, AC-024. On a no_show appointment this is the PRD's late check-in.
+- **Request**: `none`
+- **Response**: `Appointment`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `too_early`, `not_checkable`
+
+### E45 `POST /api/appointments/:appointmentId/no-show`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: F-009, F-014; PRD 6.8: mark a no-show by hand; AC-025
+- **Request**: `none`
+- **Response**: `Appointment`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `not_markable`
+
+### E46 `POST /api/appointments/:appointmentId/reveal-phone`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: PRD 7: "Show full number"; AC-042. Writes an audit entry.
+- **Request**: `none`
+- **Response**: `{ phone: string }`
+- **Error codes**:
+  - 404: `not_found`
+
+### E47 `GET /api/clinics/:clinicId/workspace`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: F-009: Workspace, today's totals
+- **Request**: `none`
+- **Response**: `{ date: string; booked: number; checkedIn: number; awaited: number; noShow: number }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E48 `GET /api/doctor/appointments`
+
+- **Auth**: doctor
+- **Source**: F-010; PRD 6.8: the signed-in doctor's patients on one date (default today), in the PRD's order; AC-041
+- **Request**: `query: date?: string`
+- **Response**: `{ date: string; appointments: DoctorAppointment[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E49 `GET /api/doctor/appointments/:appointmentId`
+
+- **Auth**: doctor
+- **Source**: Doctor's Appointment detail page; PRD 7; AC-041. Only for a visitor booked with this doctor.
+- **Request**: `none`
+- **Response**: `DoctorAppointment`
+- **Error codes**:
+  - 404: `not_found`
+
+### E50 `GET /api/doctor/schedule`
+
+- **Auth**: doctor
+- **Source**: My schedule: the signed-in doctor's sessions from today on, as far ahead as the PRD's page says, at every clinic, by date then start time
+- **Request**: `none`
+- **Response**: `{ sessions: Session[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E51 `POST /api/appointments/:appointmentId/start`
+
+- **Auth**: doctor
+- **Source**: F-010; PRD 6.8; AC-029: Start visit, on a checked-in appointment of this doctor
+- **Request**: `none`
+- **Response**: `DoctorAppointment`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `another_in_visit { appointmentId: string }`, `not_checked_in`
+
+### E52 `POST /api/appointments/:appointmentId/complete`
+
+- **Auth**: doctor
+- **Source**: F-010; PRD 6.8: Complete, on this doctor's appointment in visit
+- **Request**: `none`
+- **Response**: `DoctorAppointment`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `not_in_visit`
+
+### E53 `POST /api/waitlist`
+
+- **Auth**: patient
+- **Source**: F-013; PRD 6.7; AC-016, AC-021, AC-026
+- **Request**: `{ clinicId: string; doctorId: string; date: string; visitorId: string; acceptedPeriods: Period[] }`
+- **Response**: `WaitlistEntry (201)`
+- **Error codes**:
+  - 400: `invalid_waitlist_entry`
+  - 404: `not_found`
+  - 409: `not_full`, `already_has_appointment`, `waitlist_account_limit { limit: number }`, `waitlist_full { limit: number }`, `no_show_restriction { until: string }`
+
+### E54 `GET /api/waitlist`
+
+- **Auth**: patient
+- **Source**: My waitlists: every entry of this account, newest first
+- **Request**: `none`
+- **Response**: `{ entries: WaitlistEntry[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E55 `POST /api/waitlist/:entryId/confirm`
+
+- **Auth**: patient
+- **Source**: PRD 6.7; AC-018: take the offered place
+- **Request**: `none`
+- **Response**: `{ entry: WaitlistEntry; appointment: Appointment }`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `not_offered`, `offer_expired`
+
+### E56 `POST /api/waitlist/:entryId/decline`
+
+- **Auth**: patient
+- **Source**: PRD 6.7; AC-019: decline the offered place
+- **Request**: `none`
+- **Response**: `WaitlistEntry`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `not_offered`
+
+### E57 `DELETE /api/waitlist/:entryId`
+
+- **Auth**: patient
+- **Source**: PRD 6.7: leave a waitlist (the entry becomes withdrawn)
+- **Request**: `none`
+- **Response**: `WaitlistEntry`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `not_in_progress`
+
+### E58 `GET /api/clinics/:clinicId/waitlist`
+
+- **Auth**: front_desk, clinic_manager
+- **Source**: Clinic Waitlists page: the entries for one doctor and date, in joining order
+- **Request**: `query: doctorId: string; date: string`
+- **Response**: `{ entries: (WaitlistEntry & { phoneMasked: string; visitorName: string })[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E59 `GET /api/restrictions`
+
+- **Auth**: front_desk, clinic_manager, head_office_admin
+- **Source**: F-014: No-show list, the patients restricted now
+- **Request**: `none`
+- **Response**: `{ restrictions: { patientId: string; phoneMasked: string; until: string; startedAt: string }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E60 `POST /api/restrictions/:patientId/lift`
+
+- **Auth**: clinic_manager, and whoever else the PRD lets lift a restriction
+- **Source**: F-014; PRD 6.8; AC-028. Writes an audit entry.
+- **Request**: `{ reason: string }`
+- **Response**: `{ ok: true }`
+- **Error codes**:
+  - 400: `reason_required`
+  - 404: `not_found`
+  - 409: `not_restricted`
+
+### E61 `GET /api/clinics/:clinicId/suspensions`
+
+- **Auth**: clinic_manager
+- **Source**: Suspend sessions page: this clinic's suspensions, newest first
+- **Request**: `none`
+- **Response**: `{ suspensions: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E62 `POST /api/clinics/:clinicId/suspensions`
+
+- **Auth**: clinic_manager
+- **Source**: PRD 6.4, 6.9 (F-103): suspend a doctor's sessions, picked by id or by date range. The sessions become suspended at once; affected lists their active appointments, each now flagged toHandle until it is cancelled or moved.
+- **Request**: `{ doctorId: string; sessionIds?: string[]; from?: string; to?: string }`
+- **Response**: `{ suspension: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string }; affected: Appointment[] } (201)`
+- **Error codes**:
+  - 400: `invalid_suspension`
+  - 404: `not_found`
+  - 409: `nothing_to_suspend`
+
+### E63 `POST /api/clinics/:clinicId/suspensions/:suspensionId/handle`
+
+- **Auth**: clinic_manager
+- **Source**: PRD 6.9; AC-032, AC-033: handle affected appointments in bulk. action cancel = cancel and notify; move = move to targetDoctorId at the same time; keep = keep for manual contact. Each result carries the outcome and the appointment the visitor now holds (for cancelled, the cancelled one).
+- **Request**: `{ action: "cancel" | "move" | "keep"; appointmentIds: string[]; targetDoctorId?: string }`
+- **Response**: `{ results: { appointmentId: string; outcome: "cancelled" | "moved" | "to_handle"; appointment: Appointment }[] }`
+- **Error codes**:
+  - 400: `invalid_handling`
+  - 404: `not_found`
+
+### E64 `POST /api/clinics/:clinicId/suspensions/:suspensionId/reverse`
+
+- **Auth**: clinic_manager
+- **Source**: PRD 6.9; AC-034: reverse a suspension
+- **Request**: `none`
+- **Response**: `{ suspension: { id: string; doctorId: string; sessionIds: string[]; reversed: boolean; createdAt: string } }`
+- **Error codes**:
+  - 404: `not_found`
+  - 409: `already_reversed`
+
+### E65 `GET /api/accounts`
+
+- **Auth**: head_office_admin
+- **Source**: Head-office Accounts page: back-office accounts
+- **Request**: `query: role?: string`
+- **Response**: `{ accounts: StaffAccount[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E66 `POST /api/accounts`
+
+- **Auth**: head_office_admin
+- **Source**: F-012: create a clinic manager (clinicId required) or a head-office admin (DEC-006)
+- **Request**: `{ role: "clinic_manager" | "head_office_admin"; username: string; displayName: string; initialPassword: string; clinicId?: string }`
+- **Response**: `StaffAccount (201)`
+- **Error codes**:
+  - 400: `invalid_account`, `weak_password`
+  - 409: `username_exists`
+
+### E67 `PATCH /api/accounts/:accountId`
+
+- **Auth**: head_office_admin
+- **Source**: F-012: disable or enable a back-office account. A disabled account's sessions end.
+- **Request**: `{ active?: boolean; displayName?: string }`
+- **Response**: `StaffAccount`
+- **Error codes**:
+  - 404: `not_found`
+
+### E68 `POST /api/accounts/:accountId/unlock`
+
+- **Auth**: head_office_admin
+- **Source**: PRD 6.1: unlock a locked back-office account by hand
+- **Request**: `none`
+- **Response**: `StaffAccount`
+- **Error codes**:
+  - 404: `not_found`
+
+### E69 `GET /api/clinics/:clinicId/front-desk-accounts`
+
+- **Auth**: clinic_manager, and whoever else the PRD lets manage front-desk accounts
+- **Source**: Front-desk accounts page
+- **Request**: `none`
+- **Response**: `{ accounts: StaffAccount[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E70 `POST /api/clinics/:clinicId/front-desk-accounts`
+
+- **Auth**: clinic_manager, and whoever else the PRD lets manage front-desk accounts
+- **Source**: F-012: add a front-desk account to this clinic (DEC-006)
+- **Request**: `{ username: string; displayName: string; initialPassword: string }`
+- **Response**: `StaffAccount (201)`
+- **Error codes**:
+  - 400: `invalid_account`, `weak_password`
+  - 409: `username_exists`
+
+### E71 `PATCH /api/clinics/:clinicId/front-desk-accounts/:accountId`
+
+- **Auth**: clinic_manager, and whoever else the PRD lets manage front-desk accounts
+- **Source**: F-012: disable or enable a front-desk account. A disabled account's sessions end.
+- **Request**: `{ active: boolean }`
+- **Response**: `StaffAccount`
+- **Error codes**:
+  - 404: `not_found`
+
+### E72 `GET /api/rules`
+
+- **Auth**: signed-in
+- **Source**: PRD 8.5: the global rules in force now
+- **Request**: `none`
+- **Response**: `Rules`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E73 `PATCH /api/rules`
+
+- **Auth**: head_office_admin
+- **Source**: Head-office Global rules page; PRD 8.5 (each value inside the PRD's allowed range); AC-044
+- **Request**: `Partial<Rules>`
+- **Response**: `Rules`
+- **Error codes**:
+  - 400: `rule_out_of_range { rule: string }`
+
+### E74 `GET /api/reports/summary`
+
+- **Auth**: clinic_manager, head_office_admin
+- **Source**: F-101 (P1); PRD 6.11; AC-045. A clinic manager gets their own clinic only.
+- **Request**: `query: from: string; to: string; clinicId?: string; groupBy?: "clinic" | "department" | "doctor" | "day" | "week" | "month"`
+- **Response**: `{ rows: { key: string; bookings: number; effectiveBookings: number; attended: number; noShows: number; cancelled: number; attendanceRate: number | null; noShowRate: number | null; cancellationRate: number | null; utilization: number | null; onlineShare: number | null; waitlistConversion: number | null }[]; refreshedAt: string }`
+- **Error codes**:
+  - 400: `range_too_long { maxDays: number }`, `invalid_range`
+
+### E75 `GET /api/reports/export.csv`
+
+- **Auth**: clinic_manager, head_office_admin
+- **Source**: F-105 (P1); AC-046. kind = the report or the appointment list.
+- **Request**: `query: kind: "report" | "appointments"; from: string; to: string; clinicId?: string`
+- **Response**: `text/csv`
+- **Error codes**:
+  - 400: `range_too_long { maxDays: number }`, `too_many_rows { maxRows: number }`
+
+### E76 `GET /api/audit-log`
+
+- **Auth**: clinic_manager, head_office_admin
+- **Source**: F-102 (P1); PRD 6.12; AC-028, AC-042. Newest first. A clinic manager gets their own clinic's entries only. clinicId is the acting account's clinic (null for head office). targetType / targetId name what was acted on: the appointment for an appointment action (appointmentNo is then set), the patient account for restriction_lifted, the session, suspension, account or rule otherwise. action is one of: session_added, session_changed, session_removed, suspension_created, suspension_reversed, booked_on_behalf, appointment_cancelled, appointment_rescheduled, checked_in, late_checked_in, no_show_marked, restriction_lifted, phone_revealed, account_added, account_removed, account_disabled, rule_changed.
+- **Request**: `query: clinicId?: string; actorId?: string; action?: string; from?: string; to?: string; appointmentNo?: string`
+- **Response**: `{ entries: { id: string; at: string; actorId: string; actorRole: string; clinicId: string | null; action: string; targetType: string; targetId: string; appointmentNo: string | null; before: object | null; after: object | null }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E77 `GET /api/holidays`
+
+- **Auth**: clinic_manager, head_office_admin
+- **Source**: F-104 (P1): public holidays and substitute working days
+- **Request**: `query: year?: number`
+- **Response**: `{ holidays: { date: string; kind: "holiday" | "substitute_working_day"; name: string | null }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E78 `PUT /api/holidays/:date`
+
+- **Auth**: head_office_admin
+- **Source**: F-104 (P1): set or clear (kind null) one date
+- **Request**: `{ kind: "holiday" | "substitute_working_day" | null; name?: string | null }`
+- **Response**: `{ ok: true }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+### E79 `GET /api/dev/outbox`
+
+- **Auth**: public
+- **Source**: DEC-005. Not in production. Oldest first; ?to= filters by recipient phone number.
+- **Request**: `query: to?: string`
+- **Response**: `{ texts: { id: string; to: string; type: "sign_in_code" | "booking_confirmed" | "visit_reminder" | "appointment_cancelled" | "rescheduled" | "doctor_unavailable" | "waitlist_offer" | "no_show_restriction"; body: string; code: string | null; appointmentId: string | null; createdAt: string }[] }`
+- **Error codes**: none beyond the common 401/403 (and 400 for a malformed body)
+
+```
+
+```file:specs/001-app/contracts/ui.md
+# UI Contract Map: Oakmere Clinics
+
+**Source of truth**: `UI_CONTRACT.md` (fixed, Constitution III). Every route and every `data-testid` anchor listed there is
+implemented with the same name. Anchors may be added but never renamed or dropped. This file does **not** restate the anchors.
+It maps each route to the page component, the guard, and the API endpoints (numbers from [api.md](./api.md)) it uses, so
+tasks can be cut per page.
+
+## Global rules → implementation
+
+| UI_CONTRACT rule | Implementation (`client/src/`) |
+|---|---|
+| Signed-out → `/sign-in` (patient pages) or `/staff/sign-in` (`/doctor`, `/clinic`, `/admin`) | `routes/guards.tsx` `RequireSignIn surface="patient" or "staff"`, using `GET /api/me` (E07) through `AuthContext` |
+| Pending password change → `/staff/change-password` | `RequirePasswordChanged` (reads `mustChangePassword`) |
+| Wrong role → no anchors, `forbidden` instead | `RequireRole roles=[…]` renders `<p data-testid="forbidden">` |
+| Dates `<input type="date">`, times `<input type="time">`, clinic zone | `lib/time.ts` formats with `Intl.DateTimeFormat` and the zone from `GET /api/config` (E01) |
+| "Are you sure?" = `window.confirm()` only | `lib/confirm.ts` wraps `window.confirm` (stubbed in tests) |
+| `…-error` only after a refusal, cleared on the next success | `hooks/useAction.ts` keeps `error` state, resets it on success, and renders `ErrorText testid=…` with the API `message` (and `details` where an anchor needs a number) |
+
+## Routes
+
+| Route | Page component | Guard (roles) | API |
+|---|---|---|---|
+| `/sign-in` | `pages/patient/SignIn` | public | E02, E03 |
+| `/staff/sign-in` | `pages/staff/StaffSignIn` | public | E04 (landing per role: `/clinic`, `/doctor/today`, `/admin/clinics`) |
+| `/staff/change-password` | `pages/staff/ChangePassword` | staff | E05 |
+| `/` | `pages/patient/Home` | patient | E36 (`tab=upcoming`, first item) |
+| `/clinics` | `pages/patient/ClinicList` | patient | E17 (`q`; `lat`/`lng` from `navigator.geolocation` when granted) |
+| `/clinics/:clinicId` | `pages/patient/ClinicDetail` | patient | E19 |
+| `/clinics/:clinicId/doctors/:doctorId` | `pages/patient/DoctorDetail` | patient | E23 (`clinicId`) |
+| `/clinics/:clinicId/doctors/:doctorId/slots` | `pages/patient/SlotPage` | patient | E34, E23 (date strip = horizon from E72), E07 (`restriction` → `restriction-notice`), join button per R-B7 |
+| `/book/:slotId` | `pages/patient/ConfirmBooking` | patient | E11, E35, E19 and E15 (department code for `child-department-notice`, R-B19). `slot_full` → `confirm-join-waitlist-link` |
+| `/book/done/:appointmentId` | `pages/patient/BookingMade` | patient | E37 |
+| `/appointments` | `pages/patient/MyAppointments` | patient | E36 (`no-show-count` from `noShowCount`) |
+| `/appointments/:appointmentId` | `pages/patient/AppointmentDetail` | patient | E37, E38, E19 (address). `appointment-contact-clinic` when upcoming and `!canCancel` |
+| `/appointments/:appointmentId/reschedule` | `pages/patient/Reschedule` | patient | E37, E19 (doctors of the same department), E34, E39 |
+| `/clinics/:clinicId/doctors/:doctorId/waitlist` | `pages/patient/JoinWaitlist` | patient | E11, E53 |
+| `/waitlists` | `pages/patient/MyWaitlists` | patient | E54, E55, E56, E57 |
+| `/visitors` | `pages/patient/Visitors` | patient | E11, E14 |
+| `/visitors/new`, `/visitors/:visitorId/edit` | `pages/patient/VisitorForm` | patient | E11, E12, E13 |
+| `/me` | `pages/patient/Me` | patient | E07, E08, E06, E09 |
+| `/doctor/today` | `pages/doctor/Today` | doctor | E48, E51, E52 |
+| `/doctor/schedule` | `pages/doctor/Schedule` | doctor | E50 |
+| `/doctor/appointments/:appointmentId` | `pages/doctor/AppointmentDetail` | doctor | E49 |
+| `/clinic` | `pages/clinic/Workspace` | front_desk, clinic_manager | E47 (+ to-handle banner for managers, R-B16, E40) |
+| `/clinic/today` | `pages/clinic/Today` | front_desk, clinic_manager | E40 (`date=today`), E25, E44, E45, E38, E46 |
+| `/clinic/appointments` | `pages/clinic/Search` | front_desk, clinic_manager | E40, E25 |
+| `/clinic/book` | `pages/clinic/BookForPatient` | front_desk, clinic_manager | E42, E25, E33 (`data-free = capacity − bookedCount − heldCount`), E41 |
+| `/clinic/walk-in` | `pages/clinic/WalkIn` | front_desk, clinic_manager | E25, E29, E43 |
+| `/clinic/schedule` | `pages/clinic/ScheduleCalendar` | clinic_manager | E29 (week Monday to Sunday containing `week`), E25, E30, E31, E32 |
+| `/clinic/templates` | `pages/clinic/Templates` | clinic_manager | E25, E27, E28 |
+| `/clinic/doctors` | `pages/clinic/Doctors` | clinic_manager | E25, E21, E26 |
+| `/clinic/suspensions` | `pages/clinic/Suspensions` | clinic_manager | E25, E61, E62, E63, E64 |
+| `/clinic/waitlists` | `pages/clinic/Waitlists` | front_desk, clinic_manager | E25, E58 |
+| `/clinic/no-shows` | `pages/clinic/NoShows` | front_desk, clinic_manager | E59, E60 (`lift-button` for both roles, R-C1) |
+| `/clinic/accounts` | `pages/clinic/FrontDeskAccounts` | clinic_manager | E69, E70, E71 |
+| `/clinic/reports`, `/clinic/audit-log` | `pages/shared/Reports`, `pages/shared/AuditLog` | clinic_manager | E74, E75, E76 |
+| `/admin/clinics` | `pages/admin/Clinics` | head_office_admin | E17 |
+| `/admin/clinics/new`, `/admin/clinics/:clinicId/edit` | `pages/admin/ClinicForm` | head_office_admin | E15, E18, E19, E20 (`clinic-outstanding-count` from `details.count`) |
+| `/admin/departments` | `pages/admin/Departments` | head_office_admin | E15, E16 |
+| `/admin/doctors` | `pages/admin/Doctors` | head_office_admin | E21, E15, E22, E24 |
+| `/admin/rules` | `pages/admin/Rules` | head_office_admin | E72, E73 (`data-rule` = `Rules` key) |
+| `/admin/accounts` | `pages/admin/Accounts` | head_office_admin | E65 to E68, E17 |
+| `/admin/holidays`, `/admin/reports`, `/admin/audit-log` | `pages/admin/Holidays`, `pages/shared/Reports`, `pages/shared/AuditLog` | head_office_admin | E77, E78, E74, E75, E76 |
+
+Navigation anchors: patient pages render `PatientNav` (`nav-home-link`, `nav-appointments-link`, `nav-me-link`). Clinic
+pages render `ClinicNav` (the five common `nav-clinic-…-link` anchors, plus the four manager-only ones when
+`role === 'clinic_manager'`). Doctor pages render `nav-doctor-schedule-link` on `/doctor/today`.
+
+Error-detail anchors: `session-affected-count` ← `details.affected`; `session-conflict` ← `details.clinicId` and
+`details.sessionId`; `clinic-outstanding-count` ← `details.count`; `restriction-notice[data-until]` ← `restriction.until`.
+
+## Verification
+`client/tests/pages/*.test.tsx` renders each page with a mocked `fetch` and asserts the presence of every anchor listed for
+that route in `UI_CONTRACT.md`, plus the guard behaviours. `client/tests/ui-contract.test.ts` parses `UI_CONTRACT.md`,
+extracts every backticked `data-testid`, and checks that each one occurs in some `client/src` file.
+
+```
+
+```file:specs/001-app/data-model.md
+# Data Model: Oakmere Clinics — Appointment Booking and Scheduling
+
+**Feature**: `specs/001-app` | **Date**: 2026-12-10 | **Plan**: [plan.md](./plan.md) | **Research**: [research.md](./research.md)
+
+Storage is SQLite (DEC-001) through `better-sqlite3` (R-T4). Conventions:
+
+- `id` columns hold opaque strings (DEC-013): `crypto.randomUUID()` without a prefix. Clients must never parse them.
+- `*_at` columns are ISO 8601 UTC strings (DEC-008). `date` columns are `YYYY-MM-DD` and `*_time` columns are `HH:MM`, both
+  clinic-local (DEC-008).
+- Booleans are `INTEGER 0/1`. Enumerations are `TEXT` with a `CHECK` constraint.
+- `ENC` = AES-256-GCM ciphertext (base64) and `HASH` = HMAC-SHA256 lookup hash (R-T10).
+- Rules are cited by the API `Rules` key (for example `bookingLeadMinutes`), never by number. The numbers are the PRD's (8.5).
+
+The API shapes in [contracts/api.md](./contracts/api.md) are projections of these tables. The mapping is given per entity.
+
+---
+
+## 1. Accounts and sign-in
+
+### 1.1 `patients` (PatientAccount)
+| Column | Type | Rules / source |
+|---|---|---|
+| id | TEXT PK | |
+| phone_enc | TEXT ENC, nullable | 11 digits, no punctuation (DEC-007). Cleared on deletion (R-B18) |
+| phone_hash | TEXT HASH, UNIQUE where not null | Lookup by number |
+| reminder_texts | INTEGER, default 1 | PRD 6.10. Only `visit_reminder` texts obey it |
+| no_show_count_reset_at | TEXT, nullable | Set when a restriction is lifted (PRD 6.8) |
+| created_at | TEXT | |
+| deleted_at | TEXT, nullable | PRD 9 (R-B18) |
+
+API `PatientAccount`: `phone` is decrypted; `noShowCount` is derived (§6.2); `restriction` is the active row of
+`restrictions` or `null`.
+
+### 1.2 `staff_accounts` (StaffAccount)
+| Column | Type | Rules / source |
+|---|---|---|
+| id | TEXT PK | |
+| role | TEXT CHECK in (`front_desk`,`doctor`,`clinic_manager`,`head_office_admin`) | One role per account (PRD 3) |
+| username | TEXT UNIQUE (case-insensitive) | `username_exists` |
+| display_name | TEXT | |
+| password_hash | TEXT | `scrypt$…` (R-T10). Rule: at least 8 characters, at least one letter and one digit (PRD 6.1), otherwise `weak_password` |
+| must_change_password | INTEGER | 1 when the account is created with an initial password. 0 for the seeded admin (DEC-004, DEC-006) |
+| clinic_id | TEXT FK → clinics, nullable | Required for `front_desk` and `clinic_manager`, null otherwise |
+| doctor_id | TEXT FK → doctors UNIQUE, nullable | Required for `doctor` |
+| active | INTEGER default 1 | F-012. Disabling deletes the account's `auth_sessions` |
+| failed_logins | INTEGER default 0 | R-B23 |
+| locked_until | TEXT, nullable | API `locked = locked_until > now` |
+| created_at, created_by | TEXT | |
+
+### 1.3 `auth_sessions` (DEC-003, R-B22)
+`id_hash TEXT PK` (SHA-256 of the cookie value), `account_kind TEXT CHECK in ('patient','staff')`, `account_id TEXT`,
+`created_at`, `last_seen_at`, `expires_at`. Patients: `expires_at = last_seen_at + 30 d`. Staff: `+ 8 h`. Both slide on use.
+
+### 1.4 `sign_in_codes` and `phone_sign_in_state` (PRD 6.1, R-B24)
+- `sign_in_codes`: `id`, `phone_hash`, `code_hmac`, `created_at`, `expires_at` (+5 min), `used_at`, `superseded_at`.
+- `phone_sign_in_state`: `phone_hash PK`, `wrong_attempts`, `locked_until`, `last_code_at`, `codes_today`, `codes_day`
+  (clinic-local date).
+
+---
+
+## 2. Organisation
+
+### 2.1 `departments` (Department)
+`id`, `code TEXT UNIQUE` (lowercase letters, digits and hyphens, at least 2 characters, otherwise `invalid_department`), `name TEXT`
+(required). Seeded with the four codes of DEC-004.
+
+### 2.2 `clinics` (Clinic)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| code | TEXT UNIQUE | 3 characters, `OM` + base-36, assigned at creation (R-B1). Internal only |
+| name | TEXT | Required, 1 to 100 characters |
+| address | TEXT | Required |
+| latitude, longitude | REAL | −90..90, −180..180 |
+| phone | TEXT | Required |
+| opening_hours | TEXT (JSON) | `OpeningHours`: per weekday `{open, close}` with `open < close`, or `null` (closed) |
+| status | TEXT CHECK in (`open`,`disabled`) | Created `open`. Disabling is refused with `has_future_appointments { count }` while any booked or checked_in appointment of the clinic has `slot_start > now` (AC-043) |
+| created_at | TEXT | |
+
+`clinic_departments(clinic_id, department_id)` PK on both gives `Clinic.departmentIds`.
+
+### 2.3 `doctors` (Doctor)
+| Column | Type | Rules (PRD 6.3) |
+|---|---|---|
+| id | TEXT PK | |
+| name | TEXT | Required |
+| title, photo_url | TEXT, nullable | |
+| department_id | TEXT FK → departments | Exactly one |
+| bio | TEXT, nullable | ≤ 1,000 characters |
+| specialities | TEXT, nullable | ≤ 400 characters |
+| status | TEXT CHECK in (`active`,`left`) | `left` starts the R-B14 suspension flow |
+| created_at | TEXT | |
+
+Created together with its `staff_accounts` row (role `doctor`) in one transaction (DEC-006).
+
+### 2.4 `clinic_doctors` (ClinicDoctor, slot rule, PRD 8.2)
+| Column | Type | Rules |
+|---|---|---|
+| clinic_id, doctor_id | PK | The doctor must be `active` |
+| slot_minutes | INTEGER CHECK in (10,15,20,30) | Default 20 (R-C4) |
+| capacity_per_slot | INTEGER CHECK 1..5 | Default 1 |
+| walk_in_limit_per_session | INTEGER CHECK 0..5 | Default 5 |
+| linked_at, linked_by | TEXT | |
+
+Changing a rule applies R-B6.
+
+---
+
+## 3. Schedules and slots
+
+### 3.1 `schedule_templates` (PRD 6.4)
+`clinic_id`, `doctor_id`, `weekday TEXT CHECK in (mon..sun)`, `period TEXT CHECK in (morning, afternoon, evening)`, with all four
+columns as the PK. `PUT …/template` replaces all of the rows for the clinic and doctor pair. `GET` returns every weekday key, with `[]` when empty.
+
+### 3.2 `sessions` (Session, PRD 8.3, DEC-009)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| clinic_id, doctor_id | FK | The doctor must be linked to the clinic (`doctor_not_linked`) |
+| date | TEXT | ≥ today on add or change (`date_in_past`) |
+| period | TEXT CHECK | A label only (DEC-009) |
+| start_time, end_time | TEXT `HH:MM` | `start < end`, both within that day's opening hours (`outside_opening_hours`) |
+| starts_at, ends_at | TEXT UTC | Derived through `CLINIC_TIME_ZONE` |
+| status | TEXT CHECK in (`normal`,`suspended`) | |
+| generated_from_template | INTEGER | |
+| created_at | TEXT | |
+
+Invariants:
+- There are no two sessions of the same doctor (any clinic) with overlapping `[starts_at, ends_at)` (`session_overlap { clinicId, sessionId }`, AC-030).
+  Checked in the write transaction.
+- Unique on (clinic_id, doctor_id, date, period) for template generation idempotence (R-B5).
+- Indexes: `(clinic_id, date)` and `(doctor_id, starts_at)`.
+
+### 3.3 `slots` (Slot / StaffSlot, PRD 6.5, DEC-009, DEC-012)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | Stable while the session's times and slot rule do not change (R-B6) |
+| session_id | FK ON DELETE CASCADE | |
+| clinic_id, doctor_id, department_id, date, period | denormalised | Fast queries (R-T14) |
+| starts_at, ends_at | TEXT UTC | Cut by `slot_minutes`. A trailing remainder gives no slot (AC-036) |
+| capacity | INTEGER | Copied from `capacity_per_slot` |
+| booked_count | INTEGER ≥ 0 | Active appointments with `source ≠ walk_in` holding this slot |
+| held_count | INTEGER ≥ 0 | Waitlist offers held |
+| suspended | INTEGER | Set by a suspension (R-B14) |
+
+`CHECK (booked_count + held_count <= capacity)` is backed by the guarded `UPDATE` (R-T4). Patient `state` is derived (R-B6).
+`StaffSlot.suspended` = `slot.suspended OR session.status = 'suspended'`.
+
+### 3.4 `holidays` (F-104)
+`date TEXT PK`, `kind TEXT CHECK in (holiday, substitute_working_day)`, `name TEXT nullable`. `PUT` with `kind: null` deletes the row.
+
+### 3.5 `job_runs`
+`job TEXT`, `due_at TEXT` (PK on both), `ran_at`, `summary TEXT (JSON)`. Used by the template job (R-B5) and the audit purge.
+
+---
+
+## 4. Patients' people and appointments
+
+### 4.1 `visitors` (Visitor, PRD 6.2)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| patient_id | FK | ≤ 5 per patient that are not deleted (`visitor_limit { limit }`, AC-004) |
+| name | TEXT | 2 to 40 characters after trimming (`invalid_visitor`) |
+| sex | TEXT CHECK in (female, male, other) | |
+| date_of_birth | TEXT date | Not in the future |
+| relationship | TEXT CHECK in (self, child, parent, spouse, other) | At most one `self` per patient (`self_exists`) |
+| id_type | TEXT, nullable | |
+| id_number_enc | TEXT ENC, nullable | Never returned to doctors, never on an Appointment (PRD 7) |
+| deleted_at | TEXT, nullable | |
+
+A visitor can't be deleted while any appointment is booked, checked_in or in_visit (`has_unfinished_appointments`, AC-005).
+
+### 4.2 `appointments` (Appointment, PRD 8.1)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| appointment_no | TEXT UNIQUE | R-B1 |
+| patient_id, visitor_id | FK | |
+| visitor_name, visitor_sex, visitor_dob | TEXT | The snapshot at creation (PRD 6.2, 8.1). Never updated, except on account deletion (R-B18) |
+| clinic_id, department_id, doctor_id | FK | `department_id` = the doctor's department at booking |
+| slot_id | FK → slots, nullable | Null for walk-ins |
+| session_id | FK → sessions | |
+| slot_start, slot_end | TEXT UTC | |
+| status | TEXT CHECK (6 values) | §4.3 |
+| source | TEXT CHECK (patient, front_desk, walk_in, from_waitlist, from_reschedule) | |
+| reason_for_visit | TEXT ≤ 400, nullable | |
+| reschedule_count | INTEGER | Inherited on reschedule (+1 for a patient or back-office reschedule, +0 for a suspension move, R-B14) |
+| rescheduled_from, rescheduled_to | FK → appointments, nullable | |
+| cancel_reason | TEXT CHECK (patient_request, doctor_unavailable, duplicate_booking, other), nullable | Patient self-cancel → `patient_request` |
+| cancel_note | TEXT, nullable | Required when the reason is `other` |
+| cancelled_by | TEXT CHECK (patient, front_desk, system), nullable | Clinic manager actions → `front_desk` |
+| cancelled_at | TEXT, nullable | |
+| cancel_cutoff_hours | INTEGER | Snapshot of `selfCancelCutoffHours` at creation (R-B2, AC-044) |
+| to_handle | INTEGER | PRD 6.9 |
+| checked_in_at, started_at, finished_at | TEXT, nullable | |
+| no_show_at | TEXT, nullable | Set when the appointment becomes no_show. Cleared by a late check-in (R-B10) |
+| created_at | TEXT | |
+| created_by_id, created_by_role | TEXT | PRD 8.1 `created_by`. `created_by_role` feeds online share (R-B20) |
+
+Indexes: `(clinic_id, slot_start)`, `(patient_id, status)`, `(visitor_id, status, slot_start)`, `(doctor_id, slot_start)`,
+`(status, slot_start)` for the sweep.
+
+Derived for the API:
+- `canCancel` (patient caller): `status = booked AND now < slot_start − cancel_cutoff_hours`. (Back office: `status in
+  (booked, checked_in)`.)
+- `canReschedule` (patient caller): `status = booked AND now < slot_start − cancel_cutoff_hours AND reschedule_count <
+  maxReschedules`. (Back office: `status = booked AND reschedule_count < maxReschedules`.)
+- `phoneMasked`: `077****0123` (DEC-007) for front_desk, clinic_manager and head_office_admin callers, `null` otherwise.
+- `visitor` = `{ name: visitor_name, sex: visitor_sex, dateOfBirth: visitor_dob }`.
+
+"Active" (for limits and overlap) = booked, checked_in or in_visit. That is also "unfinished" (PRD 6.2, 6.6.1).
+
+### 4.3 Appointment state machine (PRD 6.6.2)
+
+```text
+            check-in (FD/CM, ≥ slot_start−60min)        start (doctor; none other in_visit)      complete (doctor)
+ booked ──────────────────────────────────────▶ checked_in ───────────────────────────▶ in_visit ─────────────────▶ completed
+   │  │                                              │
+   │  │ cancel (patient before cutoff / FD any time) │ cancel (FD/CM only, reason required)
+   │  ▼                                              ▼
+   │ cancelled ◀─────────────────────────────────────┘          (completed and cancelled are final)
+   │
+   │ auto at slot_start + autoNoShowDelayMinutes (sweep) / mark by hand after slot_start (FD/CM)
+   ▼
+ no_show ── late check-in (FD/CM, same clinic-local day) ──▶ checked_in   (no_show_at cleared)
+```
+
+Refusal codes: `too_early` (check-in before the window), `not_checkable` (any other status, or a no_show of an earlier day),
+`not_markable`, `not_cancellable`, `too_late_to_cancel` (patient inside the cutoff), `not_reschedulable`,
+`too_late_to_reschedule`, `not_checked_in`, `not_in_visit`, `another_in_visit { appointmentId }` (AC-029).
+
+Every transition that frees a place (`booked` or `checked_in` → `cancelled` with `slot_id` set and `source ≠ walk_in`) does
+`booked_count -= 1` and then runs the waitlist freeing step (R-B13), unless the slot is suspended.
+
+### 4.4 `appointment_counters`
+`clinic_id`, `visit_date` (PK on both), `last_seq INTEGER`. Incremented inside the booking transaction (R-B1).
+
+---
+
+## 5. Waitlist (PRD 6.7, 8.4)
+
+### 5.1 `waitlist_entries` (WaitlistEntry)
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| patient_id, visitor_id | FK | |
+| clinic_id, doctor_id | FK | |
+| date | TEXT | Within the horizon on joining |
+| accepted_periods | TEXT (JSON array) | Non-empty and distinct (`invalid_waitlist_entry`) |
+| status | TEXT CHECK (waiting, offered, converted, expired, withdrawn, lapsed) | §5.2 |
+| offered_slot_id | FK → slots, nullable | |
+| offered_slot_start, offer_expires_at | TEXT, nullable | |
+| appointment_id | FK, nullable | Set when the entry becomes converted |
+| joined_at | TEXT | Ordering key |
+
+Indexes: `(clinic_id, doctor_id, date, status, joined_at)`, `(patient_id, status)`, `(status, offer_expires_at)`.
+
+### 5.2 Waitlist state machine
+
+```text
+ waiting ──place frees & period accepted (R-B13)──▶ offered ──confirm in time──▶ converted
+    │                                                 │  │
+    │ patient leaves (DELETE)                         │  └─decline / offer_expires_at passes──▶ expired (place passes on)
+    ▼                                                 │
+ withdrawn ◀──────────────────────────────────────────┘ (DELETE while offered also allowed → hold released, place passes on)
+ waiting/offered ──date < today (sweep)──▶ lapsed
+ offered ──slot suspended (R-B14)──▶ waiting
+```
+
+Terminal: converted, expired, withdrawn, lapsed. `not_in_progress` covers DELETE on a terminal entry. `not_offered` covers
+confirm or decline when the entry is not offered. `offer_expired` covers confirm after the deadline (the sweep normally applies the expiry first).
+
+---
+
+## 6. No-shows and restrictions (PRD 6.8)
+
+### 6.1 `restrictions`
+| Column | Type | Rules |
+|---|---|---|
+| id | TEXT PK | |
+| patient_id | FK | At most one active per patient |
+| started_at | TEXT | |
+| until | TEXT UTC | `started_at + noShowRestrictionDays` |
+| reason | TEXT | For example "3 no-shows within 90 days" (shown on the slot page) |
+| lifted_at, lifted_by, lift_reason | nullable | `reason_required` if blank (AC-028) |
+
+Active = `lifted_at IS NULL AND until > now`.
+
+### 6.2 Derived no-show count
+`noShowCount` = count of the patient's appointments with `status = no_show` and `no_show_at > max(now −
+noShowWindowDays, no_show_count_reset_at)`. Reaching `noShowThreshold` with no active restriction creates one and notifies
+(R-B10, AC-025).
+
+---
+
+## 7. Suspensions (PRD 6.9)
+
+### 7.1 `suspensions`
+`id`, `clinic_id`, `doctor_id`, `created_at`, `created_by`, `reversed_at` (nullable; API `reversed = reversed_at IS NOT NULL`),
+`reversed_by`, `origin TEXT CHECK in ('manager','doctor_left')`.
+
+### 7.2 `suspension_sessions`
+`suspension_id`, `session_id`, `whole_session INTEGER` (0 when only the slots that have not started were suspended), PK on the first two.
+`suspension_slots(suspension_id, slot_id)` records exactly which slots it suspended, so a reversal undoes only those.
+
+### 7.3 `suspension_appointments`
+`suspension_id`, `appointment_id`, `outcome TEXT nullable CHECK in (cancelled, moved, to_handle)`, `new_appointment_id`,
+`handled_at`. `affected-row` lists rows whose appointment is still `to_handle = 1`.
+
+Invariants: `already_reversed` on a second reverse. Handling after a reversal is refused with `invalid_handling`.
+
+---
+
+## 8. Notifications
+
+### 8.1 `messages` (in-app, `GET /api/me/messages`)
+`id`, `patient_id`, `type TEXT CHECK` (the 8 contract types), `appointment_id`, `waitlist_entry_id`, `created_at`. Newest first.
+
+### 8.2 `outbox` (DEC-005)
+`id`, `to_enc` (ENC), `to_hash` (HASH, for `?to=`), `type TEXT CHECK` (the 8 contract outbox types), `body TEXT`
+(first name only, PRD 6.10), `code TEXT nullable` (sign-in codes only), `appointment_id nullable`, `created_at`, `local_date`
+(for the daily cap of 20). Rows are written only for texts actually sent (not when capped or turned off).
+
+### 8.3 `text_failures`
+`id`, `to_hash`, `type`, `error`, `attempts`, `created_at` (PRD 6.10 retry, R-B17).
+
+### 8.4 `reminders_sent`
+`appointment_id`, `kind TEXT CHECK in ('24h','2h')`, PK on both, `sent_at`.
+
+### 8.5 `staff_alerts` (R-B16)
+`id`, `clinic_id`, `appointment_id UNIQUE`, `kind = 'to_handle_24h'`, `created_at`.
+
+---
+
+## 9. Rules, audit
+
+### 9.1 `rules` (Rules, PRD 8.5)
+A single row (`id = 1`), with one column per `Rules` key. Defaults and allowed ranges are the PRD 8.5 table, held in one
+constant `RULE_RANGES` in `server/src/services/rules.ts`. That constant is the only place in the code base those numbers appear.
+`PATCH` validates each provided key and refuses with `rule_out_of_range { rule }`, naming the first key out of range. Each changed key
+writes one `rule_changed` audit entry with before and after values. A change applies only to later events (PRD 8.5,
+R-B2).
+
+### 9.2 `audit_log` (PRD 6.12)
+`id`, `at`, `actor_id`, `actor_role`, `clinic_id` (the actor's clinic, null for head office), `action TEXT CHECK` (the 17
+contract actions), `target_type`, `target_id`, `appointment_no nullable`, `before TEXT JSON nullable`, `after TEXT JSON
+nullable`. Append-only (triggers refuse UPDATE and DELETE), indexed by `(clinic_id, at)`, `(actor_id, at)`, `(action, at)` and
+`appointment_no`. Purged after 2 years (R-B21).
+
+---
+
+## 10. Entity relationships (summary)
+
+```text
+patients 1─* visitors 1─* appointments *─1 slots *─1 sessions *─1 clinic_doctors (clinic × doctor)
+patients 1─* waitlist_entries ─(offered)─▶ slots
+patients 1─* restrictions ; patients 1─* messages ; patients 1─* auth_sessions
+clinics *─* departments (clinic_departments) ; doctors *─1 departments ; doctors 1─1 staff_accounts(role doctor)
+clinics 1─* staff_accounts(front_desk|clinic_manager) ; clinics 1─* suspensions 1─* suspension_sessions/slots/appointments
+appointments ─rescheduled_from/to─▶ appointments
+```
+
+## 11. Seed (DEC-004)
+`staff_accounts`: `admin` / `Oakmere-Admin-1` (overridable with `SEED_ADMIN_USERNAME` and `SEED_ADMIN_PASSWORD`),
+`head_office_admin`, `must_change_password = 0`. `departments`: `general-practice`, `dental`, `paediatrics`,
+`physiotherapy`, with display names "General practice", "Dental", "Paediatrics" and "Physiotherapy". `rules`: the PRD 8.5 defaults.
+Nothing else.
+
+```
+
+```file:specs/001-app/plan.md
+# Implementation Plan: Oakmere Clinics — Appointment Booking and Scheduling
+
+**Branch**: `001-app` (work stays on `main`; no feature branch created) | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
+
+**Input**: Feature specification from `specs/001-app/spec.md`
+
+**Fixed inputs (not changed by this plan)**: `docs/PRD.md` (requirements, ACs), `docs/DESIGN.md` (DEC-001 to DEC-013),
+`_contracts/api-routes.json` (79 endpoints), `UI_CONTRACT.md` (routes, `data-testid` anchors).
+
+## Summary
+
+The product is one web app for a chain of outpatient clinics. Patients sign in with a texted code, manage visitors, browse clinics and doctors,
+book, cancel and reschedule slots, and join waitlists. Front desks run the day (check-in, no-shows, walk-ins, booking
+on behalf). Doctors see their patients and start and complete visits. Clinic managers maintain schedules, slot rules and
+suspensions. Head office manages clinics, departments, doctors, accounts, global rules, holidays, reports and the audit log.
+
+Technical approach (DEC-001, DEC-002): an npm-workspaces monorepo with `server/` (Express + TypeScript +
+`better-sqlite3`) and `client/` (React + Vite + TypeScript). `npm run dev` starts both, and Vite proxies `/api` so every call is
+same-origin with an HTTP-only session cookie (DEC-003). Places are counted in materialised slot rows, using guarded updates inside
+`BEGIN IMMEDIATE` transactions (DEC-012). Time-driven state changes run in a sweep before every request, plus an
+idempotent 60-second ticker for reminders, the Sunday template job and alerts (DEC-008). Texts go to an `outbox` table (DEC-005).
+The API mirrors `_contracts/api-routes.json` endpoint by endpoint ([contracts/api.md](./contracts/api.md)), and the pages carry
+every UI_CONTRACT anchor ([contracts/ui.md](./contracts/ui.md)).
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.x (strict) on Node.js ≥ 22 LTS (R-T1)
+
+**Primary Dependencies**:
+- Server: Express 4, `better-sqlite3`, `zod`, `luxon`, `cookie-parser`. Dev: `tsx`.
+- Client: React 19, `react-router-dom` 7, Vite 6, `luxon` (optional; `Intl` primary).
+- Root dev dependency: `concurrently` (R-T3).
+
+**Storage**: SQLite file `server/data/oakmere.sqlite` (WAL), with SQL migrations in `server/src/db/migrations/`. The seed follows DEC-004
+(R-T4, R-T5). Phone and ID numbers are encrypted with AES-256-GCM (R-T10).
+
+**Testing**: Vitest in both workspaces. Supertest for the API. `@testing-library/react` + jsdom for pages. An AC coverage
+script (R-T13). Time-dependent rules are tested with data placed on the needed side, never by moving the clock (R-T9).
+
+**Target Platform**: Local development on macOS, Linux or Windows with Node. Mobile browsers for the patient and doctor pages,
+latest Chrome and Edge for the back office (PRD 9).
+
+**Project Type**: Web application (an API server plus a single SPA that serves the patient, doctor and back-office surfaces).
+
+**Performance Goals**: Slot page API P95 ≤ 500 ms. Booking submit P95 ≤ 1 s. 200 concurrent users at one clinic at 08:00
+(PRD 9). These are product targets, not verified locally (spec A9, R-T14).
+
+**Constraints**: No overbooking and no theft of a held place under concurrency (DEC-012). One clinic time zone, `CLINIC_TIME_ZONE`
+(DEC-008). No clock-control endpoint. No external services. `.env.example` works as it is. `GET /api/dev/outbox` is absent in
+production.
+
+**Scale/Scope**: 6 to 15 clinics, 4 seeded departments. 79 API endpoints, about 45 page routes, 47 acceptance criteria, 14 P0 and 5 P1
+features.
+
+All former unknowns are resolved in [research.md](./research.md). No `NEEDS CLARIFICATION` remains.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design.*
+
+| Principle | Gate | Pre-design | Post-design |
+|---|---|---|---|
+| I. Build only what the PRD asks for | Every endpoint, page and field traces to PRD, DESIGN or the contracts. PRD 11 open questions are not settled by invention | PASS: scope = spec FR-001 to FR-096, P2 excluded (spec A6) | PASS: research R-B items are recorded assumptions filling gaps (no new features). Open questions 11.1, 11.2, 11.3, 11.5 and 11.6 are handled per spec A3 to A5 and are isolated in one function each. No endpoint, page or entity beyond the contract (the to-handle alert reuses E40, R-B16) |
+| II. Stack and constraints from DESIGN.md | client React+Vite+TS. server Express+TS. SQLite under `server/`. npm. Vitest+Supertest. No other service. DEC-003 to DEC-013 as written | PASS | PASS: R-T1 to R-T13 choose only libraries inside that stack. Sessions (R-B22), phone format (DEC-007), time (R-T7, R-T8), outbox (R-B17), errors (R-C5), transactional counting (R-T4) and opaque ids (data-model) all follow DESIGN |
+| III. Contracts immutable | No change to `_contracts/api-routes.json` or `UI_CONTRACT.md`. The plan's contracts match endpoint by endpoint | PASS | PASS: `contracts/api.md` carries all 79 endpoints generated verbatim from the JSON, in the same order. Behaviour notes add no field or code. A conformance test enforces it. `contracts/ui.md` maps every route without renaming anchors. Contract phrases "whoever else the PRD lets…" are resolved from the PRD 7 matrix (R-C1, R-C2), not by editing the file |
+| IV. Every AC has an automated test | 47 ACs, each with ≥ 1 Vitest test named by AC id. No clock moving | PASS (planned) | PASS: R-T9 shows how each time-dependent AC (AC-012, AC-019, AC-020, AC-022 to AC-025, AC-035, AC-038) is reached with real time. `scripts/ac-coverage.mjs` gates `npm test` |
+| V. One command starts the app | `npm install` then `npm run dev`. `db:fresh` safe | PASS | PASS: R-T2, R-T3, R-T5, R-T11. quickstart.md "Setup and run" |
+| Additional constraints | No real texts. Outbox route absent in production | PASS | PASS: R-B17, R-C6 |
+
+**Result**: All gates pass before and after design. No violations, so Complexity Tracking is empty.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-app/
+├── plan.md              # This file
+├── research.md          # Phase 0: decisions R-T*, R-C*, R-B*
+├── data-model.md        # Phase 1: tables, invariants, state machines
+├── quickstart.md        # Phase 1: run & validation guide
+├── contracts/
+│   ├── api.md           # Phase 1: 79 endpoints mirrored from _contracts/api-routes.json + behaviour notes
+│   └── ui.md            # Phase 1: UI_CONTRACT route → page / guard / endpoint map
+├── checklists/requirements.md
+└── tasks.md             # Phase 2 (/speckit-tasks; not created here)
+```
+
+### Source Code (repository root)
+
+```text
+package.json                 # workspaces [server, client]; scripts: dev, db:fresh, test, build
+.env.example                 # working local values (R-T11)
+scripts/ac-coverage.mjs      # fails if an AC-0xx has no test (R-T13)
+
+server/
+├── package.json             # dev: tsx watch src/index.ts; db:fresh: tsx src/db/fresh.ts; test: vitest run
+├── data/                    # oakmere.sqlite (git-ignored)
+├── src/
+│   ├── index.ts             # load config, open db, migrate, seed-if-empty, listen, start ticker
+│   ├── app.ts               # createApp({ db }): middleware chain + routers (no ticker)
+│   ├── config.ts            # env loading (.env → .env.example)
+│   ├── contract/            # schemas.ts (zod, one per endpoint), types.ts (shared with client)
+│   ├── db/                  # connection.ts, migrations/*.sql, migrate.ts, seed.ts, fresh.ts
+│   ├── lib/                 # clock.ts, time.ts, crypto.ts, phone.ts, errors.ts (ApiError + DEC-011 handler), ids.ts
+│   ├── middleware/          # session.ts, auth.ts (requireRole, requireClinicScope, passwordChange gate), clock.ts (sweep)
+│   ├── services/            # auth, accounts, visitors, clinics, departments, doctors, rules, schedule (sessions, templates,
+│   │                        # templateJob), slots, booking, appointments (lifecycle), waitlist, noShows, suspensions,
+│   │                        # notifications (messages, texts, outbox transport, reminders), reports, audit, holidays
+│   ├── routes/              # one router per contract area; thin: parse → service → serialise
+│   └── jobs/                # scheduler.ts (60 s ticker), reminders.ts, alerts.ts, auditPurge.ts
+└── tests/
+    ├── helpers/             # app factory, actors (signIn as patient via outbox, staff), fixtures (back-dated rows)
+    ├── contract/            # routes.test.ts (79 endpoints), shapes
+    ├── integration/         # auth, visitors, clinics, schedule, slots, booking, cancel-reschedule, frontdesk, doctor,
+    │                        # waitlist, noshow, suspensions, notifications, admin, reports-audit, privacy (AC-tagged)
+    └── unit/                # slot cutting, time, appointment number, masking, report formulas, text retry
+
+client/
+├── package.json             # dev: vite; test: vitest run
+├── vite.config.ts           # proxy /api → http://localhost:3001; alias @contract → ../server/src/contract
+├── index.html
+├── src/
+│   ├── main.tsx, App.tsx    # router + AuthContext + ConfigContext
+│   ├── api/                 # client.ts (fetch wrapper, ApiError), endpoints.ts (typed calls E01–E79)
+│   ├── routes/guards.tsx    # RequireSignIn, RequirePasswordChanged, RequireRole (forbidden)
+│   ├── lib/                 # time.ts (clinic zone formatting), confirm.ts, age.ts
+│   ├── hooks/               # useAction, useLoad
+│   ├── components/          # PatientNav, ClinicNav, SlotGrid, ErrorText, VisitorFields, …
+│   └── pages/               # patient/, staff/, doctor/, clinic/, admin/, shared/ (see contracts/ui.md)
+└── tests/                   # pages/*.test.tsx, ui-contract.test.ts
+```
+
+**Structure Decision**: This is a web application in two npm workspaces, `server/` and `client/`, exactly as DEC-001 lays them out, with one root
+`package.json` for DEC-002's commands. Contract types live once, in `server/src/contract/`, and the client imports them through an
+alias, so there is no third package. Services hold all business rules. Routes only translate HTTP. The ticker is started only by
+`index.ts`, so tests drive the jobs explicitly against real time.
+
+## Phase 0: Research (complete)
+
+See [research.md](./research.md).
+- **R-T1–R-T14**: technical choices within the DESIGN stack (driver, transactions, time library, sweep and ticker, testing
+  without moving the clock, crypto, config loading).
+- **R-C1–R-C6**: contract wording pinned down: lift and front-desk-account roles from the PRD 7 matrix, clinic scope, the
+  `slotMinutes` set, error precedence, and the production outbox.
+- **R-B1–R-B26**: recorded assumptions for behaviour the PRD leaves unclear (appointment number, cutoff snapshot, template
+  job, slot ids, "day full", walk-ins, statuses per page, restriction mechanics, waitlist offers, suspensions, reminders,
+  deletion, reports).
+
+## Phase 1: Design & Contracts (complete)
+
+- [data-model.md](./data-model.md): 31 tables, invariants, and the appointment and waitlist state machines.
+- [contracts/api.md](./contracts/api.md): all 79 endpoints of `_contracts/api-routes.json`, generated verbatim, plus one
+  behaviour-note row per endpoint and a conformance test plan.
+- [contracts/ui.md](./contracts/ui.md): each UI_CONTRACT route mapped to its component, guard and endpoints.
+- [quickstart.md](./quickstart.md): setup, `npm test` expectations, and manual scenarios S1–S8 covering every user story.
+
+## Implementation order (input for /speckit-tasks)
+
+Following PRD 12 milestones and spec priorities:
+1. **Foundation**: workspaces, config, db, migrations, seed, `db:fresh`, error handler, sessions, auth (E01–E07), contract
+   conformance test, client shell, guards and sign-in pages.
+2. **M1**: departments, clinics, doctors, accounts (E15–E28, E65–E71), schedule and slots (E29–E34), templates and the job, rules
+   (E72–E73), holidays (E77–E78).
+3. **M2**: visitors (E11–E14), booking, cancel, reschedule (E35–E39), front desk (E40–E47), doctor (E48–E52), messages and outbox
+   (E10, E79), patient pages.
+4. **M3**: waitlist (E53–E58), no-shows and restrictions (E59–E60), suspensions (E61–E64), reminders and alerts, account
+   deletion (E08–E09).
+5. **M4 (P1)**: reports and export (E74–E75), audit log page (E76), holidays page.
+
+Each step ends with its AC-tagged tests green.
+
+## Complexity Tracking
+
+No Constitution Check violations, so nothing to justify.
+
+```
+
+```file:specs/001-app/quickstart.md
+# Quickstart & Validation Guide: Oakmere Clinics
+
+**Feature**: `specs/001-app` | **Plan**: [plan.md](./plan.md)
+
+This is a run-and-verify guide. Endpoint details are in [contracts/api.md](./contracts/api.md) (E01–E79), page anchors
+in `UI_CONTRACT.md` and [contracts/ui.md](./contracts/ui.md), and entities in [data-model.md](./data-model.md).
+
+## Prerequisites
+
+- Node.js ≥ 22 and npm ≥ 10 (R-T1). Nothing else: no Docker, no Redis, no SMS gateway (DEC-001).
+- A fresh checkout. `.env` is optional. Without it, the server reads `.env.example`, whose values work as they are (DEC-002, R-T11).
+
+## Setup and run (DEC-002, Constitution V)
+
+```bash
+npm install          # root: installs server/ and client/ (npm workspaces)
+npm run db:fresh     # delete server/data/oakmere.sqlite, migrate, seed (admin + 4 departments)
+npm run dev          # API on :3001 and web on :5173 together; the web proxies /api → API
+```
+
+Open `http://localhost:5173`. Every API call goes to `http://localhost:5173/api/...` (same origin).
+
+| Check | Expected |
+|---|---|
+| `curl -s localhost:5173/api/config` | `{"timeZone":"<CLINIC_TIME_ZONE or server zone>"}` |
+| Sign in at `/staff/sign-in` as `admin` / `Oakmere-Admin-1` | Lands on `/admin/clinics`, with no password change asked (DEC-004) |
+| `/admin/departments` | Exactly four rows: `general-practice`, `dental`, `paediatrics`, `physiotherapy` |
+| `npm run db:fresh` while `dev` is running | Succeeds. Afterwards only the seed exists (the server reconnects on its next request) |
+
+## Automated validation
+
+```bash
+npm test             # Vitest in server/ (unit, contract, Supertest integration) and client/ (jsdom pages) + AC coverage check
+```
+
+Expected:
+- `server/tests/contract/routes.test.ts` passes: every one of the 79 endpoints in `_contracts/api-routes.json` is registered with
+  the same method and path, and there are no extra `/api` routes.
+- `client/tests/ui-contract.test.ts` passes: every `data-testid` in `UI_CONTRACT.md` is present in the client.
+- `scripts/ac-coverage.mjs` reports `47/47 acceptance criteria covered` (AC-001…AC-047, Constitution IV).
+- No test fakes or moves the clock (R-T9).
+
+## Manual end-to-end scenarios
+
+Each scenario lists the steps and the expected outcome. Texts and codes are read from `GET /api/dev/outbox?to=<phone>`
+(DEC-005).
+
+### S1 Set up a clinic (US9, US3)
+1. As `admin`: create a clinic open Mon–Sun 08:00–21:00 offering General practice and Paediatrics (`/admin/clinics/new`).
+2. Create doctors **A** (General practice) and **B** (General practice) with usernames and initial passwords (`/admin/doctors`).
+3. Create a clinic manager for the clinic (`/admin/accounts`). Sign in as the manager, and expect a redirect to
+   `/staff/change-password`. Change the password and land on `/clinic`.
+4. `/clinic/doctors`: link A with a 20-minute slot length and capacity 1, and B with the defaults.
+5. `/clinic/schedule`: add a morning session for A **tomorrow** from 08:30 to 12:00.
+   **Expected**: 10 slots, from 08:30 to 11:50 (AC-036), visible through `GET /api/clinics/:c/slots`.
+6. Add an overlapping session for A at a second clinic. **Expected**: `session-error` plus `session-conflict` with the
+   first clinic's id and the session's id (AC-030).
+7. `/clinic/templates`: tick Mon–Fri mornings for A and save. **Expected**: `template-saved`. The next Sunday 02:00 run (or the
+   catch-up on start-up) generates the third week ahead and skips public holidays (AC-035; verified by the automated test).
+8. `/clinic/accounts`: add a front-desk account.
+
+### S2 Patient sign-in, visitors, booking (US1, US2)
+1. `/sign-in`: enter `07700900123` and send a code. Read `code` from the outbox, enter it, and land on `/` (AC-001).
+   Ask for a code again at once. **Expected**: `signin-error` with the seconds remaining (AC-002).
+2. `/visitors/new`: add "Sam Smith" (self) and a child born 6 years ago. A sixth visitor is refused with the limit (AC-004).
+3. Go Clinic → Doctor A → tomorrow → a `bookable` slot → `/book/:slotId`. Pick the child. **Expected**:
+   `child-department-notice` is shown (General practice is not `paediatrics`) and the booking is not blocked. Tick the notice and submit.
+   **Expected**: `/book/done/:id` with `booking-made-number` (format R-B1). The outbox has a `booking_confirmed` text
+   containing the first name only. The slot's `bookedCount` is 1 (AC-006).
+4. Book the same child into another slot of A tomorrow. **Expected**: refused with `same_day_department` (AC-008).
+5. Delete the child visitor. **Expected**: `visitors-error` (AC-005).
+6. Open the appointment, cancel it, and accept `confirm()`. **Expected**: Cancelled and capacity restored (AC-011).
+   Book again, then reschedule to B's slot. **Expected**: the original is Cancelled, the new one is Booked with
+   `rescheduleCount` 1, and the outbox has `rescheduled` and no second `booking_confirmed` (AC-013).
+
+### S3 Inside the cutoff and same-day flows (US2, US4)
+1. As the manager, add a session for A **today** that starts about 45 minutes from now. The patient books its first slot.
+   **Expected**: the detail page shows `appointment-contact-clinic` and no cancel or reschedule control (AC-012).
+2. As front desk, `/clinic/today` shows the row. `check-in-button` succeeds (inside 60 min, AC-022). Sign in as doctor A,
+   go to `/doctor/today`, and use `start-visit-button` then `complete-visit-button`.
+3. Add a session today that started 20 minutes ago. Front desk books a patient into its first slot (`/clinic/book`;
+   allowed by DEC-010). Reload. **Expected**: the row shows `data-status="no_show"` (AC-023). `check-in-button` then gives
+   a late check-in, status `checked_in` (AC-024).
+4. Fill that session, then add walk-ins with `/clinic/walk-in` until the 6th is refused (AC-037).
+5. `show-full-number-button` reveals the number. `/clinic/audit-log` shows `phone_revealed` (AC-042).
+
+### S4 Waitlist (US5)
+1. Fill all of A's slots for a date (capacity 1). A second patient opens the slot page. **Expected**:
+   `join-waitlist-button`. Join with the morning period ticked. **Expected**: the entry is `waiting` (AC-016).
+2. The first patient cancels a morning slot more than 2 h ahead. **Expected**: the second patient's entry is `offered`, there
+   is a `waitlist_offer` text, and the slot shows `full` to others (held) (AC-017). Confirm on `/waitlists`, giving an appointment
+   with `source from_waitlist` and the entry `converted` (AC-018).
+3. A place freed less than 2 h ahead goes straight back to `bookable` (AC-020). Expiry and passing on (AC-019) and the
+   20-entry limit (AC-021) are verified by the automated tests.
+
+### S5 No-shows and restriction (US6)
+1. Produce three no-shows on one account (S3.3, three times, with different doctors or visitors).
+   **Expected**: a `no_show_restriction` text, and the slot page shows `restriction-notice` with `data-until` and no
+   `join-waitlist-button`. Booking is refused with `no_show_restriction` (AC-025, AC-026).
+2. Front desk books on its behalf. **Expected**: success (AC-027).
+3. The manager goes to `/clinic/no-shows` and lifts with a reason. **Expected**: the row disappears and the audit shows `restriction_lifted`
+   (AC-028). Lifting with an empty reason gives `no-shows-error`.
+
+### S6 Suspension (US7)
+1. Suspend A tomorrow (`/clinic/suspensions`). **Expected**: `affected-row` for each booked appointment, and the slots show
+   `suspended` to patients.
+2. Apply `move` to B where B's slot at the same time is full. **Expected**: that row stays (`to_handle`) (AC-033).
+   Apply `cancel`. **Expected**: Cancelled, not a no-show, with a `doctor_unavailable` text (AC-032).
+3. Reverse. **Expected**: `data-reversed="true"`, the slots are bookable again, and cancelled appointments stay cancelled (AC-034).
+4. Removing a session that still has appointments gives `session-error` plus `session-affected-count` (AC-031).
+
+### S7 Head office (US9, US10, US11)
+1. Disable a clinic that has future appointments. **Expected**: `clinic-form-error` plus `clinic-outstanding-count` (AC-043).
+2. `/admin/rules`: set `selfCancelCutoffHours` to 6. Existing appointments keep their stored cutoff, and new ones use 6 (AC-044).
+   Set a value out of range. **Expected**: `rules-error`.
+3. A report over 400 days gives `report-error` (AC-045). The export row cap (AC-046) is verified by the automated test.
+4. A patient with an upcoming appointment presses `me-delete-account-button`. **Expected**: `me-error` (AC-047).
+
+### S8 Permissions (US4)
+1. Front desk of clinic 1 calls `GET /api/clinics/<clinic 2>/appointments`. **Expected**: 403 (AC-040).
+2. Doctor `GET /api/doctor/appointments/:id`. **Expected**: only `DoctorAppointment` keys, with no phone or ID number (AC-041).
+3. Back-office pages opened by a patient render `forbidden`.
+
+## Production guard
+`NODE_ENV=production npm start -w server`, then `curl -i localhost:3001/api/dev/outbox`. **Expected**: 404 (DEC-005, R-C6).
+
+```
+
+```file:specs/001-app/research.md
+# Research: Oakmere Clinics — Appointment Booking and Scheduling
+
+**Feature**: `specs/001-app` | **Date**: 2026-12-10 | **Plan**: [plan.md](./plan.md)
+
+The stack, run commands, sessions, outbox, time handling, error shape, place counting and ids are already fixed
+by `docs/DESIGN.md` (DEC-001 to DEC-013). The API comes from `_contracts/api-routes.json` and the pages from
+`UI_CONTRACT.md`. This file does not reopen any of those. It settles three kinds of question:
+
+1. **R-T**: technical choices DESIGN.md leaves open (library, version, mechanism).
+2. **R-C**: places where the contract's wording needs to be pinned down in code ("whoever else the PRD lets…").
+3. **R-B**: behaviour the PRD leaves unclear. Each one is decided as a recorded **assumption**. Open questions in
+   PRD 11 are *not* settled here. Where a choice was needed, we took the most conservative option, recorded it,
+   and made it easy to change.
+
+Each entry has: **Decision**, **Rationale**, **Alternatives considered**.
+
+---
+
+## R-T: Technical choices
+
+### R-T1 Runtime and language versions
+- **Decision**: Node.js 22 LTS or later (`"engines": { "node": ">=22" }`). TypeScript 5.x with `strict: true`
+  in both `server/` and `client/`. ES modules throughout.
+- **Rationale**: This is the current LTS line, and Node 24 is already installed on the dev machine. Native `fetch`, `crypto.scrypt`
+  and `--env-file` are available. One language on both sides lets the client import shared contract types.
+- **Alternatives**: Node 20 (support ends sooner); plain JS (rejected because DEC-001 requires TypeScript).
+
+### R-T2 Workspace layout and `npm install`
+- **Decision**: npm workspaces. The root `package.json` has `"workspaces": ["server", "client"]`, so a single
+  `npm install` at the root installs everything (DEC-002). Shared API types live in `server/src/contract/types.ts`
+  and the client imports them through a path alias (`@contract/*`). There is no third package.
+- **Rationale**: This is the simplest layout that meets DEC-001's `client/` + `server/` split and DEC-002's single install.
+- **Alternatives**: A separate `shared/` workspace was rejected as an extra package with no need. Separate installs were
+  rejected because they break DEC-002.
+
+### R-T3 `npm run dev`: API and web app together, same origin
+- **Decision**: The root script is `dev: concurrently -n api,web -c blue,green "npm:dev -w server" "npm:dev -w client"`.
+  The server runs `tsx watch src/index.ts` on `PORT` (default 3001). The client runs Vite on 5173, and
+  `vite.config.ts` has `server.proxy['/api'] = 'http://localhost:3001'`. The browser only ever calls `/api/...` on
+  its own origin (DEC-002), so the cookie is first-party and no CORS setup is needed.
+- **Rationale**: This follows DEC-002 to the letter. `concurrently` and `tsx` are small dev-only dependencies.
+- **Alternatives**: Serving the built client from Express in dev was rejected because it loses Vite HMR. `npm-run-all` was rejected because it does the same as `concurrently`.
+
+### R-T4 SQLite driver and transactions
+- **Decision**: `better-sqlite3` with WAL mode, `foreign_keys = ON` and `busy_timeout = 5000`. The database file is
+  `server/data/oakmere.sqlite` (configurable with `DATABASE_FILE`). Every place-changing operation runs inside
+  `db.transaction(...).immediate()` (`BEGIN IMMEDIATE`). Taking a place uses a guarded update:
+  `UPDATE slots SET booked_count = booked_count + 1 WHERE id = ? AND booked_count + held_count < capacity`, and
+  `changes === 0` means `slot_full` (DEC-012).
+- **Rationale**: The driver is synchronous, so a transaction can't be interleaved inside one process. `IMMEDIATE`
+  takes the write lock up front, which also protects against a second process such as `db:fresh` or a test worker. The guarded
+  update makes "never more than capacity" a database invariant, not an application check. This covers
+  AC-007, AC-015 and PRD 9 (concurrency).
+- **Alternatives**: `node:sqlite` is still experimental and its API is less mature. Async `sqlite3` makes
+  transactions easy to interleave. Prisma or Drizzle add a migration toolchain and code generation for no gain at this scale.
+
+### R-T5 Schema management and `db:fresh`
+- **Decision**: There is a single ordered SQL migration list in `server/src/db/migrations/` (`001_init.sql`, …),
+  applied at start-up and tracked in a `schema_migrations` table. `npm run db:fresh` (root) runs
+  `npm run db:fresh -w server`, which runs `tsx src/db/fresh.ts`. That script deletes the database file and its `-wal`/`-shm`
+  siblings, applies the migrations and runs the seed (DEC-004). The server also seeds on start when the
+  `staff_accounts` table is empty (DEC-004).
+- **Rationale**: `db:fresh` is safe to run at any time (DEC-002, Constitution V) and the steps are easy to follow.
+- **Alternatives**: An ORM migration tool was rejected (see R-T4).
+
+### R-T6 Validation and contract types
+- **Decision**: `zod` schemas per endpoint in `server/src/contract/schemas.ts`, mirroring
+  `_contracts/api-routes.json` one to one. TypeScript types are inferred from them (`types.ts`). A body that fails
+  validation answers 400 with the endpoint's validation code (`invalid_visitor`, `invalid_session`, …). Unknown
+  keys are stripped, never echoed back. A contract test walks every endpoint listed in the JSON file and checks that a route is
+  registered with the same method and path (see [contracts/api.md](./contracts/api.md) §Conformance).
+- **Rationale**: This gives one source for runtime checks and static types, and catches drift from the contract
+  (Constitution III).
+- **Alternatives**: Generating an OpenAPI spec was rejected because the contract is not OpenAPI and must not be reshaped.
+
+### R-T7 Time zone arithmetic
+- **Decision**: Use `luxon` for every conversion between UTC instants and clinic-local dates and times. `server/src/lib/time.ts`
+  exposes `clinicZone()`, `today()`, `localToInstant(date, hhmm)`, `instantToLocal(iso)`, `addDays(date, n)`,
+  `weekdayOf(date)` and `ageOn(dob, date)`. `CLINIC_TIME_ZONE` defaults to
+  `Intl.DateTimeFormat().resolvedOptions().timeZone` (DEC-008). The client fetches `GET /api/config` once and
+  formats everything with `Intl.DateTimeFormat(..., { timeZone })`, so pages show clinic time whatever the
+  browser's own zone is.
+- **Rationale**: Daylight-saving changes make naive `Date` arithmetic wrong for local "08:30". Luxon handles IANA
+  zones without adding a database.
+- **Alternatives**: `date-fns-tz` was rejected because its API is clumsier for zone-aware arithmetic. `Temporal` is not yet stable in Node 22.
+
+### R-T8 The clock and time-driven state
+- **Decision**: There are two mechanisms, both reading the real clock through `server/src/lib/clock.ts` (`now()` = `new Date()`).
+  The clock cannot be overridden by any request (DEC-008).
+  1. **Request-time sweep** (`middleware/clock.ts`): before any `/api` handler runs, one `IMMEDIATE` transaction
+     (a) marks booked appointments whose `slot_start + autoNoShowDelay <= now` as `no_show` and evaluates the restriction
+     rule (R-B10), (b) expires offered waitlist entries whose `offer_expires_at <= now` and passes the place on
+     (R-B13), and (c) marks waiting or offered entries whose date is before today as `lapsed`. All three use indexed
+     queries and take microseconds when there is nothing to do. As a result, no request is ever answered with a state the clock
+     has already overtaken.
+  2. **Periodic ticker** (`jobs/scheduler.ts`, `setInterval` 60 s, started by `index.ts` but not by `createApp()`, so
+     tests stay deterministic). It runs the same sweep, visit reminders (R-B17), the weekly template job (R-B5)
+     and the to-handle alert (R-B16). Every job is idempotent: it records what it has done (`job_runs`,
+     `reminders_sent`, `staff_alerts`).
+- **Rationale**: This follows DEC-008 directly. Making the ticker idempotent means a restart or a missed tick is harmless.
+- **Alternatives**: `node-cron` was rejected: a 60-second check plus "is it due?" logic is enough, and it catches up after downtime.
+  A clock-control endpoint is forbidden by DEC-008.
+
+### R-T9 Testing time-dependent rules without moving the clock
+- **Decision**: Tests create data that is already on the needed side of a rule (DEC-008, Constitution IV):
+  - Through the API: a session dated **today** whose start time is a few minutes past or a few minutes ahead (DEC-009), and
+    back-office booking into an already-started slot (DEC-010). This covers AC-012, AC-020, AC-022, AC-023,
+    AC-024 and AC-025.
+  - Through test fixtures that write rows straight to the test database with back-dated timestamps (for example an
+    offered entry whose `offer_expires_at` is a minute ago for AC-019, or an appointment whose `created_at` is
+    15 h before a slot that starts in 1 h 50 m for AC-038). The job or sweep then runs against the real clock.
+  - AC-035: the job's trigger asks whether the most recent Sunday 02:00 (clinic time) has been processed. On a fresh test
+    database it has not, so the catch-up runs at real `now` and must generate the third week after that Sunday.
+- **Rationale**: Constitution IV forbids moving the clock, and this approach keeps tests reproducible.
+- **Alternatives**: Fake timers (`vi.useFakeTimers`) were rejected because they move the clock.
+
+### R-T10 Password hashing, session ids, encryption at rest
+- **Decision**:
+  - Passwords are hashed with `crypto.scrypt` (N=16384, r=8, p=1, 16-byte salt, 64-byte key), stored as `scrypt$salt$hash` and
+    compared with `timingSafeEqual`. There is no native dependency beyond `better-sqlite3`.
+  - Session ids are `crypto.randomBytes(32).toString('base64url')`. The database stores only the SHA-256 of the id.
+    The cookie is `sid`, `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` only when `NODE_ENV=production`
+    (DEC-003).
+  - Phone numbers and visitor ID numbers are encrypted at rest (PRD 9) with AES-256-GCM using `DATA_ENCRYPTION_KEY`
+    (32-byte hex in `.env.example`, a working development value). Phone numbers also get a keyed lookup hash
+    (`HMAC-SHA256(key, phone)`) so a patient can be found by number without decrypting every row.
+  - Sign-in codes are stored as an HMAC, never in plain text. The plain code goes only to the outbox (DEC-005).
+- **Rationale**: This meets PRD 9 (security) with only the standard library.
+- **Alternatives**: `bcrypt` and `argon2` were rejected because they are native builds that add install friction. SQLCipher was rejected as overkill, and it encrypts everything.
+
+### R-T11 Configuration loading
+- **Decision**: `server/src/config.ts` loads `.env` from the repo root if it exists, otherwise `.env.example`, using
+  `process.loadEnvFile`. Keys: `NODE_ENV`, `PORT`, `DATABASE_FILE`, `CLINIC_TIME_ZONE`, `DATA_ENCRYPTION_KEY`,
+  `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`.
+- **Rationale**: DEC-002 requires "nothing has to be filled in by hand". A fresh checkout runs as is.
+- **Alternatives**: Requiring `cp .env.example .env` was rejected because it is a manual step.
+
+### R-T12 Client stack
+- **Decision**: React 19, Vite 6, `react-router-dom` 7 (data-less `BrowserRouter`), a small `api.ts` `fetch` wrapper
+  that throws `ApiError { status, code, message, details }`, and per-page `useEffect` loading. No state library and
+  no component library. Plain CSS modules with mobile-first patient and doctor layouts and a desktop back office (PRD 1.3).
+  Route guards (`RequireSignIn`, `RequireRole`, `RequirePasswordChanged`) carry out UI_CONTRACT's rules: signed-out
+  visitors go to `/sign-in` or `/staff/sign-in`, a pending password change goes to `/staff/change-password`, and a wrong
+  role gets a `forbidden` element.
+- **Rationale**: This is the smallest setup that meets DEC-001 and UI_CONTRACT. "Are you sure?" uses `window.confirm()` as the
+  contract requires.
+- **Alternatives**: TanStack Query or Redux were rejected as unnecessary. The Next.js router was rejected because DEC-001 fixes Vite.
+
+### R-T13 Test tooling
+- **Decision**: Vitest in both workspaces (`npm test` at the root runs `npm test -ws`).
+  - `server/tests/contract/`: routes match `_contracts/api-routes.json`, and response shapes are parsed by the zod response
+    schemas.
+  - `server/tests/integration/`: Supertest against `createApp({ dbFile: ':memory:' or a temp file })`, one file per area.
+    Every PRD acceptance criterion has at least one test whose name starts with its id (`AC-007 …`).
+  - `server/tests/unit/`: slot cutting, time helpers, appointment number, masking and report formulas.
+  - `client/tests/`: Vitest + jsdom + `@testing-library/react`. These check each page's `data-testid` anchors and the guard
+    redirects against a mocked `fetch`.
+  - `scripts/ac-coverage.mjs` (run by `npm test` at the root) fails if any AC-001…AC-047 has no test title that mentions it
+    (Constitution IV).
+- **Rationale**: DEC-001 fixes Vitest and Supertest, and Constitution IV requires traceability.
+- **Alternatives**: Playwright end-to-end was rejected because DEC-001 names only Vitest and Supertest. It can be added later without changing the plan.
+
+### R-T14 Performance targets
+- **Decision**: Slots are materialised in a `slots` table with `(session_id)`, `(clinic_id, doctor_id, date)` and
+  `(clinic_id, date)` indexes. `GET /api/slots` is one indexed query plus state computation in memory. Booking is one
+  short `IMMEDIATE` transaction.
+- **Rationale**: PRD 9's slot page P95 ≤ 500 ms and booking P95 ≤ 1 s are far above what SQLite needs for one
+  clinic's 200 concurrent users. They are product targets and are not checked in local tests (spec A9).
+- **Alternatives**: Computing slots on the fly from sessions was rejected because it makes DEC-012's database-level counting awkward.
+
+---
+
+## R-C: Pinning down the contract
+
+### R-C1 "whoever else the PRD lets lift a restriction" (`POST /api/restrictions/:patientId/lift`)
+- **Decision**: `front_desk`, `clinic_manager`, `head_office_admin`, following the PRD 7 matrix row "Lift a no-show
+  restriction" (✓ for all three). The UI shows `lift-button` to the same roles.
+- **Rationale**: The PRD 7 matrix is the explicit permission source. PRD 6.8 names the clinic manager but does not exclude the others.
+- **Alternatives**: Clinic manager only (PRD 6.8 read narrowly) was rejected because it contradicts the matrix.
+
+### R-C2 "whoever else the PRD lets manage front-desk accounts" (`/api/clinics/:clinicId/front-desk-accounts*`)
+- **Decision**: `clinic_manager` (own clinic only) and `head_office_admin` (any clinic), following the PRD 7 matrix.
+- **Rationale**: Same reason as R-C1.
+
+### R-C3 Clinic scope
+- **Decision**: One `requireClinicScope(clinicIdParam)` middleware. For `front_desk` and `clinic_manager`, if the
+  `:clinicId` in the path is not theirs, the request answers 403. If the path names a thing of another clinic
+  (`/api/appointments/:id/...`, `/api/clinics/:c/sessions/:s` where `s` belongs elsewhere), it answers 404, as the contract
+  notes say. `head_office_admin` has read scope over every clinic and write scope only where the contract lists the role.
+  - This covers AC-040.
+
+### R-C4 Slot lengths allowed for `slotMinutes`
+- **Decision**: {10, 15, 20, 30}. PRD 8.2 lists 10/15/30 and PRD 6.5 gives a default of 20 (used by AC-036). Both are
+  PRD statements, so the allowed set is their union and the default is 20. `capacityPerSlot` is 1–5 (default 1).
+  `walkInLimitPerSession` is 0–5 (default 5; PRD 6.5 "at most 5").
+- **Rationale**: Leaving out 20 would make the PRD's own default and AC-036 impossible.
+
+### R-C5 Error precedence
+- **Decision**: For each endpoint: 401 → 403 (role, scope, `password_change_required`) → 400 (validation) → 404 →
+  409 in the order the contract lists the 409 codes. Booking, for example, checks `slot_suspended`, `slot_past`,
+  `outside_horizon`, `no_show_restriction`, `same_day_department`, `overlap`, `too_many_appointments`, then
+  `slot_full` last, inside the transaction. Every `details` key named in the contract is always present when that
+  code is returned (DEC-011).
+- **Rationale**: This makes responses deterministic for tests. `slot_full` comes last because it is the only one decided under the
+  lock.
+
+### R-C6 `GET /api/dev/outbox` in production
+- **Decision**: The router is mounted only when `config.nodeEnv !== 'production'`. In production the path falls through to
+  the JSON 404 handler.
+
+---
+
+## R-B: Behaviour the PRD leaves open (recorded assumptions)
+
+These are product-behaviour assumptions made so the system can be built. They sit alongside spec A1–A10. None of them
+contradicts a PRD statement, and each is isolated in one service function so it can be changed in one place.
+
+### R-B1 Appointment number (PRD 6.6.1, open question 11.3)
+- **Decision**: `{clinicCode}{yyMMdd}-{seq4}`, for example `OM1261203-0017`, following the PRD's example. `clinicCode` is
+  `"OM"` followed by one base-36 character assigned in creation order (OM1…OM9, OMA…OMZ: 35 clinics, which is enough
+  for the stated 15). It is stored on the clinic and not exposed by the API. `yyMMdd` is the **visit date**. `seq` is a
+  per-clinic, per-visit-date counter kept in `appointment_counters` and incremented inside the booking transaction.
+- **Alternatives**: Using the booking date was rejected because the visit date is more useful at the desk. The final format stays open (PRD 11.3).
+
+### R-B2 Patient cancellation cutoff in force for an appointment (AC-044)
+- **Decision**: Each appointment stores `cancel_cutoff_hours`, copied from the current rule when it is created. The patient's
+  cancel and reschedule checks and `canCancel`/`canReschedule` use the stored value. A rescheduled-to appointment is a
+  new appointment and takes the rule current at that moment.
+- **Rationale**: AC-044 says "appointments created afterwards use 6 hours; existing ones keep the old rule". All other
+  rules apply to events at the moment they happen (PRD 8.5 last line).
+
+### R-B3 Cutoff wording in AC-011 / AC-012
+- **Decision**: As spec A1. The rule in force governs (default 2 h). Tests place appointments clearly on either side.
+
+### R-B4 Session times, templates and opening hours
+- **Decision**: Default times are morning 08:30–12:00, afternoon 13:30–17:30 and evening 18:00–20:30 (PRD 6.4). A
+  template-generated session uses the default times clipped to the clinic's opening hours for that weekday. If there is
+  no overlap, or the clinic is closed that day, no session is generated. A manual add or change outside opening hours
+  answers `outside_opening_hours` (DEC-009).
+
+### R-B5 Weekly template job (PRD 6.4, AC-035)
+- **Decision**: The job is due at every Sunday 02:00 clinic time. Each tick finds the latest Sunday 02:00 ≤ now and, if
+  `job_runs` has no row for it, generates the week Monday–Sunday that starts 15 days after that Sunday (the
+  "third week ahead": the week after the next full two weeks), then records the run. For every clinic that is open and has
+  doctors linked and `active`, and every template period, it creates the session unless any of these apply:
+  (a) the date is a public holiday, (b) a session already exists for the same doctor, clinic, date and period,
+  (c) it would overlap the doctor's session at another clinic (skipped and logged), (d) the clipped time range is empty. A
+  substitute working day is generated with the **Monday** template and Monday opening hours of the clinic
+  (assumption: the PRD does not say which weekday's pattern it follows).
+  Saving a template generates nothing at once. Until the next run, sessions are added by hand (PRD 6.4: "a clinic
+  manager can change a generated schedule: add a session").
+- **Alternatives**: Generating on template save was rejected because the PRD states one trigger only.
+
+### R-B6 Slots and slot ids (DEC-009, PRD 6.5)
+- **Decision**: Slots are materialised rows `(id, session_id, starts_at, ends_at, capacity, booked_count, held_count,
+  suspended)`. They are cut from `startsAt` in steps of `slotMinutes` while `slotStart + slotMinutes ≤ endsAt`, so
+  08:30–12:00 at 20 minutes gives 10 slots (AC-036). When a session's times change, slots whose start and end are unchanged
+  keep their row and id. Others are deleted and new ones inserted. Changing a slot rule (`PUT …/doctors/:doctorId`):
+  `capacityPerSlot` applies to every slot not yet started (never below `booked_count + held_count`). A new
+  `slotMinutes` re-cuts only sessions that have not started and have no active appointment or held place. The others keep their
+  slots (a rule change does not revisit existing bookings).
+- **Patient slot state** (PRD 6.5), in this order: `suspended` (slot or session suspended) → `past` (`starts_at ≤ now +
+  leadMinutes`) → `full` (`booked_count + held_count ≥ capacity`) → `bookable`. For a date outside today..today+horizon,
+  `GET /api/slots` returns an empty list (a patient cannot book there). Disabled clinics and doctors who have left also give
+  empty lists.
+
+### R-B7 "Day is full" for joining a waitlist (PRD 6.7)
+- **Decision**: The date is within the booking horizon, the doctor has at least one non-suspended slot at that clinic on that
+  date that has not started (beyond the lead time), and **none** of the doctor's slots that date is `bookable`. Otherwise the
+  answer is `not_full`. `join-waitlist-button` is shown under the same condition, when the account is not restricted.
+
+### R-B8 Back-office booking, rescheduling and walk-ins (DEC-010, PRD 6.5, 6.6)
+- **Decision**:
+  - Booking on behalf: any slot with a free place in a non-suspended session dated today or later, with no lead time and no
+    horizon. Same-day-department, overlap and the unfinished limit still apply. A restriction does not apply (AC-027).
+    `source = front_desk`.
+  - Back-office reschedule: the same slot freedom as booking on behalf, with no cutoff. Same clinic and department, and the
+    reschedule limit applies.
+  - Walk-in: only to a session dated **today** that is full (no slot that has not started has a free place).
+    It is created already `checked_in` (the patient is at the desk), with `slotStart = clamp(now, session.startsAt,
+    session.endsAt)` and `slotEnd = session.endsAt`. It does not touch slot counts (PRD 6.5: does not use online capacity) and
+    `source = walk_in`. Only `walk_in_limit`, `session_not_full` and `session_suspended` can refuse it, as the contract lists.
+
+### R-B9 Statuses on pages and lists
+- **Decision**: My appointments tabs: *upcoming* = booked, checked_in, in_visit (soonest first). *completed* =
+  completed and no_show (latest first). *cancelled* = cancelled (latest first). Workspace totals for today:
+  `booked` = all of today's non-cancelled appointments; `checkedIn` = checked_in + in_visit + completed; `awaited` =
+  booked; `noShow` = no_show. Doctor list: today's non-cancelled appointments ordered by slot start, then
+  checked-in patients by `checkedInAt`, then patients not checked in (PRD 6.8).
+
+### R-B10 No-shows and restrictions (PRD 6.8, AC-023 to AC-028)
+- **Decision**: The rule counts no-shows on the account whose `no_show_at` falls within the last `noShowWindowDays`
+  and after the account's `no_show_count_reset_at`. When a no-show (automatic or manual) brings the count to `noShowThreshold`
+  and no restriction is active, a restriction is created with `until = now + noShowRestrictionDays`,
+  `reason = "{n} no-shows within {d} days"`, and a `no_show_restriction` text and in-app message are sent. A late check-in
+  withdraws the no-show (status checked_in, `no_show_at` cleared), so the count drops. **An active restriction is not removed
+  automatically** by a late check-in (assumption: the PRD only describes lifting by staff). Lifting sets
+  `lifted_at`, `lift_reason` and `lifted_by`, and sets `no_show_count_reset_at = now` (the "count starts again from 0").
+  Marking by hand is allowed for a `booked` appointment whose slot has started (`not_markable` otherwise).
+  Late check-in is allowed for a `no_show` whose slot date is today (clinic time) (`not_checkable` otherwise).
+
+### R-B11 Restriction list scope (`GET /api/restrictions`)
+- **Decision**: `head_office_admin` sees every active restriction. `front_desk` and `clinic_manager` see restricted
+  patients who have at least one appointment at their clinic. Lifting a patient outside that set answers 404.
+- **Rationale**: Clinic staff must not learn about patients unrelated to their clinic (PRD 7 "cannot see other clinics'
+  appointments"). A patient who walks in can be found through `GET /api/clinics/:c/patients` (`restricted` flag).
+
+### R-B12 Front-desk cancellation inside the cutoff (open question 11.1)
+- **Decision**: As spec A3. It is a plain cancellation that is not counted as a no-show. The reason is recorded in `cancel_reason`
+  and `cancel_note`, and the audit entry stores `withinCutoff: true` in `after` so operations can look at it later.
+
+### R-B13 Waitlist mechanics (PRD 6.7)
+- **Decision**:
+  - **Freeing a place** (patient or back-office cancel, reschedule away, suspension reversal; *not* a
+    suspension cancel, since the slot is suspended): inside the same transaction, if the slot is not suspended, starts more than
+    2 h from now (AC-020) and has a free place, the service looks for the first `waiting` entry by `joined_at` for that clinic,
+    doctor and date whose `acceptedPeriods` includes the slot's session period. If one is found, `held_count += 1`, the entry
+    becomes `offered` with `offered_slot_id` and `offer_expires_at = now + waitlistConfirmMinutes`, and a
+    `waitlist_offer` text and in-app message are sent (AC-017). Otherwise the place is simply bookable.
+  - **Confirm** (AC-018): within the deadline, `held_count -= 1`, `booked_count += 1`, an appointment is created with
+    `source = from_waitlist`, and the entry becomes `converted`. A `booking_confirmed` notification is sent. Booking
+    limits (same day and department, overlap, unfinished limit) are checked again. If one now fails, the confirmation is
+    refused with the matching booking code and the offer stays open until it expires (assumption).
+  - **Decline / expiry** (AC-019): the entry becomes `expired`, a `waitlist_offer_expired` in-app message is sent (no text, as
+    PRD 6.10 says), the hold is released and the freeing step runs again for the same slot (next entry, or bookable).
+  - **Overnight** (open question 11.2): as spec A4, there is no special handling.
+  - **In progress** = `waiting` or `offered` (account limit 3). The doctor-and-date length limit counts `waiting` and `offered`
+    entries.
+  - Joining needs: the date is within the horizon, the day is full (R-B7), there is no restriction, the visitor has no active
+    appointment that date in the doctor's department at that clinic, the account has fewer than 3 entries in progress, and
+    fewer than `waitlistMaxLength` entries are in progress for that doctor and date.
+
+### R-B14 Suspensions (PRD 6.9, AC-031 to AC-034)
+- **Decision**:
+  - Selection: `sessionIds`, or `from`/`to` (inclusive) for the doctor at the manager's clinic. Only sessions dated
+    today or later with status `normal` are picked. A session that has not started becomes `suspended` (all its slots
+    `suspended = 1`). A session that has already started today keeps status `normal`, and only its slots that have not started are
+    suspended (PRD 6.4). If nothing qualifies, the answer is `nothing_to_suspend`.
+  - Affected = `booked` or `checked_in` appointments in the suspended slots. Each gets `to_handle = 1`. Held waitlist
+    offers on those slots expire immediately and their entries go back to `waiting` (assumption: the patient did nothing
+    wrong, so the entry is not burned). Hold released.
+  - Handle `cancel`: status cancelled, `cancel_reason = doctor_unavailable`, `cancelled_by = front_desk`, not a
+    no-show, `reschedule_count` unchanged. A `doctor_unavailable` text and in-app message are sent (AC-032).
+  - Handle `move`: the target doctor must be linked at the same clinic, in the same department, and have a non-suspended
+    slot with the **same start time** and a free place. Then the original is cancelled (`doctor_unavailable`), a new
+    appointment is created (`source = front_desk`, `reschedule_count` inherited **without** incrementing, linked through
+    `rescheduledFrom`/`rescheduledTo`), and a `rescheduled` notification is sent. If no such slot exists, the outcome is
+    `to_handle` and the appointment is unchanged (AC-033).
+  - Handle `keep`: stays `to_handle`, with no message (the front desk calls the patient).
+  - Reverse (AC-034): sessions back to `normal`, slots unsuspended, `to_handle` cleared on still-active
+    appointments, cancelled ones untouched. Then each slot runs the freeing step (R-B13) for each free place.
+  - A doctor marked `left` (PRD 6.3): the system creates one suspension per linked clinic covering all of that doctor's
+    sessions from today on (created by the head-office admin's action, audited). Clinic managers then handle the
+    affected appointments in the usual way. The doctor disappears from patient listings and cannot be linked or scheduled.
+
+### R-B15 Removing or changing a session with appointments (PRD 6.4, AC-031)
+- **Decision**: DELETE answers `has_appointments { affected }` when the session has active appointments (booked,
+  checked_in, in_visit) or held places, `session_started` when it is today and has started, and `date_in_past` before today.
+  PATCH computes the new slot grid. If any slot that would be removed or changed holds an active appointment or a hold,
+  it answers `has_appointments { affected }` with the number of active appointments in those slots. Appointments moved or
+  cancelled through the suspension flow no longer count, so the change can then be saved.
+
+### R-B16 Back-office alert for to-handle appointments (PRD 6.9, 6.10)
+- **Decision**: The ticker writes one `staff_alerts` row per `to_handle` appointment once its slot is 24 h or less away
+  (deduplicated). The contract has no alert endpoint and none is added (Constitution III). The clinic back office
+  shows the alert as a banner on every page for clinic managers. It is built from
+  `GET /api/clinics/:c/appointments?toHandle=true&from=today&to=tomorrow` and filtered to slots within 24 h.
+  `staff_alerts` keeps the record for audit and for a future endpoint.
+
+### R-B17 Notifications and texts (PRD 6.10, DEC-005)
+- **Decision**: `NotificationService.notify(event, appointment|entry|patient)` writes the in-app `messages` row (for
+  the types listed in the contract) and then `TextService.send(...)`. That one function enforces: the daily cap of 20 texts per
+  phone (codes included, counted from `outbox` for the clinic-local date; beyond the cap the text is **not** written), the
+  reminder preference (only for `visit_reminder`), and first-name-only bodies (the first whitespace-separated word of the
+  visitor's snapshot name). The transport is an `OutboxTransport` that inserts into `outbox`. Retry is wrapped by
+  `withRetry(2, 60_000)`. A final failure writes `text_failures` and the business flow carries on (PRD 6.10). In development
+  the outbox insert does not fail, but the retry path is unit-tested with a failing fake transport.
+  - Reminders: a `visit_reminder` for 24 h is sent when `now ≥ slotStart − 24h`, `now < slotStart − 2h` and
+    `created_at ≤ slotStart − 24h`. The 2 h reminder is sent when `now ≥ slotStart − 2h`, `now < slotStart` and
+    `created_at ≤ slotStart − 2h`. Both apply to `booked` or `checked_in` appointments, deduplicated in `reminders_sent`. This
+    gives AC-038: created 10 h ahead means only the 2 h reminder.
+  - A sign-in code is refused with `daily_code_limit` when either the code limit (10 per day) or the text cap (20 per day) is
+    reached, since a code that cannot be texted is useless (assumption).
+
+### R-B18 Account deletion (PRD 9, AC-047; retention is open question 11.5)
+- **Decision**: Refused with `has_unfinished_appointments` while any appointment is booked, checked_in or in_visit. Otherwise,
+  in one transaction: sessions are deleted, the patient row is marked `deleted_at`, phone ciphertext and lookup hash are
+  cleared, visitors have their names, birth dates and ID numbers wiped and are marked deleted, appointment
+  snapshots get `name = "(deleted)"`, waitlist entries in progress become `withdrawn`, and messages are deleted.
+  Appointment rows themselves stay, for counts and reports. A later sign-in with the same number creates a new
+  account. How long detached data is kept is left to legal.
+
+### R-B19 Visitor rules
+- **Decision**: Name is 2–40 characters after trimming. `dateOfBirth` is not in the future. At most one `self` (`self_exists` on
+  create, and on a patch that sets `self` while another visitor is `self`). Limit 5 (`visitor_limit { limit: 5 }`). The child
+  notice applies when the age at the slot's date is under 14 and the department's code is not `paediatrics` (DEC-004). The
+  client computes it from the visitor and the slot. The API never blocks on it.
+
+### R-B20 Reports and export (PRD 6.11, AC-045, AC-046)
+- **Decision**: Computed live from the appointments, slots and waitlist tables. `refreshedAt` is the time of the
+  computation (allowed by "may lag; refreshes hourly"). A per-query cache of up to 60 minutes is keyed by the query. The
+  PRD formulas are applied literally:
+  utilization = effective bookings (walk-ins excluded) ÷ number of slots generated in the period. Online share =
+  appointments whose `created_by_role = patient` ÷ bookings. Waitlist conversion = converted ÷ all entries for the
+  group. A rate with a zero denominator is `null`. Range: `to − from + 1 ≤ 366` days, otherwise
+  `range_too_long { maxDays: 366 }`. `from > to` gives `invalid_range`. Export: count first, then if above 50,000 answer
+  `too_many_rows { maxRows: 50000 }`. Otherwise stream CSV with a header row. `groupBy` defaults to `clinic`.
+
+### R-B21 Audit log (PRD 6.12)
+- **Decision**: An append-only `audit_log` table. There is no UPDATE or DELETE path in code, and a SQLite trigger raises on
+  UPDATE or DELETE. Entries older than 2 years are purged by the ticker (the only delete, through a dedicated
+  function that drops and recreates the trigger inside a transaction). Actions as enumerated in the contract. `account_removed`
+  has no endpoint that triggers it in v1, because there is no account deletion (kept in the enum).
+
+### R-B22 Sessions (DEC-003, PRD 6.1)
+- **Decision**: `auth_sessions(id_hash, account_kind, account_id, created_at, last_seen_at, expires_at)`. Patient sessions
+  expire 30 days after last use and are extended on every request. Staff sessions expire 8 h after last use. Disabling a staff
+  account deletes its sessions. Logout deletes the row and clears the cookie.
+
+### R-B23 Back-office sign-in lock (PRD 6.1)
+- **Decision**: `failed_logins` counter on the account. The 5th consecutive failure sets `locked_until = now + 30 min` and
+  answers 429 `account_locked`. While locked, every attempt answers `account_locked`. A success resets the counter.
+  Unlock clears both. The `locked` field = `locked_until > now`. A disabled account answers 403 `account_disabled` after a correct
+  password.
+
+### R-B24 Patient code sign-in (PRD 6.1, AC-001 to AC-003)
+- **Decision**: The code is 6 random digits, valid 5 minutes, and single use. A new request supersedes the previous code. The 60 s interval
+  gives `code_requested_too_soon { retryAfterSeconds }` (whole seconds, rounded up). Daily count per clinic-local day. The 5th
+  consecutive wrong code (any outstanding code) locks the phone number for 15 minutes and answers 429 `phone_locked`.
+  While locked, both request and verify answer `phone_locked`. Success resets the counter.
+
+### R-B25 Doctor-facing details (PRD 7, AC-041)
+- **Decision**: `DoctorAppointment.age` is whole years at today's date from the snapshot DOB. `pastVisits` is the number of
+  `completed` appointments of the same visitor (any doctor or clinic) whose slot started before this appointment's slot. No other
+  field reaches the doctor endpoints. A response-shape test asserts the exact key set.
+
+### R-B26 Clinic list and distance (F-003)
+- **Decision**: Haversine distance in km, rounded to 0.1. With `lat`/`lng`, nearest first. With `q`, a case-insensitive substring
+  match on name. Without either, sorted by name. Patients, doctors and clinic staff see `open` clinics only. A head-office admin
+  sees all.
+
+---
+
+## Summary of resolved unknowns
+
+| Technical Context item | Resolution |
+|---|---|
+| Language/Version | R-T1 |
+| Primary dependencies | R-T3, R-T4, R-T6, R-T7, R-T12 |
+| Storage | R-T4, R-T5 |
+| Testing | R-T9, R-T13 |
+| Performance | R-T14 |
+| Contract ambiguities | R-C1 to R-C6 |
+| Behaviour the PRD leaves open | R-B1 to R-B26 (recorded assumptions; PRD 11 open questions not settled beyond spec A3 to A5) |
+
+No `NEEDS CLARIFICATION` remains.
+
+```

@@ -99,6 +99,20 @@ test("a step whose candidates are level on successes, check score and duels is n
   assert.equal(qualitySeparates(byJudge), true);
 });
 
+test("a step is not separated when the judge put one candidate below and left the leaders tied", async () => {
+  const { qualitySeparates } = await import("../src/workflow-report-model.js");
+  const rows = [
+    cell("opus", { record: { wins: 0, losses: 1, ties: 1 } }),
+    cell("haiku", { chosen: true, record: { wins: 1, losses: 0, ties: 1 } }),
+    cell("fable", { costPerSuccess: 8, record: { wins: 1, losses: 0, ties: 1 } }),
+  ];
+  const tied = step("specify", { chosen: "haiku", rows });
+  tied.report!.verdict.pickedOnCost = true;
+
+  assert.equal(qualitySeparates(step("specify", { chosen: "haiku", rows })), true, "the rows differ, so the rows alone say separated");
+  assert.equal(qualitySeparates(tied), false, "the selector picked on cost: haiku is the cheapest of two tied leaders");
+});
+
 test("the workflow page shows every candidate on every step, and says when a pick was on cost alone", async () => {
   const { renderMatrix } = await import("../src/report-workflow.js");
   const steps = [
@@ -112,6 +126,6 @@ test("the workflow page shows every candidate on every step, and says when a pic
   assert.match(html, /2 · test/);
   assert.match(html, /1–0–0/, "the duel record is in the judged step's cell");
   assert.equal(html.match(/recommended/g)?.length, 1, "only the step the evidence separated carries a plain recommendation");
-  assert.match(html, /cheapest of a level field/);
+  assert.match(html, /cheapest of the tied leaders/);
   assert.match(html, /\$8\.00/);
 });

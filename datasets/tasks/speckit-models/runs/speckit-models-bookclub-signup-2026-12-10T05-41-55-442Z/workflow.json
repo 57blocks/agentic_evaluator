@@ -1,0 +1,242 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "speckit-models-bookclub-signup-2026-12-10T05-41-55-442Z",
+  "run_name": "speckit-models-bookclub-signup",
+  "handoff": true,
+  "steps": [
+    {
+      "id": "specify",
+      "dir": "specify",
+      "operating_mode": "highest-assurance",
+      "chosen": "fable-5-2",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 4.847928,
+      "ledger": {
+        "generation": 3.974726,
+        "judging": 0.873202,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 4.847928,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.211982,
+        "cost_per_attempt": 1.211982
+      }
+    },
+    {
+      "id": "plan",
+      "dir": "plan",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 5.247404,
+      "ledger": {
+        "generation": 4.287262,
+        "judging": 0.960142,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 5.247404,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.311851,
+        "cost_per_attempt": 1.311851
+      }
+    },
+    {
+      "id": "tasks",
+      "dir": "tasks",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 4.889136,
+      "ledger": {
+        "generation": 3.987594,
+        "judging": 0.901542,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 4.889136,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.222284,
+        "cost_per_attempt": 1.222284
+      }
+    },
+    {
+      "id": "implement",
+      "dir": "implement",
+      "operating_mode": "highest-assurance",
+      "chosen": "sonnet-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5"
+      ],
+      "gated": [],
+      "trials": 3,
+      "ledger_total": 7.831414,
+      "ledger": {
+        "generation": 7.831414,
+        "judging": 0,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 7.831414,
+        "source": "estimated",
+        "successes": 3,
+        "cost_per_success": 2.610471,
+        "cost_per_attempt": 2.610471
+      }
+    }
+  ],
+  "ledger": {
+    "generation": 20.080996,
+    "judging": 2.734886,
+    "scoring": 0,
+    "checks": 0,
+    "retries": 0,
+    "steps_total": 22.815882,
+    "e2e_total": 11.148767,
+    "total": 33.964649,
+    "source": "estimated"
+  },
+  "e2e_control": {
+    "kind": "control",
+    "candidate": "sonnet-5-5",
+    "assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 2.5103183000000002,
+    "final_checks": [
+      {
+        "input": "bookclub-signup",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 1,
+        "evidence": "arm: 2 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 46/46 (api 30/30, ui 16/16)"
+      }
+    ]
+  },
+  "e2e_proposed": {
+    "kind": "proposed",
+    "assignment": {
+      "specify": "fable-5-2",
+      "plan": "opus-5-5",
+      "tasks": "opus-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 8.638448499999999,
+    "final_checks": [
+      {
+        "input": "bookclub-signup",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 0.9782608695652174,
+        "evidence": "arm: 2 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 45/46 (api 30/30, ui 15/16). Failed: F-1 opening the emailed link signs the member in; a bad token says so"
+      }
+    ]
+  },
+  "e2e_validation": {
+    "rule_version": "e2e-validate-v1",
+    "not_compared": [
+      "single-configuration workflows other than the declared control",
+      "the current production workflow"
+    ],
+    "operating_mode": "highest-assurance",
+    "thresholds": {
+      "minimum_reliability": 1,
+      "minimum_required_check_pass_rate": 1
+    },
+    "assignment": {
+      "specify": "fable-5-2",
+      "plan": "opus-5-5",
+      "tasks": "opus-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "control_assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "verdict": "keep-control",
+    "cause": "not-better",
+    "firmness": "directional",
+    "deltas": {
+      "metric": "reliability",
+      "proposed": 1,
+      "control": 1,
+      "improvement": 0,
+      "mmd": null,
+      "paired": {
+        "compared": 1,
+        "both_success": 1,
+        "proposed_only": 0,
+        "control_only": 0,
+        "neither": 0,
+        "inputs_proposed_better": 0,
+        "inputs_control_better": 0,
+        "inputs_same": 1,
+        "p_value": 1
+      }
+    },
+    "reasons": [
+      "the combination does not exceed the control on reliability (1 versus 1)",
+      "the arms differ on 0 input(s) (0 favour the combination, 0 the control; sign test p 1.000), too few to tell them apart"
+    ]
+  }
+}

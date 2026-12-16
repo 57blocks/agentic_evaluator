@@ -1,0 +1,148 @@
+{
+  "protocol_version": "0.3",
+  "arm_id": "e2e-proposed",
+  "arm_kind": "proposed",
+  "assignment": {
+    "specify": "fable-5-2",
+    "plan": "opus-5-5",
+    "tasks": "opus-5-5",
+    "implement": "sonnet-5-5"
+  },
+  "chain": [
+    "specify",
+    "plan",
+    "tasks",
+    "implement"
+  ],
+  "cases": [
+    {
+      "input": "bookclub-signup",
+      "trial": 0,
+      "steps": [
+        {
+          "id": "specify",
+          "candidate": "fable-5-2",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "spec-check: pass"
+          ],
+          "cost_usd": 2.5837474,
+          "ms": 397680,
+          "input_sha": "7c26947f961ea60c115d4743a09b68414031fc16f1869da40adb6e20fb01afb9",
+          "output_sha": "0aa08c115fe9329cb129178daa067703c6badd2e8a3a626bb314d2917a406c56",
+          "checks": [
+            {
+              "evaluator": "spec-check",
+              "version": "cmd-c349ca14+files-d0f994aa",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-specify listed; speckit Skill calls 0; .specify script calls 3; non-builtin plugins: none. specs/001-app/spec.md, 881 lines. 20/20 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "plan-check: pass"
+          ],
+          "cost_usd": 1.2775514,
+          "ms": 317114,
+          "input_sha": "4b44ec92e94c1b9a6271417593b0f0682d3999947a665878e5bd95268f8c7744",
+          "output_sha": "35397ef7789909f755148b6264ed5a8d32ee228ce5392e43ef0ecc5257a1c82b",
+          "checks": [
+            {
+              "evaluator": "plan-check",
+              "version": "cmd-440be24e+files-b19da18e",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-plan listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/plan.md, 203 lines. 29/29 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "candidate": "opus-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "tasks-check: pass"
+          ],
+          "cost_usd": 2.0233651999999998,
+          "ms": 593103,
+          "input_sha": "8024da42b6930417d60581133605da250d9365147616b1c19b7b700611ee67e2",
+          "output_sha": "a9874197408b6f63b789026a63563679a2d3f53481cb0909a8e7fb9254299b79",
+          "checks": [
+            {
+              "evaluator": "tasks-check",
+              "version": "cmd-24f246dc+files-1e0622d7",
+              "state": "pass",
+              "evidence": "arm: 1 session(s); /speckit-tasks listed; speckit Skill calls 0; .specify script calls 2; non-builtin plugins: none. specs/001-app/tasks.md, 200 tasks. 27/27 hold",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "id": "implement",
+          "candidate": "sonnet-5-5",
+          "completion_state": "success",
+          "task_outcome": "success",
+          "outcome_reasons": [
+            "build-tests: pass"
+          ],
+          "cost_usd": 2.7537845,
+          "ms": 1210348,
+          "input_sha": "08c966c77b1b4883fe14576a219b34e407cfc00bb67c072d266eb63e069bfc5e",
+          "output_sha": "6beaf92a18e3741d5bd365d31eae75bdd053e6624091bcdbb4ffa257023f6807",
+          "checks": [
+            {
+              "evaluator": "build-tests",
+              "version": "cmd-c0156e9f+files-798e2181",
+              "state": "pass",
+              "evidence": "arm: 2 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 45/46 (api 30/30, ui 15/16). Failed: F-1 opening the emailed link signs the member in; a bad token says so",
+              "score": 0.9782608695652174
+            }
+          ]
+        }
+      ],
+      "outcome": "success",
+      "aborted": false
+    }
+  ],
+  "totals": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 8.638448499999999,
+    "ms": 2518245
+  },
+  "rates": {
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "task_success_rate": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "reliability": {
+      "value": 1,
+      "numerator": 1,
+      "denominator": 1
+    },
+    "required_check_pass_rate": {
+      "value": 1,
+      "numerator": 4,
+      "denominator": 4
+    },
+    "total_cost_usd": 8.638448499999999,
+    "cost_per_success": 8.638448499999999,
+    "p50_ms": 2518245,
+    "p95_ms": 2518245
+  }
+}

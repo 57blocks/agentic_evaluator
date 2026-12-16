@@ -18,7 +18,7 @@ import { modelRefOf } from "./adapters/types.js";
 import type { CostLedger } from "./canon/cost.js";
 import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import type { CanonSummary } from "./canon/write.js";
-import { CHECK_SCORE_BREAKER, type Recommendation } from "./canon/select.js";
+import { CHECK_SCORE_BREAKER, pickedOnCost, type Recommendation } from "./canon/select.js";
 import type { E2eValidation } from "./canon/e2e.js";
 import { lineDiff, type DiffLine } from "./report-diff.js";
 import { fillTemplate } from "./prompt-template.js";
@@ -658,6 +658,8 @@ export interface StepReport {
     firmnessNote: string;
     inputs: number;
     chosen: string | null;
+    /** The pick fell to cost between leaders level on everything measured: the cheapest of them, not the better one. */
+    pickedOnCost: boolean;
     operatingMode: string | null;
     modeLabel: string;
     facts: string[];
@@ -780,6 +782,7 @@ export function buildStepReport(b: RunBundle): StepReport {
       firmnessNote: firmnessNote(rec.firmness, support),
       inputs,
       chosen: rec.chosen,
+      pickedOnCost: pickedOnCost(rec),
       operatingMode: rec.operating_mode,
       modeLabel: rec.firmness === "scorecard" ? "not applied (scorecard)" : modeLabel(rec.operating_mode),
       facts: verdictFacts(rec, chosenView),

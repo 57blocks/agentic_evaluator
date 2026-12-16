@@ -456,11 +456,12 @@ export async function listTasks(
   const ws = await wsOf(over);
   const [{ loaded, broken }, runs] = await Promise.all([loadSpecs({ ...over, ws }), listRuns({ ...over, ws })]);
   // A broken task's runs are still evidence: list them as unfiled rather than lose them.
-  const brokenTasks = new Set(broken.map((b) => b.task));
+  // So are the runs of a task with no spec.yaml (its specs carry other names): no task row will hold them.
+  const listed = new Set(loaded.map(({ view }) => path.basename(path.dirname(view.path))));
   const byTask = new Map<string, RunView[]>();
   const unfiled: RunView[] = [];
   for (const r of runs) {
-    if (r.task === null || brokenTasks.has(r.task)) unfiled.push(r);
+    if (r.task === null || !listed.has(r.task)) unfiled.push(r);
     else (byTask.get(r.task) ?? byTask.set(r.task, []).get(r.task)!).push(r);
   }
 

@@ -1,0 +1,242 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "speckit-models-clinic-booking-2026-12-15T01-09-27-473Z",
+  "run_name": "speckit-models-clinic-booking",
+  "handoff": true,
+  "steps": [
+    {
+      "id": "specify",
+      "dir": "specify",
+      "operating_mode": "highest-assurance",
+      "chosen": "haiku-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 6.97381,
+      "ledger": {
+        "generation": 5.838353,
+        "judging": 1.135457,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 6.97381,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.743453,
+        "cost_per_attempt": 1.743453
+      }
+    },
+    {
+      "id": "plan",
+      "dir": "plan",
+      "operating_mode": "highest-assurance",
+      "chosen": "fable-5-2",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 7.915643,
+      "ledger": {
+        "generation": 6.213636,
+        "judging": 1.702007,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 7.915643,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.978911,
+        "cost_per_attempt": 1.978911
+      }
+    },
+    {
+      "id": "tasks",
+      "dir": "tasks",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 7.254641,
+      "ledger": {
+        "generation": 6.016129,
+        "judging": 1.238512,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 7.254641,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.81366,
+        "cost_per_attempt": 1.81366
+      }
+    },
+    {
+      "id": "implement",
+      "dir": "implement",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5"
+      ],
+      "gated": [],
+      "trials": 3,
+      "ledger_total": 28.091589,
+      "ledger": {
+        "generation": 28.091589,
+        "judging": 0,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 28.091589,
+        "source": "estimated",
+        "successes": 3,
+        "cost_per_success": 9.363863,
+        "cost_per_attempt": 9.363863
+      }
+    }
+  ],
+  "ledger": {
+    "generation": 46.159707,
+    "judging": 4.075976,
+    "scoring": 0,
+    "checks": 0,
+    "retries": 0,
+    "steps_total": 50.235683,
+    "e2e_total": 37.514247,
+    "total": 87.74993,
+    "source": "estimated"
+  },
+  "e2e_control": {
+    "kind": "control",
+    "candidate": "sonnet-5-5",
+    "assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 6.1428984,
+    "final_checks": [
+      {
+        "input": "clinic-booking",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 1,
+        "evidence": "arm: 2 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 112/112 (api 80/80, ui 32/32)"
+      }
+    ]
+  },
+  "e2e_proposed": {
+    "kind": "proposed",
+    "assignment": {
+      "specify": "haiku-5-5",
+      "plan": "fable-5-2",
+      "tasks": "opus-5-5",
+      "implement": "opus-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 31.371348155,
+    "final_checks": [
+      {
+        "input": "clinic-booking",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 0.9911504424778761,
+        "evidence": "arm: 8 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 112/113 (api 79/80, ui 33/33). Failed: F-011 a phone number gets at most 20 texts a day, the sign-in code ..."
+      }
+    ]
+  },
+  "e2e_validation": {
+    "rule_version": "e2e-validate-v1",
+    "not_compared": [
+      "single-configuration workflows other than the declared control",
+      "the current production workflow"
+    ],
+    "operating_mode": "highest-assurance",
+    "thresholds": {
+      "minimum_reliability": 1,
+      "minimum_required_check_pass_rate": 1
+    },
+    "assignment": {
+      "specify": "haiku-5-5",
+      "plan": "fable-5-2",
+      "tasks": "opus-5-5",
+      "implement": "opus-5-5"
+    },
+    "control_assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "verdict": "keep-control",
+    "cause": "not-better",
+    "firmness": "directional",
+    "deltas": {
+      "metric": "reliability",
+      "proposed": 1,
+      "control": 1,
+      "improvement": 0,
+      "mmd": null,
+      "paired": {
+        "compared": 1,
+        "both_success": 1,
+        "proposed_only": 0,
+        "control_only": 0,
+        "neither": 0,
+        "inputs_proposed_better": 0,
+        "inputs_control_better": 0,
+        "inputs_same": 1,
+        "p_value": 1
+      }
+    },
+    "reasons": [
+      "the combination does not exceed the control on reliability (1 versus 1)",
+      "the arms differ on 0 input(s) (0 favour the combination, 0 the control; sign test p 1.000), too few to tell them apart"
+    ]
+  }
+}

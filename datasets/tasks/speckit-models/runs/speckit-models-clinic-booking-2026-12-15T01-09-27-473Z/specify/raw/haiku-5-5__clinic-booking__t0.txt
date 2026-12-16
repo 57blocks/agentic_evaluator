@@ -1,0 +1,803 @@
+```file:.specify/memory/constitution.md
+# Oakmere Clinics Booking Constitution
+
+## Core Principles
+
+### I. Build Only What the PRD Asks For
+
+`docs/PRD.md` is the only source of product scope and of every business rule and number.
+- Every page, endpoint, data field, and behaviour MUST trace to a PRD section, a feature
+  ID (F-###), or an acceptance criterion (AC-###). Work with no such trace MUST NOT be built.
+- Items listed as non-goals in PRD section 2.3 MUST NOT be built.
+- P2 items in PRD section 4.3 MUST NOT be built in this release.
+- Where the PRD is silent, or an open question in PRD section 11 applies, the spec MUST
+  record an explicit assumption. An implementer MUST NOT invent a rule silently.
+
+Rationale: the PRD is the agreed scope. Unrequested features add risk, cost, and rework
+that the release does not budget for.
+
+### II. Stack and Constraints Fixed by DESIGN.md
+
+The decisions in `docs/DESIGN.md` (DEC-001 to DEC-013) are binding and already taken.
+- The client MUST be React, Vite, and TypeScript in `client/`. The server MUST be Node.js,
+  Express, and TypeScript in `server/`. The database MUST be SQLite, held in a file under
+  `server/`.
+- The project MUST NOT depend on any other service: no Docker, no Redis, and no text-message
+  gateway. Outside production, every text MUST go to the `outbox` table (DEC-005).
+- Packages MUST be managed with npm. Tests MUST use Vitest, with Supertest for API tests.
+- Sign-in MUST use the HTTP-only session cookie defined in DEC-003. Tokens MUST NOT be stored
+  in local storage, and the `Authorization` header MUST NOT be used.
+- A deviation from DESIGN.md MUST be recorded as an amendment to DESIGN.md before the code
+  that depends on it is merged.
+
+Rationale: a fixed stack keeps the local, test, and pilot environments identical and removes
+choices that were already made with the product owners.
+
+### III. API and UI Contracts Are Frozen
+
+`_contracts/api-routes.json` (the API) and `UI_CONTRACT.md` (page routes and `data-testid`
+anchors) are the authoritative interface. Neither file MAY be changed in this project.
+- Implementation MUST match the contract exactly: paths, methods, request and response bodies,
+  error codes, and every `data-testid` anchor.
+- If a contract appears wrong or incomplete, the work MUST stop on that point and the issue
+  MUST be recorded for the product owner. The contract MUST NOT be edited to fit the code.
+- The contract names no numbers. Every limit, window, and default MUST come from the PRD or
+  from the current global rule returned by `GET /api/rules`.
+
+Rationale: the frontend, backend, and tests are built against these files in parallel. A
+silent change to either one breaks the others.
+
+### IV. Every Acceptance Criterion Has an Automated Test
+
+Each acceptance criterion AC-001 to AC-046 in PRD section 10 MUST have at least one automated
+test that fails when the criterion is violated.
+- Each test name MUST include its AC identifier so coverage can be checked by search.
+- Criteria about concurrency (AC-007, AC-015, and the waitlist hold in AC-017) MUST be tested
+  with simultaneous requests against the real SQLite database.
+- Criteria that depend on time (the 4-hour, 2-hour, 30-minute, and 15-minute windows and the
+  Sunday schedule job) MUST be tested with an injected clock, not the wall clock.
+- A criterion MUST NOT be marked done while its test is missing, skipped, or failing.
+
+Rationale: the acceptance criteria are the release gate. Only automated tests keep them true
+after later changes.
+
+### V. One Command Starts the App Locally
+
+A developer MUST be able to run the whole app with one command after a single
+`npm install` at the root (DEC-002).
+- `npm run dev` MUST start the API and the web app together, with the dev proxy under `/api`.
+- The defaults in `.env.example` MUST work as they are. No change MAY require a developer to
+  fill in a value by hand.
+- `npm run db:fresh` is the only supported way to reset local data.
+- A change MUST NOT add a local setup step that is not automated by these commands.
+
+Rationale: pilot staff and reviewers must be able to run the system without help, and
+every extra manual step is a source of setup failure.
+
+## Delivery Constraints
+
+The non-functional requirements in PRD section 9 are binding for every feature.
+- Performance: the slot-page API MUST answer within 500 ms at P95, and booking submit within
+  1 s at P95. The system MUST handle 200 concurrent users at the 08:00 slot opening.
+- Concurrency: a slot MUST NEVER be overbooked, and a place held for a waitlist offer MUST NOT
+  be taken by anyone else.
+- Security: phone numbers and ID numbers MUST be encrypted at rest. Back-office lists MUST mask
+  them by default. Every back-office API MUST check the caller's role and clinic scope.
+- Privacy: account deletion MUST be refused while the account has unfinished appointments.
+  Deleted accounts MUST keep appointment records detached from personal details.
+- Time: all clinics MUST share one time zone, and the system MUST use that zone throughout
+  (DEC-008).
+- Audit: every action listed in PRD section 6.12 MUST write an audit entry.
+
+## Development Workflow and Quality Gates
+
+- Work MUST follow the Spec Kit sequence: specification, plan, tasks, then implementation.
+  Each specification MUST cite the PRD sections it covers.
+- Every plan and every pull request MUST state its compliance with Principles I to V. A
+  plan or pull request that fails any principle MUST NOT be merged.
+- A pull request MUST pass the full automated test suite and MUST NOT lower coverage of the
+  acceptance criteria in Principle IV.
+- A pull request that touches `_contracts/` or `UI_CONTRACT.md` MUST be rejected under
+  Principle III.
+- Open questions MUST be resolved by the product owner or recorded as assumptions in the
+  spec. They MUST NOT be resolved silently in code.
+
+## Governance
+
+This constitution supersedes all other practices for this project. Where a PRD or DESIGN
+statement conflicts with a principle here, the conflict MUST be raised and resolved by
+amending the document that is wrong; the code MUST NOT resolve it.
+
+Amendment procedure: an amendment is proposed as a change to this file with a Sync Impact
+Report. It needs approval from the product owner and the technical lead before merge. Any
+amendment that changes a contract file also requires the contract owner's approval.
+
+Versioning policy (semantic versioning):
+- MAJOR: a principle is removed or redefined in a way that makes existing work non-compliant.
+- MINOR: a principle or section is added, or existing guidance is materially expanded.
+- PATCH: wording, typo, or clarification changes with no change in meaning.
+
+Compliance review: every plan and every pull request MUST include a compliance statement
+against Principles I to V. The technical lead checks it at review time.
+
+Runtime development guidance is in `docs/PRD.md` (scope and rules) and `docs/DESIGN.md`
+(stack and local running). Where this constitution and those files disagree, this
+constitution governs the process, and the PRD governs business rules.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
+
+```
+
+```file:specs/001-app/checklists/requirements.md
+# Specification Quality Checklist: Oakmere Clinics Appointment Booking and Scheduling
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-10
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs) — *Exception, noted*: the stack and local-run decisions (DEC-001 to DEC-013) appear only in the section "Fixed technical constraints", which the request required. Requirements, scenarios and success criteria contain no stack terms (checked by search).
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain (0 found; PRD section 11 questions are recorded as assumptions A-01 to A-10)
+- [x] Requirements are testable and unambiguous — *Noted*: where two sources conflict (I-1 to I-9 in Assumptions), the spec follows the rule value and records the conflict for the product owner
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined (all 47 AC ids, AC-001 to AC-047, appear on a scenario or requirement; checked by search)
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded (PRD 2.3 non-goals and P2 items excluded)
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria (each FR traces to a PRD section; AC ids are attached where the PRD gives one; all FR references resolve)
+- [x] User scenarios cover primary flows (13 stories cover PRD features F-001 to F-014 and F-101 to F-105)
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification (see the exception above)
+
+## Notes
+
+- Iteration 1: all items pass after the spec was written. No spec rewrite was needed.
+- The open issues I-1 to I-9 are conflicts inside the source documents, not gaps in the spec. The product owner must resolve them before `/speckit-plan`, and I-3 needs a contract decision because the contract is frozen.
+- I-8: the constitution says AC-001 to AC-046, but PRD 10 has 47 criteria (AC-047 is account deletion). The spec covers all 47.
+- Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`. None is incomplete at this point; the open issues are listed for the product owner.
+
+```
+
+```file:specs/001-app/spec.md
+# Feature Specification: Oakmere Clinics Appointment Booking and Scheduling
+
+**Feature Branch**: `001-app`
+
+**Created**: 2026-12-10
+
+**Status**: Draft
+
+**Input**: User description: "Write the feature specification for the product described in docs/PRD.md. Cover every page, rule and acceptance criterion of the PRD, and keep the PRD's AC ids on the requirements or scenarios they belong to. Already decided and not to be changed: docs/PRD.md (requirements and acceptance criteria), docs/DESIGN.md (decisions DEC-001 onwards, including the stack and how the app runs locally), _contracts/api-routes.json (the API: paths, methods, request and response fields, error codes) and UI_CONTRACT.md (page routes and data-testid anchors)."
+
+**Sources and coverage**: `docs/PRD.md` version 0.9 (all sections 1–12; features F-001 to F-014 from P0 and F-101 to F-105 from P1; all 47 acceptance criteria AC-001 to AC-047). Decisions from `docs/DESIGN.md` DEC-001 to DEC-013 are fixed and summarised in "Fixed technical constraints". The API contract in `_contracts/api-routes.json` and the page and anchor contract in `UI_CONTRACT.md` are frozen. Where this spec names an API path or an anchor, it comes from those files. Out of scope: PRD 2.3 non-goals and P2 items in PRD 4.3.
+
+Numbers in this spec are the PRD's, or the global rule's current value where the PRD defines a rule (`GET /api/rules`). Rules that are global are named as such. Open questions from PRD section 11 and conflicts found between the sources are recorded under "Assumptions" and "Open issues"; none is left as an unresolved marker.
+
+## User Scenarios & Testing *(mandatory)*
+
+<!--
+  Stories are ordered by priority. P1 covers the P0 features of PRD 4.1 and the
+  acceptance criteria that depend on them. P2 covers the P1 features of PRD 4.2.
+  Every story can be tested on its own.
+-->
+
+### User Story 1 - Patient signs in and manages visitors (Priority: P1)
+
+A patient signs in with a phone number and a texted code, which creates the account on first use. They add the people they book for (visitors), edit them, and delete them when allowed.
+
+**Why this priority**: Sign-in and visitors are required before any booking (F-001, F-002).
+
+**Independent Test**: Sign in with a new phone number and a correct code, then add, edit and delete visitors while checking the limits.
+
+**Acceptance Scenarios**:
+
+1. **Given** a phone number with no account, **When** the patient enters the right code within 5 minutes, **Then** they are signed in, an account is created, and they land on Home (AC-001; FR-001, FR-005).
+2. **Given** a code was sent less than 60 seconds ago, **When** the patient asks for another, **Then** the request is refused and the seconds remaining are shown (AC-002; FR-002).
+3. **Given** 5 wrong codes in a row for a phone number, **When** the fifth is entered, **Then** the phone number is locked for 15 minutes (AC-003; FR-004).
+4. **Given** an account with 5 visitors, **When** the patient adds a sixth, **Then** it is refused and the limit is shown (AC-004; FR-015).
+5. **Given** a visitor with a Booked appointment, **When** the patient deletes that visitor, **Then** it is refused and the reason is shown (AC-005; FR-016).
+6. **Given** a patient deletes their account while an appointment is unfinished, **When** they request deletion, **Then** it is refused (AC-047; FR-110).
+
+---
+
+### User Story 2 - Patient finds a clinic and books a slot (Priority: P1)
+
+A patient finds a clinic by name or by distance, opens a doctor, picks a date and a free slot, chooses a visitor, optionally gives a reason, ticks the notice and submits. They receive a confirmation with an appointment number.
+
+**Why this priority**: Online booking is the core product goal and the main success metric (F-003, F-004, F-005; PRD 2.1, 2.2).
+
+**Independent Test**: Book one free slot for one visitor, then try the same visitor on the same day, at another clinic, and past the account limit.
+
+**Acceptance Scenarios**:
+
+1. **Given** a slot with capacity, **When** the patient submits the booking, **Then** an appointment is created as Booked, the slot's capacity drops by one, and a confirmation is sent (AC-006; FR-047).
+2. **Given** the last place of a slot, **When** two patients submit at the same moment, **Then** exactly one succeeds, and the other sees "This slot has just filled" with a link to join the waitlist (AC-007; FR-045, FR-046).
+3. **Given** a visitor who already has an active appointment that day at the same clinic and department, **When** they book a second slot, **Then** it is refused (AC-008; FR-041).
+4. **Given** a visitor with an appointment that overlaps in time at another clinic, **When** they book, **Then** it is refused (AC-009; FR-042).
+5. **Given** an account with 5 unfinished appointments, **When** it books again, **Then** it is refused (AC-010; FR-043).
+6. **Given** a visitor under 14 booked into a department other than paediatrics, **When** the patient reaches the confirm page, **Then** "Please check that this department sees children" is shown and the booking is not blocked (FR-018).
+
+---
+
+### User Story 3 - Patient cancels or reschedules an appointment (Priority: P1)
+
+A patient views their appointments, cancels one, or moves it to another slot of the same clinic and department. Both are allowed only up to the cancellation cutoff.
+
+**Why this priority**: Rescheduling and cancelling by phone is a stated problem (PRD 1.2; F-006).
+
+**Independent Test**: Cancel an appointment more than the cutoff ahead, then reschedule one to a free slot, then try a third reschedule.
+
+**Acceptance Scenarios**:
+
+1. **Given** an appointment more than the cancellation cutoff away, **When** the patient cancels it, **Then** it is Cancelled, is not counted as a no-show, and the slot's capacity rises by one (AC-011; FR-052).
+2. **Given** an appointment inside the cancellation cutoff, **When** the patient opens it, **Then** there is no cancel or reschedule button, and the note "Please contact the clinic" is shown (AC-012; FR-053; see Open issue I-1).
+3. **Given** an appointment and a free slot at the same clinic and department, **When** the patient reschedules, **Then** the original is Cancelled, the new appointment is Booked with the reschedule count up by one, and a "rescheduled" notification is sent (AC-013; FR-056, FR-060).
+4. **Given** an appointment already rescheduled the maximum number of times, **When** the patient reschedules it again, **Then** it is refused (AC-014; FR-057).
+5. **Given** the target slot fills at the moment of the request, **When** the patient reschedules, **Then** the reschedule fails and the original appointment is unchanged (AC-015; FR-059).
+
+---
+
+### User Story 4 - Clinic manager maintains schedules and slots (Priority: P1)
+
+A clinic manager sets each doctor's weekly template, adds, removes and changes sessions, and sees the slots that result. The system generates the schedule ahead each Sunday.
+
+**Why this priority**: Schedules are maintained in the system and drive bookable slots (PRD 2.1; F-007, F-008).
+
+**Independent Test**: Set a template, let the Sunday job run for a test date, add an overlapping session at another clinic, and check the generated slot count for a 08:30–12:00 session.
+
+**Acceptance Scenarios**:
+
+1. **Given** a session that overlaps a session of the same doctor at another clinic, **When** the manager saves it, **Then** it is refused and the conflicting clinic and session are shown (AC-030; FR-030).
+2. **Given** a session with appointments, **When** the manager tries to remove it, **Then** the number of affected appointments is shown and the removal is refused until they have gone through the suspended-sessions flow (AC-031; FR-031).
+3. **Given** the Sunday 02:00 job runs, **When** it finishes, **Then** the third week ahead has been generated from templates, and public holidays were skipped (AC-035; FR-028).
+4. **Given** a 08:30–12:00 session and 20-minute slots, **When** slots are generated, **Then** 10 slots result and the last 10 minutes generate none (AC-036; FR-036).
+
+---
+
+### User Story 5 - Front desk runs the day from one workspace (Priority: P1)
+
+Front-desk staff see today's totals, check patients in, mark no-shows, book on behalf of a patient found by phone number, add walk-ins and cancel appointments. They can see phone numbers only masked unless they reveal one.
+
+**Why this priority**: Front desks run the day from phone calls and paper today (PRD 1.2; F-009).
+
+**Independent Test**: Check in a patient within the window, mark another as no-show, book for a new patient, add a walk-in to a full session and reveal a masked number.
+
+**Acceptance Scenarios**:
+
+1. **Given** an appointment 60 minutes or less before its visit time, **When** the front desk checks the patient in, **Then** the status is Checked in (AC-022; FR-073).
+2. **Given** an appointment not checked in 15 minutes after its start time, **When** that time passes, **Then** it becomes a No-show automatically (AC-023; FR-077).
+3. **Given** a patient marked no-show earlier the same day, **When** the front desk late-checks them in, **Then** the status is Checked in and the no-show record is withdrawn (AC-024; FR-051).
+4. **Given** a restricted account, **When** the front desk books on its behalf, **Then** the booking succeeds (AC-027; FR-080).
+5. **Given** a session with 5 walk-ins, **When** the front desk adds another walk-in, **Then** it is refused (AC-037; FR-039).
+6. **Given** a front-desk user at one clinic, **When** they search another clinic's appointments, **Then** they get no permission (AC-040; FR-106).
+7. **Given** a masked phone number, **When** the front desk presses "Show full number", **Then** the full number is shown and an audit entry is written (AC-042; FR-108).
+
+---
+
+### User Story 6 - Doctor sees today's patients and marks visits (Priority: P1)
+
+A doctor on a phone sees today's patients in order, starts a visit for a checked-in patient, and completes it. The doctor can open a patient's visit details, which do not include the phone or ID number.
+
+**Why this priority**: Doctors need the list to see patients (F-010).
+
+**Independent Test**: Start a visit for one checked-in patient, try to start a second, complete the first, then open the detail of a patient.
+
+**Acceptance Scenarios**:
+
+1. **Given** a doctor with one visit In visit, **When** they press Start visit for another patient, **Then** it is refused and they are told to complete the current patient first (AC-029; FR-075).
+2. **Given** a doctor opens a patient's detail, **When** it loads, **Then** no phone number or ID number is shown (AC-041; FR-107).
+
+---
+
+### User Story 7 - Patient joins a waitlist and takes a freed place (Priority: P1)
+
+When every slot of a doctor's day is full, a patient joins the waitlist for that doctor and date. When a place frees up, the first patient in line who accepts that session is offered it and has a fixed time to confirm.
+
+**Why this priority**: Cancelled slots must reach patients who want them (PRD 2.1; F-013).
+
+**Independent Test**: Fill a day, join, cancel one booking, confirm the offer, and let a second offer expire.
+
+**Acceptance Scenarios**:
+
+1. **Given** a day with every slot full, **When** the patient joins the waitlist, **Then** the entry is created as Waiting (AC-016; FR-061).
+2. **Given** a waitlist with entries, **When** a place frees up, **Then** the first entry in joining order that accepts that session is notified, becomes Offered, and the place is held (AC-017; FR-066).
+3. **Given** an Offered entry, **When** the patient confirms within the confirmation window, **Then** an appointment is created with source "From waitlist" and the entry becomes Converted (AC-018; FR-067).
+4. **Given** an Offered entry, **When** the patient does not confirm in time, **Then** the entry becomes Expired and the place passes to the next entry (AC-019; FR-068).
+5. **Given** a place freed less than 2 hours before the visit, **When** it frees, **Then** the waitlist is not notified and the slot is bookable (AC-020; FR-069).
+6. **Given** a waitlist already at its length limit, **When** a patient joins, **Then** it is refused (AC-021; FR-065).
+
+---
+
+### User Story 8 - No-show management (Priority: P1)
+
+Missed appointments are recorded as no-shows. Three within the counting window restrict the account from booking online. Clinic staff can lift a restriction.
+
+**Why this priority**: No-show rates are 18%–25% and the target is under 12% (PRD 1.2, 2.2; F-014).
+
+**Independent Test**: Record three no-shows on one account, check the restriction on the slot page, book on behalf during the restriction, and lift it.
+
+**Acceptance Scenarios**:
+
+1. **Given** an account's third no-show within the counting window, **When** it is recorded, **Then** online booking is restricted for the restriction length and the patient is notified (AC-025; FR-078).
+2. **Given** a restricted account, **When** it opens the slot page, **Then** the end date and reason are shown and it cannot book or join a waitlist (AC-026; FR-044, FR-079).
+3. **Given** a restriction, **When** the clinic manager lifts it with a reason, **Then** it ends at once, the count starts again from 0, and an audit entry is written (AC-028; FR-081).
+
+---
+
+### User Story 9 - Patients receive timely notifications (Priority: P1)
+
+Patients receive texts and in-app messages for each booking event and for the two visit reminders. They can turn off reminder texts only.
+
+**Why this priority**: Notifications are part of the release (F-011; PRD 6.10).
+
+**Independent Test**: Book an appointment 10 hours ahead and check that only the 2-hour reminder is sent; turn off reminder texts and check that the in-app reminder still arrives.
+
+**Acceptance Scenarios**:
+
+1. **Given** an appointment 10 hours from now, **When** reminders are due, **Then** only the 2-hour reminder is sent (AC-038; FR-091).
+2. **Given** a patient who turned off reminder texts, **When** reminders are due, **Then** no reminder text is sent, the in-app reminder and all other texts continue (AC-039; FR-092).
+
+---
+
+### User Story 10 - Head office runs clinics, doctors, rules and accounts (Priority: P1)
+
+A head-office administrator adds and edits clinics, departments, doctors and back-office accounts, and sets the global rules that govern booking and cancellation.
+
+**Why this priority**: Clinics and rules are the base for all other stories (F-003, F-012; PRD 5.4, 8.5).
+
+**Independent Test**: Create a clinic with a doctor, set the cancellation cutoff to 6 hours, book an appointment, and try to disable the clinic while it has future appointments.
+
+**Acceptance Scenarios**:
+
+1. **Given** a clinic with future appointments, **When** the administrator tries to disable it, **Then** it is refused and the number outstanding is shown (AC-043; FR-020).
+2. **Given** the administrator changes the cancellation cutoff to 6 hours, **When** appointments are created afterwards, **Then** they use 6 hours, and existing appointments keep the cutoff that applied when they were created (AC-044; FR-112).
+
+---
+
+### User Story 11 - Suspended sessions when a doctor cannot attend (Priority: P2)
+
+A clinic manager suspends a doctor's sessions for a date range or chosen sessions, and handles the affected appointments in bulk: cancel and notify, move to another doctor at the same time, or keep for manual contact. A suspension can be reversed.
+
+**Why this priority**: Required for doctor absences (F-103, a P1 feature; PRD 6.9).
+
+**Independent Test**: Suspend a doctor's sessions, move one patient to a full slot (which fails), cancel another, then reverse the suspension.
+
+**Acceptance Scenarios**:
+
+1. **Given** a suspension with "cancel and notify", **When** it is applied, **Then** the affected appointments are Cancelled (not no-shows) and the patients are notified (AC-032; FR-085).
+2. **Given** a suspension with "move to another doctor" and a full target slot, **When** it is applied, **Then** that move fails and the appointment stays "To handle" (AC-033; FR-086).
+3. **Given** a suspension is reversed, **When** it is complete, **Then** the slots are bookable again and cancelled appointments are not restored (AC-034; FR-088).
+
+---
+
+### User Story 12 - Public holidays shape schedule generation (Priority: P2)
+
+A head-office administrator sets public holidays and substitute working days. Holidays are not filled from templates and substitute working days are treated as working days.
+
+**Why this priority**: Part of P1 feature F-104.
+
+**Independent Test**: Mark a date as a holiday and check that the Sunday job does not generate a template session for it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a date set as a public holiday, **When** the Sunday job runs, **Then** no session is generated from templates for that date (AC-035; FR-028).
+
+---
+
+### User Story 13 - Reports, audit log and export (Priority: P2)
+
+Head office sees bookings, attendance, no-show, cancellation, utilization and waitlist figures by clinic, department, doctor and date. A clinic manager sees their own clinic. Key actions are recorded in a searchable audit log. Reports can be exported as CSV.
+
+**Why this priority**: Head office cannot see the data today (PRD 1.2; F-101, F-102, F-105).
+
+**Independent Test**: Run a report over 400 days (refused), a report over 30 days, check that an action appears in the audit log, and export more than 50,000 rows (refused).
+
+**Acceptance Scenarios**:
+
+1. **Given** a report query over 400 days, **When** it is run, **Then** it is refused and the maximum of 366 days is shown (AC-045; FR-100).
+2. **Given** an export of more than 50,000 rows, **When** it is requested, **Then** it is refused and the user is asked to narrow the range (AC-046; FR-101).
+3. **Given** a key action such as a no-show or a lifted restriction, **When** it is performed, **Then** an audit entry is written with actor, time, target, and before and after values (AC-028, AC-042; FR-102, FR-103).
+
+---
+
+### Edge Cases
+
+- A session dated today whose start time has passed may still be added, changed or suspended; a started session cannot be removed (FR-032).
+- A back-office booking on behalf may take a slot of today whose start time has passed, as long as it has a free place (FR-037 applies only to patient bookings; DEC-010).
+- A waitlist place freed overnight (22:00–08:00) is handled as set out in A-02.
+- A reschedule that moves to another clinic or department is refused (FR-058).
+- A patient whose cancellation or reschedule is refused because of the cutoff is told to contact the clinic (FR-053).
+- A visitor edited after booking keeps the name and date of birth recorded on the appointment (FR-017).
+- A doctor who leaves has all future appointments handled through suspension (FR-024).
+- A clinic disabled while it has no future appointments is hidden from patients at once (FR-019).
+- A suspension reversed after some of its slots have been re-filled makes only the free places bookable; the cancelled appointments are not restored, and places freed by the reversal follow the waitlist rule (FR-088).
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Sign-in and accounts** *(PRD 6.1; F-001, F-012)*
+
+- **FR-001**: A patient MUST sign in with an 11-digit phone number and a 6-digit code valid for 5 minutes. The first successful sign-in creates the account and lands on Home. (AC-001)
+- **FR-002**: A patient MUST NOT receive more than one code per phone number in 60 seconds. A refusal MUST state the seconds remaining. (AC-002)
+- **FR-003**: A phone number MUST NOT receive more than 10 codes in one day.
+- **FR-004**: After 5 wrong codes in a row, the phone number MUST be locked for 15 minutes, and the refusal MUST say so. (AC-003)
+- **FR-005**: A patient session MUST last 30 days and be extended by use.
+- **FR-006**: Back-office accounts (front desk, doctor, clinic manager, head-office administrator) MUST sign in with a username and password. A password MUST have at least 8 characters including a letter and a digit.
+- **FR-007**: A back-office account whose password is still the initial one MUST change it on first sign-in. Until it does, every page except the change-password page, the account view and sign-out is refused and the user is sent to the change-password page. (See A-16 for the seeded administrator.)
+- **FR-008**: After 5 wrong passwords in a row, a back-office account MUST be locked for 30 minutes. A head-office administrator MUST be able to unlock it at once.
+- **FR-009**: A back-office session MUST end after 8 hours without activity.
+- **FR-010**: A head-office administrator MUST create doctor accounts together with the doctor's directory entry. A clinic manager MUST be able to link only an existing doctor, and only to their own clinic.
+- **FR-011**: Each account MUST have exactly one role. A doctor MAY practise at several clinics. Front-desk staff and clinic managers MUST belong to one clinic.
+- **FR-012**: A disabled back-office account MUST NOT sign in, and its sessions MUST end.
+- **FR-013**: Access MUST follow the role rules of the UI contract: a signed-out visitor is sent to the patient sign-in for patient pages and to the staff sign-in for back-office pages. An account whose role may not use a page gets "forbidden" and none of that page's controls.
+
+**Visitors** *(PRD 6.2; F-002)*
+
+- **FR-014**: A visitor MUST have a name (2–40 characters, required), a sex (female, male or other; required), a date of birth (required), an optional ID type and number, and a relationship to the account holder (self, child, parent, spouse or other).
+- **FR-015**: An account MUST have at most 5 visitors and at most one visitor marked "self". Adding a sixth MUST be refused with the limit shown. (AC-004)
+- **FR-016**: A visitor with an appointment that is Booked, Checked in or In visit MUST NOT be deleted; the refusal MUST give the reason. (AC-005)
+- **FR-017**: Changing a visitor's name or date of birth MUST NOT change the name, sex or date of birth recorded on existing appointments.
+- **FR-018**: When a visitor under 14 is booked into a department other than paediatrics, the confirm page MUST show "Please check that this department sees children". The notice MUST NOT block the booking. Age is taken on the booking date in the clinics' time zone.
+
+**Clinics, departments and doctors** *(PRD 6.3; F-003)*
+
+- **FR-019**: A clinic MUST have a name, address, latitude and longitude, phone, opening hours set per weekday (a day may be closed), and a status of open or disabled. A disabled clinic MUST be hidden from patients at once.
+- **FR-020**: A clinic with future appointments MUST NOT be disabled. The refusal MUST show how many remain outstanding. (AC-043)
+- **FR-021**: Departments MUST be one global list. Each clinic chooses which departments it offers.
+- **FR-022**: A doctor MUST have a name, a photo, a title, one department, a bio (up to 1,000 characters), specialities (up to 400 characters) and a status of active or left.
+- **FR-023**: Slot length and capacity per slot MUST be set per doctor per clinic.
+- **FR-024**: When a doctor's status becomes left, all their future appointments MUST be handled through the suspended-sessions flow (FR-083 to FR-089).
+- **FR-025**: The clinic list MUST be ordered by distance when the patient gives a location, and by name otherwise. A name search MUST narrow the list as it is typed. The clinic detail MUST show its departments and doctors. The doctor detail MUST show bio, specialities, the clinics, and the bookable dates within the booking horizon.
+
+**Schedules** *(PRD 6.4; F-007)*
+
+- **FR-026**: A session has a period (morning 08:30–12:00, afternoon 13:30–17:30, evening 18:00–20:30 by default). A clinic MAY adjust a session's start and end within its opening hours on that date.
+- **FR-027**: A clinic manager MUST set a weekly template per doctor per clinic: which periods are worked on each weekday.
+- **FR-028**: Every Sunday at 02:00 the system MUST generate the third week ahead from the templates, so that at least 14 days of schedule are always in the future. Nothing MUST be generated from a template on a public holiday. (AC-035)
+- **FR-029**: A clinic manager MUST be able to add a session, remove a session, and change a session's start or end time.
+- **FR-030**: A doctor MUST NOT have overlapping sessions at two clinics. A refused save MUST show the conflicting clinic and session. (AC-030)
+- **FR-031**: Removing or shortening a session that has appointments MUST show the number affected and MUST be refused until they have gone through the suspended-sessions flow. (AC-031)
+- **FR-032**: Only today and later MAY be changed. A session that has started today MUST NOT be removed; only its slots that have not started MAY be suspended. A session dated today MAY be changed even when its start time has passed (DEC-009).
+
+**Slots** *(PRD 6.5; F-008)*
+
+- **FR-033**: Slots MUST be generated by cutting each session into slots of the slot length; each slot takes up to its capacity in bookings.
+- **FR-034**: Slot length MUST default to 20 minutes and MUST be one of the allowed lengths (A-13).
+- **FR-035**: Capacity per slot MUST default to 1 and MUST be between 1 and 5.
+- **FR-036**: Time at the end of a session that does not fill a whole slot MUST NOT generate a slot. (AC-036)
+- **FR-037**: A patient MAY book only a slot that starts more than the latest-booking lead time from now (30 minutes by default) and no later than the end of the last day of the booking horizon (14 days by default). This rule applies to patient bookings only (DEC-010).
+- **FR-038**: A slot MUST be in exactly one state: bookable (capacity left), full, past (started, or starting within the lead time), or suspended.
+- **FR-039**: Walk-ins MUST NOT use online capacity. A session MUST NOT take more walk-ins than the walk-in limit (5 by default, per doctor per clinic). Only front-desk staff and clinic managers MAY add walk-ins; patients MUST NOT see the option. (AC-037)
+
+**Booking** *(PRD 6.6.1; F-005)*
+
+- **FR-040**: A patient MUST choose a slot, then a visitor, MAY give a reason for the visit (up to 400 characters), MUST tick the notice (noticeAccepted), and submit.
+- **FR-041**: A visitor MUST NOT have more than one active appointment per day per clinic per department. (AC-008)
+- **FR-042**: A visitor's active appointments MUST NOT overlap in time, at any clinic. (AC-009)
+- **FR-043**: An account MUST NOT have more than 5 unfinished appointments across all its visitors (the account rule, default 5). (AC-010)
+- **FR-044**: An account under a no-show restriction MUST NOT book online or join a waitlist. (AC-026)
+- **FR-045**: Capacity MUST be checked again on submit. If none is left, the patient MUST see "This slot has just filled" with a "Join the waitlist" entry. (AC-007)
+- **FR-046**: A place MUST NEVER be given to two people, however many requests arrive at the same moment. (AC-007; DEC-012)
+- **FR-047**: A successful booking MUST create an appointment with status Booked, lower the slot's free capacity by one, and send a booking confirmation by text and in-app message. (AC-006)
+- **FR-048**: Each booking MUST receive an appointment number of the form clinic code (3 characters) + date (yyMMdd) + daily sequence (4 digits), for example `OM1261203-0017`. The exact format and the source of the clinic code are open (A-03, I-3).
+
+**Statuses and transitions** *(PRD 6.6.2)*
+
+- **FR-049**: An appointment MUST move only along these transitions: Booked → Checked in → In visit → Completed; Booked → Cancelled; Booked → No-show; Checked in → Cancelled; No-show → Checked in. Completed and Cancelled MUST be final.
+- **FR-050**: A Checked in appointment MAY be cancelled by front-desk staff only, with a reason. The reason is required.
+- **FR-051**: A No-show MAY be checked in by front-desk staff only, on the same day (late check-in). The no-show record MUST be withdrawn. (AC-024)
+
+**Cancelling and rescheduling** *(PRD 6.6.3, 6.6.4; F-006)*
+
+- **FR-052**: A patient MAY cancel their own appointment up to the cancellation cutoff before the visit starts (2 hours by default; global rule). A patient cancellation MUST NOT count as a no-show. (AC-011)
+- **FR-053**: Inside the cutoff the patient MUST see no cancel or reschedule button, and the note "Please contact the clinic". (AC-012; see I-1)
+- **FR-054**: Front-desk staff and clinic managers MAY cancel a Booked appointment at any time. They MUST choose a reason (patient request, doctor unavailable, duplicate booking or other). "Other" MUST have a note.
+- **FR-055**: A cancellation MUST return the place to the slot's capacity and MUST trigger the waitlist (FR-066).
+- **FR-056**: A reschedule MUST cancel the original and create a new appointment at the chosen slot in one step; each records the other. The new appointment's reschedule count is the original's count plus one. The patient's cutoff MUST apply as for cancelling. (AC-013)
+- **FR-057**: An appointment MUST NOT be rescheduled more than the maximum number of times (2 by default; global rule). (AC-014)
+- **FR-058**: A reschedule MUST stay within the same clinic and department; the doctor MAY change.
+- **FR-059**: If the new slot is full at the moment of the request, the reschedule MUST fail and the original MUST remain unchanged. (AC-015)
+- **FR-060**: A reschedule MUST send a "rescheduled" notification and MUST NOT send a "booking confirmed" one. (AC-013)
+
+**Waitlist** *(PRD 6.7; F-013)*
+
+- **FR-061**: A patient MAY join the waitlist for a doctor and a date only when every slot of that doctor on that day is full. The waitlist is per day, not per slot. The entry is created as Waiting. (AC-016)
+- **FR-062**: On joining, the patient MUST pick a visitor and at least one accepted period (morning, afternoon or evening).
+- **FR-063**: A visitor with an active appointment that day in that department MUST NOT join.
+- **FR-064**: An account MUST NOT have more than 3 entries in progress (Waiting or Offered).
+- **FR-065**: A doctor and date MUST NOT have more than the waitlist length (20 by default; global rule) of entries. A join beyond it MUST be refused. (AC-021)
+- **FR-066**: When a place frees up (cancellation, reschedule away, a suspension reversed), the system MUST find the first entry in joining order that accepts that session, notify the patient, set the entry to Offered, and hold the place. The held place MUST NOT be taken by anyone else. (AC-017)
+- **FR-067**: A patient MUST be able to confirm an offer within the confirmation window (30 minutes by default; global rule). Confirming MUST create an appointment with source "From waitlist" and set the entry to Converted. (AC-018)
+- **FR-068**: An offer not confirmed in time, or declined, MUST set the entry to Expired; the place MUST pass to the next entry, and an Expired entry MUST NOT be offered again. (AC-019)
+- **FR-069**: A place freed less than 2 hours before the visit MUST NOT go to the waitlist; it MUST return straight to bookable. (AC-020)
+- **FR-070**: Entry statuses MUST be Waiting, Offered, Converted, Expired, Withdrawn (patient left) and Lapsed (the date has passed). A patient MUST be able to withdraw a Waiting entry and decline an Offered one.
+- **FR-071**: Places freed overnight (22:00–08:00) MUST be processed as set out in A-02.
+
+**Check-in, visit and no-shows** *(PRD 6.8; F-009, F-010, F-014)*
+
+- **FR-072**: The front desk MUST check patients in from Today's appointments.
+- **FR-073**: Check-in MUST be possible only from 60 minutes before the visit time. A check-in within that window sets the status to Checked in. (AC-022)
+- **FR-074**: The doctor's list MUST be ordered by slot, and within a slot by check-in time. A patient not yet checked in MUST appear greyed out at the end of their slot.
+- **FR-075**: Start visit MUST set In visit. A doctor MUST NOT have more than one appointment In visit at a time. (AC-029)
+- **FR-076**: Complete MUST set Completed.
+- **FR-077**: An appointment not checked in 15 minutes after its start time MUST be marked No-show automatically. Front-desk staff MAY mark a no-show by hand. (AC-023)
+- **FR-078**: Three no-shows on the same account (not per visitor) within 90 days MUST restrict online booking for 14 days, and the patient MUST be notified. (AC-025)
+- **FR-079**: During a restriction the slot page MUST show the end date and reason, and the patient MUST NOT book or join a waitlist. (AC-026)
+- **FR-080**: Front-desk staff MUST be able to book on behalf of a restricted account. (AC-027)
+- **FR-081**: A restriction MAY be lifted early by a clinic manager (or front-desk staff, or a head-office administrator, per the permission matrix), with a reason. The lift MUST end the restriction at once. Existing no-show records MUST be kept, and the count MUST start again from 0. An audit entry MUST be written. (AC-028)
+- **FR-082**: A patient MUST be able to see their own no-show count for the last 90 days in My appointments.
+
+**Suspended sessions** *(PRD 6.9; F-103)*
+
+- **FR-083**: A clinic manager MUST be able to suspend a doctor's sessions by date range or by chosen sessions. The system MUST list the affected appointments.
+- **FR-084**: Affected appointments MUST be handled in bulk with one action: cancel and notify the patient; move to another doctor in the same clinic and department at the same time (only if that slot has capacity); or keep for manual contact, flagged "To handle".
+- **FR-085**: A cancellation caused by a suspension MUST NOT be a no-show and MUST NOT count as a reschedule. The patient MUST be notified. (AC-032)
+- **FR-086**: A "move" to a full target slot MUST fail, and the appointment MUST stay "To handle". (AC-033)
+- **FR-087**: A suspended slot MUST show as "suspended" to patients and MUST NOT be bookable.
+- **FR-088**: A suspension MAY be reversed. The slots MUST become bookable again; cancelled appointments MUST NOT be restored. Places freed by the reversal follow FR-066. (AC-034)
+- **FR-089**: If "To handle" appointments remain 24 hours before their visit time, the clinic manager MUST receive a back-office alert.
+
+**Notifications** *(PRD 6.10; F-011; DEC-005)*
+
+- **FR-090**: The following events MUST notify the patient, by the channel and timing shown:
+
+  | Event | Channel | When |
+  |---|---|---|
+  | Booking confirmed | Text and in-app | Immediately |
+  | Visit reminder | Text and in-app | 24 hours and 2 hours before the visit |
+  | Appointment cancelled | Text and in-app | Immediately |
+  | Rescheduled | Text and in-app | Immediately |
+  | Doctor unavailable | Text and in-app | Immediately |
+  | Waitlist place offered | Text and in-app | Immediately |
+  | Waitlist offer expired | In-app | Immediately |
+  | No-show restriction started | Text and in-app | Immediately |
+
+  The clinic manager MUST receive the back-office alert of FR-089 in-app.
+
+- **FR-091**: An appointment less than 24 hours away MUST get no 24-hour reminder; less than 2 hours away MUST get neither reminder. An appointment 10 hours away MUST get only the 2-hour reminder. (AC-038)
+- **FR-092**: A patient MUST be able to turn off visit-reminder texts under Me → Notification settings. No other text MUST be turnable off. Turning off reminder texts MUST NOT stop in-app reminders or other texts. (AC-039)
+- **FR-093**: A failed text MUST be retried twice, one minute apart. If it still fails, the failure MUST be recorded and the business flow MUST continue.
+- **FR-094**: At most 20 texts per phone number per day, codes included. Beyond that, only in-app messages are sent.
+- **FR-095**: A text MUST NOT contain a visitor's full name, only the first name.
+- **FR-096**: Outside production, every text the app would send MUST be written to the outbox and MUST NOT be sent. A text that the PRD says is not sent (a limit reached, a preference turned off) MUST NOT be written (DEC-005). Patients read in-app messages in the app.
+
+**Reports** *(PRD 6.11; F-101, P1)*
+
+- **FR-097**: Reports MUST be available by clinic, department, doctor, and date (day, week or month). Head office MUST see all clinics; a clinic manager MUST see only their clinic.
+- **FR-098**: Report metrics MUST use these definitions: bookings are appointments whose visit date is in the period (cancelled included); effective bookings are bookings minus cancelled; attended is Checked in, In visit or Completed; attendance rate is attended ÷ effective bookings; no-show rate is no-shows ÷ effective bookings; cancellation rate is cancelled ÷ bookings; doctor utilization is effective bookings ÷ slots generated for that doctor in the period (walk-ins excluded); online share is bookings created by patients themselves ÷ bookings; waitlist conversion is Converted entries ÷ all entries.
+- **FR-099**: Report data MAY lag and MUST refresh hourly.
+- **FR-100**: A report query MUST cover at most 366 days. A longer query MUST be refused with the maximum shown. (AC-045)
+- **FR-101**: A CSV export MUST contain at most 50,000 rows. A larger export MUST be refused and the user MUST be told to narrow the range. (AC-046)
+
+**Audit log** *(PRD 6.12; F-102, P1)*
+
+- **FR-102**: Each audit entry MUST record who (account, role, clinic), when, on what, what was done, and the before and after values of key fields. (AC-028, AC-042)
+- **FR-103**: The following MUST be recorded: schedule add, change and remove; suspension and reversal; booking on behalf; cancel; reschedule; check-in; late check-in; marking a no-show; lifting a no-show restriction; reveal of a full phone number; account add, remove and disable; global rule changes.
+- **FR-104**: The log MUST be searchable but MUST NOT be changed or deleted. It MUST be kept for 2 years. It MUST be searchable by actor, action type, date range and appointment number.
+
+**Permissions and privacy** *(PRD 7, 9)*
+
+- **FR-105**: The following permission matrix MUST be enforced for every endpoint and page. A blank cell means no permission.
+
+  | Action | Patient | Front desk | Doctor | Clinic manager | Head-office admin |
+  |---|---|---|---|---|---|
+  | Book, cancel, reschedule for own visitors | ✓ | | | | |
+  | Book, cancel, reschedule on a patient's behalf | | ✓ | | ✓ | |
+  | Check in, late check-in, mark no-show | | ✓ | | ✓ | |
+  | Add walk-in | | ✓ | | ✓ | |
+  | Start visit, complete visit | | | ✓ | | |
+  | See all appointments of the clinic | | ✓ | | ✓ | ✓ |
+  | See own patient list | | | ✓ | | |
+  | Schedules and templates | | | | ✓ | |
+  | Suspend sessions | | | | ✓ | |
+  | Lift a no-show restriction | | ✓ | | ✓ | ✓ |
+  | Manage front-desk accounts | | | | ✓ | ✓ |
+  | Manage clinics, departments, doctor directory | | | | | ✓ |
+  | Global rules, public holidays | | | | | ✓ |
+  | Reports and audit log, own clinic | | | | ✓ | ✓ |
+  | Reports and audit log, all clinics | | | | | ✓ |
+
+- **FR-106**: Front-desk staff and clinic managers MUST NOT see other clinics' appointments. When booking on a patient's behalf, they MAY see only the count of the patient's unfinished appointments at other clinics. (AC-040)
+- **FR-107**: A doctor MUST see only the name, sex, age and reason for visit of visitors booked with them, and the count of past visits. A doctor MUST never see a phone number or ID number. (AC-041)
+- **FR-108**: The front desk MUST see phone numbers with the middle digits masked (DEC-007). "Show full number" MUST reveal the full number and write an audit entry. (AC-042)
+- **FR-109**: Phone numbers and ID numbers MUST be encrypted at rest. Back-office lists MUST show them masked by default. Every back-office operation MUST check the caller's role and clinic scope.
+- **FR-110**: A patient MUST be able to request deletion of their account under Me. Deletion MUST be refused while the account has unfinished appointments. After deletion, appointment records MUST be kept but detached from personal details (A-09). (AC-047)
+
+**Global rules and their changes** *(PRD 8.5; F-012)*
+
+- **FR-111**: A head-office administrator MUST be able to edit the global rules below, each within its allowed range:
+
+  | Rule | Default | Allowed range |
+  |---|---|---|
+  | Booking horizon | 14 days | 7–30 |
+  | Latest booking lead time | 30 minutes | 0–120 minutes |
+  | Patient self-cancellation cutoff | 2 hours before the visit | 0–48 hours |
+  | Reschedules per appointment | 2 | 0–5 |
+  | Unfinished appointments per account | 5 | 1–10 |
+  | Delay before automatic no-show | 15 minutes | 5–60 minutes |
+  | No-show counting window | 90 days | 30–180 days |
+  | No-show threshold | 3 | 2–10 |
+  | No-show restriction length | 14 days | 1–90 days |
+  | Waitlist confirmation window | 30 minutes | 10–120 minutes |
+  | Waitlist length | 20 | 5–50 |
+
+  A value outside its range MUST be refused and the rule named.
+
+- **FR-112**: A rule change MUST apply only to events after the change. Existing appointments MUST NOT be revisited, and each appointment MUST keep the rule values in force when it was created. (AC-044)
+
+**Time, availability and compatibility** *(PRD 9; DEC-008)*
+
+- **FR-113**: All clinics MUST be in one time zone, and the system MUST use that zone throughout: dates and clock times are in that zone, "today" is today in that zone, and timed rules are evaluated when a request arrives. A timed status change (automatic no-show, an offer running out, a waitlist entry lapsing) MUST be applied before a request is answered.
+- **FR-114**: The slot page MUST answer within 500 ms at the 95th percentile. Booking submit MUST complete within 1 s at the 95th percentile. A single clinic MUST support 200 concurrent users at the 08:00 slot opening.
+- **FR-115**: The system MUST be available at least 99.5% of the time during clinic opening hours.
+- **FR-116**: The patient side MUST work in mainstream mobile browsers of the last two years, including the in-app browsers of common messaging apps. The back office MUST work in the latest two major versions of Chrome and Edge.
+- **FR-117**: Patient-side text MUST meet WCAG AA contrast. The core flow SHOULD work with a screen reader (best effort; not an acceptance item for this release).
+
+**Pages** *(PRD 5; UI_CONTRACT.md)*
+
+Every page in PRD section 5 MUST exist at the route in UI_CONTRACT.md, and provide the anchors listed there. The contract's anchors MUST NOT be renamed or dropped; extra anchors MAY be added (for example the reschedule control on today's list, I-6).
+
+| PRD page | Route | Who |
+|---|---|---|
+| Sign in (patient) | `/sign-in` | Patient |
+| Home | `/` | Patient |
+| Clinic list | `/clinics` | Patient |
+| Clinic detail | `/clinics/:clinicId` | Patient |
+| Doctor detail | `/clinics/:clinicId/doctors/:doctorId` | Patient |
+| Slot page | `/clinics/:clinicId/doctors/:doctorId/slots?date=` | Patient |
+| Confirm booking | `/book/:slotId` | Patient |
+| Booking made | `/book/done/:appointmentId` | Patient |
+| My appointments | `/appointments` | Patient |
+| Appointment detail | `/appointments/:appointmentId` | Patient |
+| Reschedule (in appointment flow) | `/appointments/:appointmentId/reschedule` | Patient |
+| Join a waitlist | `/clinics/:clinicId/doctors/:doctorId/waitlist?date=` | Patient |
+| My waitlists | `/waitlists` | Patient |
+| Visitors | `/visitors`, `/visitors/new`, `/visitors/:visitorId/edit` | Patient |
+| Me | `/me` | Patient |
+| Today's patients | `/doctor/today` | Doctor |
+| My schedule | `/doctor/schedule` | Doctor |
+| Appointment detail (doctor) | `/doctor/appointments/:appointmentId` | Doctor |
+| Staff sign-in and change password | `/staff/sign-in`, `/staff/change-password` | All back office |
+| Workspace | `/clinic` | Front desk, clinic manager |
+| Today's appointments | `/clinic/today` | Front desk, clinic manager |
+| Appointment search | `/clinic/appointments` | Front desk, clinic manager |
+| Book for a patient | `/clinic/book` | Front desk, clinic manager |
+| Add walk-in | `/clinic/walk-in` | Front desk, clinic manager |
+| Schedule calendar | `/clinic/schedule?week=` | Clinic manager |
+| Schedule templates | `/clinic/templates` | Clinic manager |
+| Suspend sessions | `/clinic/suspensions` | Clinic manager |
+| Doctors (clinic) | `/clinic/doctors` | Clinic manager |
+| Waitlists (clinic) | `/clinic/waitlists` | Front desk, clinic manager |
+| No-show list | `/clinic/no-shows` | Front desk, clinic manager, head office |
+| Front-desk accounts | `/clinic/accounts` | Clinic manager (and head office, A-14) |
+| Reports (clinic) | `/clinic/reports` (P1) | Clinic manager |
+| Audit log (clinic) | `/clinic/audit-log` (P1) | Clinic manager |
+| Clinics (head office) | `/admin/clinics`, `/admin/clinics/new`, `/admin/clinics/:clinicId/edit` | Head office |
+| Departments | `/admin/departments` | Head office |
+| Doctor directory | `/admin/doctors` | Head office |
+| Global rules | `/admin/rules` | Head office |
+| Public holidays (P1) | `/admin/holidays` | Head office |
+| Accounts | `/admin/accounts` | Head office |
+| Reports (head office, P1) | `/admin/reports` | Head office |
+| Audit log (head office, P1) | `/admin/audit-log` | Head office |
+
+On the Home page, the "usual clinic" named in PRD 5.1 has no anchor in the UI contract and no definition in the PRD (I-5).
+
+### Key Entities *(include if feature involves data)*
+
+- **Patient account**: A patient identified by phone number. Holds the reminder-text preference, the no-show count, any current restriction, and the visitors (up to 5).
+- **Back-office account**: A front-desk, doctor, clinic manager or head-office administrator account with one role, and a clinic (for front desk and clinic managers) or a doctor link (for doctors). Holds lock and password-change state.
+- **Visitor**: A person booked for, belonging to one patient account. Holds name, sex, date of birth, relationship, and optional ID type and number. Appointments keep a snapshot of name, sex and date of birth.
+- **Clinic**: A location with address, coordinates, phone, opening hours per weekday, status, and the departments it offers.
+- **Department**: A global department (general practice, dental, paediatrics, physiotherapy at launch). Paediatrics drives the child notice of FR-018.
+- **Doctor**: A person with one department, bio, specialities, status, and the clinics they practise at. Each clinic has a slot rule for the doctor: slot length, capacity per slot, and walk-in limit per session.
+- **Session**: One doctor at one clinic on one date, in one period (morning, afternoon, evening), with start and end times, status (normal or suspended), and whether it came from a template.
+- **Slot**: A part of a session of the slot length; takes up to its capacity in bookings; has a state (bookable, full, past or suspended).
+- **Appointment**: One visitor booked into one slot. Holds the appointment number, status (Booked, Checked in, In visit, Completed, Cancelled, No-show), source (patient, front desk, walk-in, from waitlist, from reschedule), reason, reschedule count and links to the appointment it replaced or was replaced by, cancellation reason and note, "To handle" flag, and check-in, start and finish times.
+- **Waitlist entry**: A visitor's place in line for one doctor and date, with the accepted periods, status, the slot currently offered, the offer deadline, and the joining time (which orders the line).
+- **No-show restriction**: The record that a patient's online booking is restricted until a date, with a reason; lifted early on request with a reason.
+- **Suspension**: A doctor's suspended sessions, with the handling of their affected appointments, and whether it has been reversed.
+- **Global rules**: The values of the table in FR-111, editable by the head-office administrator.
+- **Public holiday**: A date marked as a holiday or a substitute working day, with an optional name.
+- **Notification and outbox entry**: A text or in-app message to a patient, with its type, body and time. Outside production, texts are written to the outbox (DEC-005).
+- **Audit entry**: Who, when, what, target, and before and after values of a key action (FR-102 to FR-104).
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Each of the 47 acceptance criteria (AC-001 to AC-047) has at least one automated check that fails if the criterion is violated, and every check passes before release.
+- **SC-002**: Within 3 months of launch, online bookings are at least 60% of all bookings.
+- **SC-003**: The no-show rate falls from about 20% to under 12%.
+- **SC-004**: At least 40% of cancelled slots are booked again.
+- **SC-005**: Phone bookings handled per front-desk person per day fall by 50% from the baseline. The baseline is to be measured (A-07).
+- **SC-006**: At least 70% of patients who open a slot page go on to make a booking.
+- **SC-007**: Under a simultaneous load of 200 users at the 08:00 opening, 95% of slot-page loads finish within 500 ms and 95% of booking submissions finish within 1 second.
+- **SC-008**: In every simultaneous-request test, no slot is booked beyond its capacity and no place held for a waitlist offer is taken by anyone else.
+- **SC-009**: The system is available at least 99.5% of clinic opening hours.
+- **SC-010**: Reports show data no more than one hour old, and every report and export request over the limits is refused with the limit shown.
+
+## Assumptions
+
+### Scope and defaults
+
+- The product is the three surfaces of PRD 1.3: patient mobile web, clinic and head-office desktop web, and doctor mobile web. There is no native app in this release (PRD 2.3).
+- Out of scope in this release: online payment, booking fees and deposits; medical records, prescriptions and test results; insurance claims; video consultations; integration with any hospital information system; native apps; P2 items (patient ratings, follow-up reminders, additional languages) (PRD 2.3, 4.3).
+- Reasonable defaults not stated in the PRD are the defaults of the global rules table (FR-111). Where the PRD is silent, the spec follows the simplest reading of the surrounding rule.
+
+### Resolved open questions (PRD section 11)
+
+Each assumption below is the recommended answer. The product owner can change it; the change is then a spec change, not a code change.
+
+- **A-01 (PRD Q1)**: A front-desk cancellation at the patient's request inside the cutoff is not counted as a no-show. It is recorded with reason "patient request" and cancelled-by "front desk".
+- **A-02 (PRD Q2)**: Places freed between 22:00 and 08:00 are not offered overnight. The waitlist is processed at 08:00, as the PRD's current idea proposes, and the place is held from then. The held time is the cost the PRD flags; it is accepted for this release.
+- **A-03 (PRD Q3)**: The appointment number follows the PRD example (FR-048): a 3-character clinic code, then yyMMdd, then a 4-digit daily sequence. The clinic code has no field yet, so the exact source is open (I-3).
+- **A-04 (PRD Q6)**: The booking-made page does not offer "add to calendar" in this release. No anchor exists for it in the UI contract.
+- **A-05 (PRD Q7)**: Patients see only each slot's state (bookable, full, past, suspended), never the number of places left.
+- **A-06 (PRD Q8)**: Walk-ins are not marked differently on the doctor's list in this release.
+- **A-07 (PRD Q9)**: The baseline for phone bookings is to be measured before launch by the operations team. It is not a build item.
+- **A-08 (PRD Q10)**: No regional-manager role is built. Roles are kept as a set so that a regional role can be added later without changing the rules above.
+- **A-09 (PRD Q5)**: After account deletion, appointment records keep clinic, department, doctor, times, status and the appointment number. Name, phone number, date of birth, sex and ID details are removed from them. The retention period is for legal to confirm.
+- **A-10 (PRD Q4)**: No text provider is chosen for v1. Texts go to the outbox outside production (DEC-005). Sender name and template approval are out of scope for development.
+
+### Other rules the PRD does not fix
+
+- **A-11**: "Starts within 30 minutes" for the past state uses the latest-booking lead time rule (default 30 minutes).
+- **A-12**: Each appointment stores the cancellation cutoff, reschedule limit, and other rule values in force when it was created (FR-112).
+- **A-13**: Allowed slot lengths are 10, 15, 20 and 30 minutes, with 20 as the default. PRD 8.2 lists 10, 15 and 30 only, but PRD 6.5 sets the default to 20 and AC-036 needs 20-minute slots (I-2).
+- **A-14**: Front-desk accounts are managed by the clinic manager and by the head-office administrator, per the permission matrix (FR-105). PRD 5.3 says "clinic manager only" for that page (I-4).
+- **A-15**: A substitute working day is not a holiday. Templates generate sessions for it (FR-028).
+- **A-16**: The seeded head-office administrator (DESIGN DEC-004) is not asked to change its password on first sign-in, which contradicts PRD 6.1 (I-7). Every other back-office account follows FR-007.
+- **A-17**: A patient's "usual clinic" on Home is not defined. This spec does not build it until the product owner defines it (I-5).
+- **A-18**: "Waitlist: a place freed less than 2 hours before the visit" (FR-069) is a fixed rule of the PRD, not a global rule. It does not change with the cancellation cutoff.
+- **A-19**: The "3 waitlist entries in progress" count (FR-064) includes Waiting and Offered entries.
+- **A-20**: Lifting a restriction is open to front-desk staff, clinic managers and head-office administrators, per the permission matrix (FR-081). The UI contract's "whoever else the PRD lets" is read this way.
+- **A-21**: The under-14 notice (FR-018) uses the visitor's age on the booking date.
+- **A-22**: Only the 2-hour and 24-hour reminder times apply; reminders are scheduled from each appointment's visit time (FR-091).
+
+### Open issues (conflicts between the sources)
+
+These cannot be resolved by an implementer. They go to the product owner (and, for contracts, the contract owner) before the affected work is planned.
+
+- **I-1 (AC-011, AC-012 against PRD 6.6.3 and 8.5)**: AC-012 expects no cancel button for an appointment less than 4 hours away, and AC-011 uses "more than 4 hours". PRD 6.6.3 and the global rule set the cutoff to 2 hours by default. At the default, an appointment 3 hours away is cancellable, which AC-012 forbids. FR-052 and FR-053 follow the rule (2 hours by default). The 4-hour wording must be confirmed or corrected; AC-044 (6 hours) does not settle it.
+- **I-2 (PRD 6.5 against 8.2)**: The slot length default is 20 minutes, but the PRD 8.2 slot-rule enum allows only 10, 15 and 30. A-13 resolves this for development.
+- **I-3 (PRD 6.6.1 and 8.1 against the contract)**: The appointment number needs a 3-character clinic code, but neither the PRD's clinic fields nor the contract's `Clinic` object has one. The contract is frozen, so this is blocked until the contract owner decides.
+- **I-4 (PRD 5.3 against 7)**: Page text says front-desk accounts are managed by the clinic manager only; the permission matrix gives head office the same permission. A-14 follows the matrix.
+- **I-5 (PRD 5.1)**: "Usual clinic" on Home is named in the PRD with no definition and no UI anchor.
+- **I-6 (PRD 5.3 against UI_CONTRACT.md)**: PRD 5.3 says today's list allows reschedule, but the UI contract has no reschedule anchor on that page. The contract allows adding anchors; this spec requires a reschedule control with a new anchor. Adding it does not rename or drop any existing anchor.
+- **I-7 (PRD 6.1 against DESIGN DEC-004)**: PRD 6.1 says all back-office passwords change on first sign-in; DEC-004 exempts the seeded administrator. A-16 follows DEC-004 for that one seeded development account only.
+- **I-8 (Constitution Principle IV against PRD 10)**: The constitution says AC-001 to AC-046, but PRD 10 lists AC-001 to AC-047 (AC-047 is account deletion). This spec covers all 47 criteria. The constitution needs amending.
+- **I-9 (Contract auth text)**: Several endpoint `auth` fields in `_contracts/api-routes.json` read "whoever else the PRD lets", which is not a role. This spec resolves them from the permission matrix (FR-105) and does not change the contract.
+
+### Fixed technical constraints
+
+These come from `docs/DESIGN.md` and the constitution. They are fixed and are not decided again here. They say how the solution is built, not what it does. Requirements above stay free of them.
+
+- **Stack (DEC-001)**: One web app for the three surfaces, in `client/` (React, Vite, TypeScript). The server is in `server/` (Node.js, Express, TypeScript). The database is SQLite, in a file under `server/`. No other service (no Docker, cache or text gateway). npm for packages; tests with Vitest, and Supertest for API tests.
+- **Running locally (DEC-002, constitution V)**: `npm install` at the root installs everything. `npm run dev` starts the API and the web app together, with a dev proxy that serves the API under `/api` on the app's origin. `npm run db:fresh` deletes the database, creates the tables and seeds it; it is the only supported reset. The defaults in `.env.example` work unchanged.
+- **Sessions (DEC-003)**: Sign-in sets an HTTP-only cookie holding an opaque session id; sessions are stored in the database. Patients and back-office accounts use the same cookie and the same "who am I" endpoint. No tokens in local storage and no `Authorization` header. The cookie is not marked Secure in development.
+- **Seed data (DEC-004)**: `db:fresh`, and the server on an empty database, creates one head-office administrator (credentials and overrides in DEC-004) and the four departments of PRD 6.3 (codes `general-practice`, `dental`, `paediatrics`, `physiotherapy`). Nothing else is seeded: no clinic, doctor or patient.
+- **Texts in development (DEC-005)**: Every text goes to an outbox table with recipient, type, body and, for a sign-in code, the code. The outbox is readable outside production only. In-app messages are product data, read by the patient.
+- **Sign-in flows (DEC-006)**: Patients: request a code, then verify it (creating the account if new). Back office: username and password; an account with its initial password signs in with the change-password requirement, and every other endpoint is refused until it changes the password.
+- **Phone numbers (DEC-007)**: 11 digits with no spaces or punctuation. The masked form keeps the first three and the last four digits and replaces the four in the middle with `****`.
+- **Time (DEC-008)**: Timestamps are ISO 8601 in UTC. Dates (`YYYY-MM-DD`) and clock times (`HH:MM`, 24-hour) are in the clinics' time zone, set by the time-zone setting. "Today" is today in that zone.
+- **Sessions and slots (DEC-009)**: A period is a label, and a session's start and end may be any times within opening hours. Each slot has an opaque id that is stable while the session's times and the slot rule do not change. Each session reports its start and end both as clinic-local times and as UTC instants.
+- **Back-office booking (DEC-010)**: Booking on a patient's behalf may take a slot of today whose start has passed, as long as it has a free place. All other rules apply.
+- **Errors (DEC-011)**: Refusals carry one error code and a message, and the details the PRD says to show (seconds remaining, limits, counts, the conflicting session, when a restriction ends) under named keys. Status codes: 400 invalid, 401 not signed in or wrong sign-in, 403 not allowed (role, clinic or password change pending), 404 not found or not visible, 409 refused by a rule now, 429 too many attempts or locked.
+- **Places in the database (DEC-012)**: Taking, freeing, holding and passing on a place each happen in one transaction, so a slot never exceeds its capacity.
+- **Ids (DEC-013)**: Every id is an opaque string. The appointment number shown to people is a separate field.
+- **Contracts**: The API contract (`_contracts/api-routes.json`) and the UI contract (`UI_CONTRACT.md`) are frozen (constitution III). Any contract that appears wrong is raised, not edited.
+
+```

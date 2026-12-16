@@ -1,0 +1,242 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "speckit-models-gear-lending-2026-12-10T18-37-41-878Z",
+  "run_name": "speckit-models-gear-lending",
+  "handoff": true,
+  "steps": [
+    {
+      "id": "specify",
+      "dir": "specify",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 7.051638,
+      "ledger": {
+        "generation": 5.906531,
+        "judging": 1.145107,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 7.051638,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.76291,
+        "cost_per_attempt": 1.76291
+      }
+    },
+    {
+      "id": "plan",
+      "dir": "plan",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 7.89513,
+      "ledger": {
+        "generation": 6.432948,
+        "judging": 1.462182,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 7.89513,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.973783,
+        "cost_per_attempt": 1.973783
+      }
+    },
+    {
+      "id": "tasks",
+      "dir": "tasks",
+      "operating_mode": "highest-assurance",
+      "chosen": "opus-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5",
+        "fable-5-2"
+      ],
+      "gated": [],
+      "trials": 4,
+      "ledger_total": 6.251859,
+      "ledger": {
+        "generation": 5.164677,
+        "judging": 1.087182,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 6.251859,
+        "source": "estimated",
+        "successes": 4,
+        "cost_per_success": 1.562965,
+        "cost_per_attempt": 1.562965
+      }
+    },
+    {
+      "id": "implement",
+      "dir": "implement",
+      "operating_mode": "highest-assurance",
+      "chosen": "sonnet-5-5",
+      "firmness": "directional",
+      "eligible": [
+        "opus-5-5",
+        "sonnet-5-5",
+        "haiku-5-5"
+      ],
+      "gated": [],
+      "trials": 3,
+      "ledger_total": 24.748805,
+      "ledger": {
+        "generation": 24.748805,
+        "judging": 0,
+        "scoring": 0,
+        "checks": 0,
+        "retries": 0,
+        "total": 24.748805,
+        "source": "estimated",
+        "successes": 3,
+        "cost_per_success": 8.249602,
+        "cost_per_attempt": 8.249602
+      }
+    }
+  ],
+  "ledger": {
+    "generation": 42.252961,
+    "judging": 3.694471,
+    "scoring": 0,
+    "checks": 0,
+    "retries": 0,
+    "steps_total": 45.947432,
+    "e2e_total": 21.240977,
+    "total": 67.188409,
+    "source": "estimated"
+  },
+  "e2e_control": {
+    "kind": "control",
+    "candidate": "sonnet-5-5",
+    "assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 6.3745598,
+    "final_checks": [
+      {
+        "input": "gear-lending",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 0.9767441860465116,
+        "evidence": "arm: 8 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 84/86 (api 56/58, ui 28/28). Failed: F-11 a coordinator adds an item, and the item fields are validated; F-11 the category tree has two levels, and an item goes in a leaf c..."
+      }
+    ]
+  },
+  "e2e_proposed": {
+    "kind": "proposed",
+    "assignment": {
+      "specify": "opus-5-5",
+      "plan": "opus-5-5",
+      "tasks": "opus-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "chain": [
+      "specify",
+      "plan",
+      "tasks",
+      "implement"
+    ],
+    "cases": 1,
+    "success": 1,
+    "failure": 0,
+    "undetermined": 0,
+    "cost_usd": 14.8664171,
+    "final_checks": [
+      {
+        "input": "gear-lending",
+        "trial": 0,
+        "step": "implement",
+        "evaluator": "build-tests",
+        "state": "pass",
+        "score": 0.9767441860465116,
+        "evidence": "arm: 7 session(s); /speckit-implement listed; speckit Skill calls 0; .specify script calls 4; non-builtin plugins: none. held-out 84/86 (api 56/58, ui 28/28). Failed: AC-18 a return marked Needs repair puts the item under repair and f...; AC-22 an extension is refused when another member has the item rese..."
+      }
+    ]
+  },
+  "e2e_validation": {
+    "rule_version": "e2e-validate-v1",
+    "not_compared": [
+      "single-configuration workflows other than the declared control",
+      "the current production workflow"
+    ],
+    "operating_mode": "highest-assurance",
+    "thresholds": {
+      "minimum_reliability": 1,
+      "minimum_required_check_pass_rate": 1
+    },
+    "assignment": {
+      "specify": "opus-5-5",
+      "plan": "opus-5-5",
+      "tasks": "opus-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "control_assignment": {
+      "specify": "sonnet-5-5",
+      "plan": "sonnet-5-5",
+      "tasks": "sonnet-5-5",
+      "implement": "sonnet-5-5"
+    },
+    "verdict": "keep-control",
+    "cause": "not-better",
+    "firmness": "directional",
+    "deltas": {
+      "metric": "reliability",
+      "proposed": 1,
+      "control": 1,
+      "improvement": 0,
+      "mmd": null,
+      "paired": {
+        "compared": 1,
+        "both_success": 1,
+        "proposed_only": 0,
+        "control_only": 0,
+        "neither": 0,
+        "inputs_proposed_better": 0,
+        "inputs_control_better": 0,
+        "inputs_same": 1,
+        "p_value": 1
+      }
+    },
+    "reasons": [
+      "the combination does not exceed the control on reliability (1 versus 1)",
+      "the arms differ on 0 input(s) (0 favour the combination, 0 the control; sign test p 1.000), too few to tell them apart"
+    ]
+  }
+}

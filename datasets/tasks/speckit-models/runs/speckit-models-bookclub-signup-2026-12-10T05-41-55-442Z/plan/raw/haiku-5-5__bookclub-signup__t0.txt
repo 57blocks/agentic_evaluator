@@ -1,0 +1,580 @@
+```file:specs/001-app/contracts/api.md
+# API Contract: Pagegather (001-app)
+
+**Authority**: `_contracts/api-routes.json`. This table is generated from that file, one row per endpoint, in the same order, and must not be edited by hand. Field shapes, the Member and MeetingSummary types and the DEC-008 error body are defined in the `notes` of that file and are not repeated here.
+
+All bodies are JSON. Timestamps are ISO 8601 UTC strings. Refused requests answer `{ "error": { "code", "message" } }` with the status in the error column (DEC-008).
+
+**Endpoints: 25**
+
+| # | Method and path | Auth | Request | Response | Error codes | PRD / reason |
+|---|---|---|---|---|---|---|
+| 1 | `POST /api/auth/request-link` | public | { email: string } | { ok: true } | 400: `invalid_email`; 429: `too_many_links` | F-1; AC-1. Answers the same whether or not the email is invited. |
+| 2 | `POST /api/auth/verify` | public | { token: string } | { member: Member } | 400: `invalid_token` | F-1; AC-2. Starts the session (sets the cookie). |
+| 3 | `POST /api/auth/logout` | member | none | { ok: true } | — | F-1 |
+| 4 | `GET /api/me` | member | none | Member | — | Profile page; who is signed in |
+| 5 | `PATCH /api/me` | member | { displayName?: string; notifyNewMeetings?: boolean } | Member | 400: `invalid_display_name` | Profile page: display name (2-40 characters), notification preference; AC-19 |
+| 6 | `GET /api/me/meetings` | member | none | { upcoming: MeetingSummary[]; past: { meetingId: string; bookTitle: string; startsAt: string; outcome: "attended" \| "missed" \| "cancelled" }[] } | — | My meetings page; F-9 |
+| 7 | `GET /api/meetings` | member | query: scope?: "all" | { meetings: MeetingSummary[] } | 403: `organizer_only` | Upcoming meetings page: published meetings that have not ended, soonest first. With ?scope=all an organizer gets every meeting in every status. |
+| 8 | `POST /api/meetings` | organizer | MeetingInput | MeetingDetail (201) | 400: `invalid_meeting`; 403: `organizer_only` | F-5. Creates a draft. |
+| 9 | `GET /api/meetings/:meetingId` | member | none | MeetingDetail | 404: `not_found` | Meeting detail page; AC-14. A draft answers 404 to a member who is not an organizer. |
+| 10 | `PATCH /api/meetings/:meetingId` | organizer | Partial<MeetingInput> | MeetingDetail | 400: `invalid_meeting`; 409: `capacity_below_going`, `meeting_cancelled` | F-5; AC-11, AC-12, AC-13 |
+| 11 | `POST /api/meetings/:meetingId/publish` | organizer | none | MeetingDetail | 409: `not_a_draft` | F-5; AC-3 |
+| 12 | `POST /api/meetings/:meetingId/cancel` | organizer | none | MeetingDetail | 409: `meeting_cancelled` | F-5: cancel a meeting |
+| 13 | `POST /api/meetings/:meetingId/signup` | member | none | { status: "going" } | 409: `full`, `overlap`, `signup_closed`, `signup_not_open`, `already_going`, `not_published` | F-3; AC-4, AC-5, AC-6, AC-15 |
+| 14 | `DELETE /api/meetings/:meetingId/signup` | member | none | { status: "cancelled"; late: boolean } | 409: `not_going`, `meeting_started` | F-3: cancel my seat; AC-8, AC-9 |
+| 15 | `POST /api/meetings/:meetingId/waitlist` | member | none | { status: "waitlisted"; position: number } | 409: `not_full`, `signup_closed`, `already_going`, `already_waitlisted`, `not_published` | F-4; AC-7 |
+| 16 | `DELETE /api/meetings/:meetingId/waitlist` | member | none | { ok: true } | 409: `not_waitlisted` | F-4: leave the waitlist |
+| 17 | `GET /api/meetings/:meetingId/attendees` | organizer | none | { going: { memberId: string; displayName: string \| null; attended: boolean; flagged: boolean }[]; waitlist: { memberId: string; displayName: string \| null; position: number }[] } | — | Attendees page: going list, waitlist in order |
+| 18 | `POST /api/meetings/:meetingId/attendees` | organizer | { memberId: string } | { memberId: string; status: "going" } (201) | 409: `full`, `already_going` | Attendees page: add a member manually |
+| 19 | `DELETE /api/meetings/:meetingId/attendees/:memberId` | organizer | none | { ok: true } | 404: `not_found` | Attendees page: remove a member |
+| 20 | `PUT /api/meetings/:meetingId/attendees/:memberId/attendance` | organizer, and whoever else the PRD lets tick attendance | { attended: boolean } | { memberId: string; attended: boolean } | 409: `outside_checkin_window`, `not_going` | F-6 check-in; AC-16 |
+| 21 | `GET /api/meetings/:meetingId/calendar.ics` | member | none | text/calendar | — | F-10 (P1) |
+| 22 | `GET /api/members` | organizer | none | { members: (Member & { attendedCount: number; missedCount: number; lateCancellationCount: number; flagged: boolean })[] } | — | Members page: role and attendance counts, flag |
+| 23 | `POST /api/members/invitations` | organizer | { emails: string[] } | { invited: Member[] } (201) | 400: `invalid_email` | F-8: invite by email. An email that is already a member is returned as it is, without a second invitation. |
+| 24 | `PATCH /api/members/:memberId` | organizer | { role?: "member" \| "organizer"; active?: boolean } | Member | 409: `last_organizer` | F-8: change role, deactivate or reactivate; AC-17, AC-18 |
+| 25 | `GET /api/dev/outbox` | public | query: to?: string | { emails: { id: string; to: string; type: "invitation" \| "sign_in_link" \| "meeting_published" \| "signed_up" \| "waitlisted" \| "promoted" \| "reminder" \| "meeting_changed" \| "meeting_cancelled" \| "removed"; meetingId: string \| null; link: string \| null; createdAt: string }[] } | — | DEC-005. Not in production. Oldest first; ?to= filters by recipient. |
+
+## Notes
+
+- All bodies are JSON. Timestamps are ISO 8601 strings in UTC.
+- auth: public = no session needed; member = any signed-in active member; organizer = a signed-in organizer.
+- Errors follow DEC-008: { error: { code, message } }. errorCodes lists the codes a client relies on.
+- Member = { id: string; email: string; displayName: string | null; role: "member" | "organizer"; active: boolean; notifyNewMeetings: boolean }
+- MeetingSummary = { id: string; bookTitle: string; author: string | null; startsAt: string; durationMinutes: number; neighbourhood: string; capacity: number; goingCount: number; seatsLeft: number; waitlistCount: number; status: "draft" | "published" | "cancelled" | "past"; signupOpensAt: string | null; signupClosesAt: string; myStatus: "going" | "waitlisted" | null; myWaitlistPosition: number | null }
+- MeetingDetail = MeetingSummary & { address: string | null; hostId: string; hostName: string | null; hostNote: string | null; attendees: { memberId: string; firstName: string }[] | null }. address and attendees are null unless the caller is going to the meeting or is an organizer.
+- MeetingInput = { bookTitle: string; author?: string | null; startsAt: string; durationMinutes?: number; neighbourhood: string; address: string; capacity: number; hostId: string; hostNote?: string | null; signupOpensAt?: string | null; signupClosesAt?: string }
+
+```
+
+```file:specs/001-app/data-model.md
+# Data Model: Pagegather (001-app)
+
+**Date**: 2026-12-10 · **Plan**: [plan.md](./plan.md) · **Storage**: SQLite file `server/data/pagegather.db` (DEC-001)
+
+Conventions: primary keys are text ids (UUID v4 or random base64url); timestamps are ISO 8601 UTC strings with milliseconds and `Z` (DEC-007), so string order equals time order; booleans are `INTEGER` 0/1. Foreign keys are ON. Every table is created by `server/src/db/schema.sql`.
+
+## Tables
+
+### `members`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `email` | TEXT UNIQUE NOT NULL | stored lower-cased; personal data (FR-072) |
+| `display_name` | TEXT NULL | null until set; 2–40 characters when set (FR-051) |
+| `role` | TEXT NOT NULL | `member` \| `organizer`; CHECK constraint |
+| `active` | INTEGER NOT NULL DEFAULT 1 | 0 = deactivated; cannot sign in (FR-004) |
+| `notify_new_meetings` | INTEGER NOT NULL DEFAULT 1 | the only opt-out (FR-044) |
+| `created_at` | TEXT NOT NULL | the invitation time; invitations never expire (FR-050) |
+
+An invited member is a `members` row with `display_name` null. There is no separate invitation table.
+
+### `sign_in_links`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `member_id` | TEXT NOT NULL → members | only created for an invited, active member (FR-001) |
+| `token_hash` | TEXT UNIQUE NOT NULL | SHA-256 of the token (DEC-006) |
+| `created_at` | TEXT NOT NULL | |
+| `expires_at` | TEXT NOT NULL | created_at + 15 minutes (FR-002) |
+| `used_at` | TEXT NULL | set on first use; a second use is rejected (FR-002) |
+
+### `sign_in_requests`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `email` | TEXT NOT NULL | normalised |
+| `requested_at` | TEXT NOT NULL | counted for the last hour; 5 max → `429 too_many_links` (A7) |
+
+Index: `(email, requested_at)`.
+
+### `sessions`
+| Column | Type | Notes |
+|---|---|---|
+| `id_hash` | TEXT PK | SHA-256 of the opaque session id in the cookie (DEC-003, R-6) |
+| `member_id` | TEXT NOT NULL → members ON DELETE CASCADE | |
+| `created_at` | TEXT NOT NULL | |
+| `expires_at` | TEXT NOT NULL | created_at + 60 days (FR-003) |
+
+### `meetings`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `status` | TEXT NOT NULL | stored: `draft` \| `published` \| `cancelled`. `past` is derived, never stored (FR-012, DEC-007) |
+| `book_title` | TEXT NOT NULL | 1–120 characters (FR-010) |
+| `author` | TEXT NULL | ≤ 80 characters |
+| `starts_at` | TEXT NOT NULL | UTC; in the future when created (FR-010) |
+| `duration_minutes` | INTEGER NOT NULL DEFAULT 120 | |
+| `ends_at` | TEXT NOT NULL | starts_at + duration; stored for overlap and window queries |
+| `neighbourhood` | TEXT NOT NULL | shown to everyone |
+| `address` | TEXT NOT NULL | shown only to going members and organizers (FR-018) |
+| `capacity` | INTEGER NOT NULL | 2–40 (FR-010); CHECK |
+| `host_id` | TEXT NOT NULL → members | a member (FR-010); must be active when set |
+| `host_note` | TEXT NULL | ≤ 500 characters |
+| `signup_opens_at` | TEXT NULL | null = open from `published_at` (A17) |
+| `signup_closes_at` | TEXT NOT NULL | default starts_at − 24 h; must be before starts_at (A17) |
+| `published_at` | TEXT NULL | set on publish |
+| `cancelled_at` | TEXT NULL | set on cancel; cannot be reopened (FR-015) |
+| `created_at`, `updated_at` | TEXT NOT NULL | |
+
+Indexes: `(status, starts_at)` for the list; `(host_id)`.
+
+### `seats`
+One row per member per meeting. A member has at most one row per meeting (UNIQUE `(meeting_id, member_id)`, FR-020).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `meeting_id` | TEXT NOT NULL → meetings | |
+| `member_id` | TEXT NOT NULL → members | |
+| `state` | TEXT NOT NULL | `going` \| `waitlisted` \| `cancelled` (CHECK) |
+| `join_seq` | INTEGER NULL | waitlist order: a global increasing integer assigned when the member joins the waitlist (ties impossible; FR-030) |
+| `late_cancel` | INTEGER NOT NULL DEFAULT 0 | set when cancelled at or after sign-up close (A13) |
+| `attended` | INTEGER NULL | null = not ticked; 1 = Attended; 0 = unticked again (FR-041) |
+| `reminder_sent_at` | TEXT NULL | set with the reminder outbox row (A15) |
+| `created_at`, `updated_at` | TEXT NOT NULL | |
+
+Indexes: `(meeting_id, state, join_seq)` for promotion and the waitlist; `(member_id, state)` for overlap checks.
+
+`attended` is only written by the check-in endpoint. Missed and the seat outcome are derived (below), not stored.
+
+### `outbox`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `to_email` | TEXT NOT NULL | the recipient (DEC-005) |
+| `type` | TEXT NOT NULL | one of: `invitation`, `sign_in_link`, `meeting_published`, `signed_up`, `waitlisted`, `promoted`, `reminder`, `meeting_changed`, `meeting_cancelled`, `removed` (CHECK; matches the contract's `GET /api/dev/outbox`) |
+| `meeting_id` | TEXT NULL | |
+| `link` | TEXT NULL | only for `sign_in_link` (DEC-006) |
+| `created_at` | TEXT NOT NULL | |
+
+The outbox is written inside the same transaction as the change that caused the email, so a rolled-back change sends nothing.
+
+## Derived values (computed on read, from `now()` at request time — DEC-007)
+
+| Value | Rule |
+|---|---|
+| Meeting `status` for display | `past` when `published` and now ≥ `ends_at`; otherwise the stored status. |
+| Meeting listed on `/api/meetings` | `status = published` and now < `ends_at`, ordered by `starts_at` ASC. With `scope=all` (organizer): every row, every status. |
+| `goingCount` | count of `seats` with state `going` for the meeting. |
+| `seatsLeft` | `capacity − goingCount`. |
+| `waitlistCount` | count of `waitlisted`. |
+| `myStatus` | the caller's seat `state` (`going` / `waitlisted`), or null. `cancelled` rows are shown as null. |
+| `myWaitlistPosition` | 1 + count of `waitlisted` rows with a smaller `join_seq`, for the caller's row. |
+| Sign-up open | now ≥ `coalesce(signup_opens_at, published_at)` AND now < `signup_closes_at`. |
+| Full | `seatsLeft = 0`. |
+| Promotion allowed | now < `starts_at − 24 h` (A12 exempts capacity raise; A14 applies to cancel, removal, deactivation). |
+| Check-in window open | `starts_at − 1 h ≤ now ≤ ends_at + 24 h`. |
+| Outcome, past meeting (`/api/me/meetings`) | `cancelled` if state `cancelled`; `attended` if `attended = 1`; else `missed` when now > `ends_at + 24 h` and state `going`; otherwise not yet recorded. |
+| Flag | per A6: among the member's 10 most recent seats whose meeting has started, count of `missed` or `late_cancel = 1` cancelled rows ≥ 3. |
+| Attendee `attended` / `flagged` in lists | `attended` as stored; `flagged` as above. |
+
+## Entity relations
+
+```
+members 1─* sessions
+members 1─* sign_in_links
+members 1─* seats *─1 meetings
+members 1─* meetings (host_id)
+meetings 1─* seats
+outbox references members by address and meetings by id (no FK, so history survives)
+```
+
+## Validation rules (from the PRD; enforced by zod and by services)
+
+- Meeting: `book_title` required 1–120; `author` ≤ 80; `starts_at` > now when created (not on edit); `duration_minutes` 1–1440, default 120; `neighbourhood`, `address` required; `capacity` integer 2–40; `host_id` an active member; `host_note` ≤ 500; `signup_closes_at` < `starts_at`; `signup_opens_at` ≤ `signup_closes_at` when set. Any failure → `400 invalid_meeting` with a reason in `error.message`.
+- Capacity change: `capacity ≥ goingCount`, else `409 capacity_below_going`.
+- Editing: a `cancelled` meeting → `409 meeting_cancelled`. Publishing a non-draft → `409 not_a_draft`.
+- Display name: 2–40 characters, else `400 invalid_display_name`.
+- Email: a syntactically valid address, else `400 invalid_email` (on request-link and invitations).
+
+## State transitions
+
+**Meeting**: `draft → published → (past, derived)`; `draft → published → cancelled` or `draft → cancelled` is not offered in the UI (cancel is for a published meeting, per UI_CONTRACT); cancelled is terminal (FR-015).
+
+**Seat**:
+
+```
+(no row) ──sign-up (window open, seat free, no overlap)──────────▶ going
+(no row) ──join waitlist (full, window open, not going)──────────▶ waitlisted (join_seq)
+waitlisted ──promotion (first eligible, before cut-off)──────────▶ going   [email: promoted]
+waitlisted ──leave waitlist────────────────────────────────────────▶ (row removed or state cancelled)
+going ──cancel (before start)───────────────────────────────────▶ cancelled [late_cancel if ≥ sign-up close]
+going ──removed by organizer / deactivation───────────────────────▶ cancelled [email: removed for organizer removal]
+going ──check-in (window)────────────────────────────────────────▶ going with attended = 1 (or 0 when unticked)
+going ──(window closed, not attended)────────────────────────────▶ derived outcome "missed"
+waitlisted ──meeting cancelled / member deactivated───────────────▶ cancelled [email: meeting_cancelled]
+```
+
+Going rows keep their row for history. A cancelled seat is set to `cancelled`, never deleted, so history and the flag work.
+
+## Transactions (DEC-009)
+
+Each of these runs in one `BEGIN IMMEDIATE` transaction in `services/seats.ts`:
+
+1. **Sign-up**: read meeting and caller's row; check window, status, overlap, capacity count; insert or update the caller's row to `going`; insert outbox `signed_up`.
+2. **Cancel going seat**: update the row to `cancelled` (with `late_cancel`); if promotion is allowed, promote in join order (skipping overlapping members), insert `promoted` outbox rows.
+3. **Join waitlist**: check full and window; assign next `join_seq`; insert `waitlisted` outbox.
+4. **Leave waitlist**: set `cancelled`.
+5. **Organizer adds attendee**: check capacity and window-independent rules; insert or update to `going`; no outbox (the contract adds no email kind for adding; A11).
+6. **Organizer removes attendee**: set `cancelled`; insert `removed` outbox; promote if allowed.
+7. **Capacity raise**: update capacity; promote into the new seats (A12).
+8. **Deactivate member**: set `active = 0`; delete sessions; cancel upcoming going and waitlisted seats; promote as in (2); emails per A2.
+9. **Publish**: set `published`, `published_at`; insert `meeting_published` for each active member with `notify_new_meetings = 1`; create the host's `going` seat (FR-011).
+10. **Edit with date, time or address change**: update; insert `meeting_changed` for each going and waitlisted member.
+11. **Cancel meeting**: set `cancelled`; insert `meeting_cancelled` for each going and waitlisted member.
+12. **Check-in toggle**: update one row's `attended`; no outbox.
+13. **Reminder run**: for each due seat, insert `reminder` and set `reminder_sent_at`; the whole batch for one meeting in one transaction.
+
+## Migration and seed
+
+- `schema.sql` is the only schema. `npm run db:fresh` deletes the file, runs `schema.sql`, and seeds the first organizer (`organizer@pagegather.test`, `Olive Organizer`, overridable by `SEED_ORGANIZER_EMAIL`; DEC-004). Nothing else is seeded.
+- On server start, if `members` is empty, the same seed runs (DEC-004).
+- No migration tooling in v1; schema changes during development go through `db:fresh`.
+
+```
+
+```file:specs/001-app/plan.md
+# Implementation Plan: Pagegather — Book Club Event Sign-up
+
+**Branch**: `001-app` (work stays on `main`; no feature branch is created) | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
+
+**Input**: Feature specification from `/specs/001-app/spec.md`
+
+**Fixed inputs (not changed by this plan)**: `docs/PRD.md`, `docs/DESIGN.md` (DEC-001 … DEC-009), `_contracts/api-routes.json`, `UI_CONTRACT.md`.
+
+## Summary
+
+Pagegather is a small web app for a book club: organizers publish meetings, members sign up or join a waitlist, the server promotes waitlisted members when seats free up, organizers check people in, and every notification is written to an email outbox in development. The technical approach is fixed by DEC-001 to DEC-009: a React/Vite/TypeScript client in `client/`, a Node.js/Express/TypeScript API in `server/`, a single SQLite file under `server/`, cookie sessions stored in the database, seat changes made in one database transaction each, and one install-and-start command. This plan adds the design needed to build it: the module layout, the data model, the endpoint-by-endpoint contract table, the rules that run at request time, and the validation runs. The API matches `_contracts/api-routes.json` endpoint by endpoint; the pages match `UI_CONTRACT.md`.
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.x on Node.js 22 or later (developed and checked on Node 24.14, npm 11).
+
+**Primary Dependencies**: Client: React 18+, React Router, Vite. Server: Express 5, `better-sqlite3` (synchronous SQLite driver; see research R-1), `zod` (request validation). No other runtime service.
+
+**Storage**: One SQLite file at `server/data/pagegather.db` (git-ignored). Schema created and seeded by `npm run db:fresh` and by the server on start when the database is empty (DEC-004).
+
+**Testing**: Vitest for unit and service tests; Supertest against the Express app for API tests; Vitest with jsdom and Testing Library for page tests; no external services.
+
+**Target Platform**: Development: a laptop browser at `http://localhost:5173` (Vite) with the API on port 3001 behind the Vite `/api` proxy (DEC-002). Production: a phone browser on a typical mobile connection (FR-070, FR-071), served by the same Node process.
+
+**Project Type**: Web application (SPA client + JSON API), npm workspaces `client` and `server` under one root package.
+
+**Performance Goals**: Pages load in under 2 seconds on a typical mobile connection (FR-071, SC-008). Every API call answers in under 200 ms at club scale (about 120 members, a few meetings a month), measured locally.
+
+**Constraints**: No Docker, Redis, mail server or other service (DEC-001, constitution II). Sign-in cookie is HTTP-only, not `Secure` in development (DEC-003). Times stored as UTC ISO 8601 and shown in `CLUB_TIME_ZONE` (DEC-007). Refused requests use the DEC-008 error body. The seat count can never exceed capacity (DEC-009, FR-074). No background scheduler except an in-process reminder check (DEC-007).
+
+**Scale/Scope**: About 120 members; 2–3 meetings a month; capacity 2–40 per meeting; 25 API endpoints (`contracts/api.md`); 11 pages (`UI_CONTRACT.md`); 10 email kinds (`data-model.md`).
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Build only what the PRD asks for | Every feature (F-1 … F-10) and every endpoint traces to a PRD feature or AC (see the `PRD / reason` column in `contracts/api.md`). Nothing in "Not in v1" (payments, voting, chat, recurring meetings, native apps, guests) is planned. Open PRD questions are settled as recorded assumptions in `research.md` (A1–A19), not as new scope. | PASS |
+| II. Stack and constraints come from DESIGN.md | React/Vite/TS client; Express/TS server; SQLite file under `server/`; npm; Vitest and Supertest; cookie sessions; outbox email; UTC ISO times; DEC-008 errors; transactional seats. No new service. Only libraries are added (Express 5, better-sqlite3, zod, React Router, Testing Library), which are not services. | PASS |
+| III. Contracts are immutable | No route, method, status, field or error code is added to or changed in `_contracts/api-routes.json`. `UI_CONTRACT.md` anchors are used as written; extra anchors may be added. Where the contract is silent (for example the 401 code, or where the time zone reaches the client), the plan records an assumption (`research.md` A8, A18) and does not change the contract. | PASS |
+| IV. Every AC has an automated test | AC-1 … AC-19 are mapped to test files in the Test Strategy section below. Tests are written with the implementation (Vitest, Supertest). | PASS (to be verified by tasks) |
+| V. One command starts the app locally | `npm install` then `npm run dev` at the root; `npm run db:fresh` resets and seeds the database (DEC-002, DEC-004). `.env.example` holds working local values. | PASS |
+
+**Additional constraints**: the same behaviour in development and test with no external service (outbox, DEC-005) — PASS. `GET /api/dev/outbox` not registered when `NODE_ENV=production` — PASS (design below). Secrets not committed; `.env.example` holds only local values — PASS.
+
+**Development workflow**: spec, plan and tasks checked against principles I–V before work begins (this table) and again before acceptance (re-check below).
+
+**Result**: No gate fails. No violations to justify; Complexity Tracking is empty.
+
+## Architecture
+
+### Layers (server)
+
+```
+HTTP (Express routes)  →  services (rules, transactions)  →  db (better-sqlite3, SQL)
+                              ↘ mailer (writes outbox rows)
+                              ↘ clock (now(), injected so tests can set time)
+```
+
+- **routes/**: one module per resource (`auth`, `me`, `meetings`, `attendance`, `members`, `dev`). Parses input with zod, maps service errors to the DEC-008 body and status. Holds no rules.
+- **services/**: the rules. `meetings` (create, edit, publish, cancel, status derivation), `seats` (sign-up, cancel, waitlist join/leave, promotion, attendee add/remove), `attendance` (check-in window, Missed derivation, flag), `members` (invite, role, deactivate), `auth` (link issue and verify, rate limit, sessions), `notify` (event → email kinds and recipients).
+- **db/**: `schema.sql`, connection with `foreign_keys = ON` and `journal_mode = WAL`, `withTransaction(fn)` that runs `BEGIN IMMEDIATE`. Seat-changing services run inside one `withTransaction` each (DEC-009).
+- **clock**: `now()` returns the server time; every time-based rule reads it at request time (DEC-007).
+- **mailer**: `send(kind, to, meetingId?, link?)` inserts into `outbox`. This is the only mail path in v1 (DEC-005).
+- **scheduler**: one `setInterval` (every minute) that finds seats whose meeting starts within 48 hours and whose reminder is not yet sent, and sends the reminder in one transaction per meeting. Runs only in the server process; tests call it directly.
+
+### Layers (client)
+
+```
+pages/ (one per route in UI_CONTRACT.md)  →  api/ (typed fetch wrapper, same-origin /api, cookies)  →  server
+components/ (MeetingCard, SeatsLine, StatusBadge, NavBar, ErrorNotice, OrganizersOnly)
+```
+
+- Routing with React Router. A `RequireSignIn` wrapper redirects signed-out visitors to `/sign-in` for every route except `/sign-in` and `/auth/verify` (UI_CONTRACT header). `RequireOrganizer` shows the `forbidden` anchor for non-organizers on organizer pages.
+- Errors from the API are shown in the page's `*-error` anchor (`meeting-error`, `attendees-error`, `members-error`, `profile-error`, `meeting-form-error`, `verify-error`).
+- No tokens in local storage; the browser keeps the HTTP-only cookie (DEC-003).
+
+### Repository layout
+
+```
+package.json                 # root: npm workspaces ["client","server"]; scripts dev, db:fresh, test
+.env.example                 # working local values (APP_URL, SEED_ORGANIZER_EMAIL, CLUB_TIME_ZONE, PORT, …)
+.gitignore                   # node_modules, server/data/, dist/, .env
+client/
+  package.json
+  vite.config.ts             # dev server 5173; proxy /api → http://localhost:3001
+  index.html
+  src/
+    main.tsx, App.tsx        # routes (UI_CONTRACT.md)
+    api/client.ts            # fetch wrapper: credentials 'same-origin', JSON, DEC-008 error mapping
+    api/types.ts             # Member, MeetingSummary, MeetingDetail (from api-routes.json notes)
+    pages/SignIn.tsx, AuthVerify.tsx, Upcoming.tsx, MeetingDetail.tsx, MyMeetings.tsx,
+          MeetingForm.tsx, Attendees.tsx, Members.tsx, Profile.tsx
+    components/…
+    time/format.ts           # shows UTC ISO times in VITE_CLUB_TIME_ZONE (research A18)
+  tests/                     # Vitest + Testing Library, one file per page
+server/
+  package.json
+  src/
+    index.ts                 # start: load env, open db, seed if empty, start reminder check, listen
+    app.ts                   # createApp(deps): Express app; registers /api/dev/outbox only when NODE_ENV !== 'production'
+    config.ts                # env parsing (zod)
+    clock.ts, mailer.ts, scheduler.ts
+    db/schema.sql, db/index.ts, db/seed.ts, db/reset.ts (db:fresh)
+    routes/auth.ts, me.ts, meetings.ts, attendance.ts, members.ts, dev.ts
+    services/meetings.ts, seats.ts, attendance.ts, members.ts, auth.ts, notify.ts
+    http/errors.ts           # AppError(status, code, message) → DEC-008 body
+    http/session.ts          # cookie read/write, session lookup, requireMember / requireOrganizer
+    ics/calendar.ts          # RFC 5545 event text (no library)
+  data/                      # pagegather.db (git-ignored)
+  tests/
+    api/*.test.ts            # Supertest, one file per route module
+    services/*.test.ts       # rules without HTTP
+    concurrency/seats.test.ts
+    fixtures/                # helpers: createApp with fake clock, seeded organizer
+```
+
+**Structure Decision**: Web application with two npm workspaces (`client`, `server`) under one root, as DEC-001 requires (`client/`, `server/`). No shared package is created: the API types are written once in `client/src/api/types.ts` from the `notes` of `_contracts/api-routes.json`, and the server's zod schemas are checked against the same contract by the Supertest suite. This avoids a third package for a small API.
+
+## Design Summary
+
+Full detail is in the companion documents:
+
+- [research.md](./research.md): decisions R-1 … R-6 and assumptions A1 … A19 (including every PRD open question and every gap found in the inputs).
+- [data-model.md](./data-model.md): tables, derived values (status, seats, Missed, flag, waitlist position), and the rules run per request.
+- [contracts/api.md](./contracts/api.md): the 25 endpoints of `_contracts/api-routes.json`, one row each, generated from that file.
+- [quickstart.md](./quickstart.md): install, run, reset, and the end-to-end validation scenarios.
+
+Key rules that the services implement (details and the order of checks are in `data-model.md`):
+
+- **Sign-up** (`POST …/signup`, in one transaction): meeting is published; now is inside sign-up window; caller not going; no time overlap with another going meeting; a seat is free (going count < capacity), else `409 full`. A waitlisted caller with a free seat takes it and leaves the waitlist (A10).
+- **Cancel** (`DELETE …/signup`, in one transaction): meeting not started (else `409 meeting_started`); caller going (else `409 not_going`); late if now ≥ sign-up closes; then promote (below) unless the freed seat is past the 24-hour cut-off.
+- **Promotion**: first waitlisted member by join order who does not overlap a going meeting is promoted and emailed `promoted`; skipped members keep their place. Runs only while now < start − 24 h (capacity raise is exempt, A12).
+- **Waitlist join** (`POST …/waitlist`): meeting published, full, sign-up open, caller neither going nor waitlisted; position = count of waitlisted ahead + 1.
+- **Capacity change** (`PATCH /api/meetings/:id`): may not go below going count (`409 capacity_below_going`); raise triggers promotion of new seats.
+- **Attendance** (`PUT /api/meetings/:meetingId/attendees/:memberId/attendance`): organizer or host (A3); only inside [start − 1 h, end + 24 h]; target must be going.
+- **Missed**: derived when read — going, not attended, and now > end + 24 h. The flag is derived from the member's last 10 sign-ups (A6).
+- **Deactivate** (`PATCH /api/members/:id` with `active: false`): cancels upcoming going and waitlisted seats in one transaction, promotes as usual, blocks sign-in.
+
+## Test Strategy (constitution IV)
+
+Each acceptance criterion has at least one automated test, named after its AC id in the test title.
+
+| AC | Test file(s) | Level |
+|---|---|---|
+| AC-1 uninvited email: no link, same neutral reply | `server/tests/api/auth.test.ts` | Supertest |
+| AC-2 link after 20 min rejected; new one can be requested | `server/tests/api/auth.test.ts`, `services/auth.test.ts` (fake clock) | Supertest |
+| AC-3 publish capacity 10 with host: host going, 9 left | `server/tests/api/meetings.test.ts` | Supertest |
+| AC-4 sign-up with seats: going, confirmation email, seats −1 | `server/tests/api/signup.test.ts` | Supertest |
+| AC-5 overlapping sign-up rejected | `server/tests/services/seats.test.ts` | Service |
+| AC-6 two simultaneous last-seat requests: one going, one offered waitlist | `server/tests/concurrency/seats.test.ts` | Service, concurrent |
+| AC-7 full → waitlist with position | `server/tests/api/waitlist.test.ts` | Supertest |
+| AC-8 cancel 3 days before → first waitlisted promoted and emailed | `server/tests/services/seats.test.ts` | Service |
+| AC-9 cancel 6 h before → seat empty, late flag, waitlist unchanged | `server/tests/services/seats.test.ts` | Service |
+| AC-10 overlapping waitlisted skipped; next promoted | `server/tests/services/seats.test.ts` | Service |
+| AC-11 capacity +2 with 3 waitlisted → 2 promoted | `server/tests/services/meetings.test.ts` | Service |
+| AC-12 capacity below going → 409 | `server/tests/api/meetings.test.ts` | Supertest |
+| AC-13 address change → going and waitlisted emailed | `server/tests/services/meetings.test.ts` | Service |
+| AC-14 non-going member sees neighbourhood, not address | `server/tests/api/meetings.test.ts`; `client/tests/MeetingDetail.test.tsx` | Supertest + page |
+| AC-15 sign-up after close → rejected with contact-organizer text | `server/tests/api/signup.test.ts`; `client/tests/MeetingDetail.test.tsx` | Supertest + page |
+| AC-16 window closes with going member unticked → Missed | `server/tests/services/attendance.test.ts` | Service |
+| AC-17 deactivate going member → seat freed, promoted, sign-in blocked | `server/tests/api/members.test.ts` | Supertest |
+| AC-18 only organizer demotes self → 409 last_organizer | `server/tests/api/members.test.ts` | Supertest |
+| AC-19 opted out: no publish email; reminder and change emails still sent | `server/tests/services/notify.test.ts` | Service |
+
+Also: `server/tests/api/contract.test.ts` loads `_contracts/api-routes.json` and checks that every endpoint in it is registered with the same method and path, and that each documented error code is reachable. Page tests check every anchor in `UI_CONTRACT.md` for its page.
+
+## Complexity Tracking
+
+> No constitution violations. Nothing to justify.
+
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| — | — | — |
+
+```
+
+```file:specs/001-app/quickstart.md
+# Quickstart: Pagegather (001-app)
+
+How to run the app and check that the feature works end to end. Implementation detail is in `plan.md` and `tasks.md`; this guide does not repeat it.
+
+## Prerequisites
+
+- Node.js 22 or later (checked on Node 24.14) and npm 11.
+- Nothing else: no Docker, no database server, no mail server (DEC-001).
+
+## Setup (once)
+
+```bash
+cp .env.example .env          # values already work locally; nothing to fill in
+npm install                   # at the repo root; installs client and server
+npm run db:fresh              # creates server/data/pagegather.db and seeds the first organizer
+```
+
+Seeded organizer: `organizer@pagegather.test` (DEC-004).
+
+## Run
+
+```bash
+npm run dev
+```
+
+- Web app: http://localhost:5173
+- API: http://localhost:3001/api (the web app reaches it at `/api` through the dev proxy, DEC-002)
+- Sign-in emails are not sent. They are in the outbox: `GET http://localhost:5173/api/dev/outbox` (or `?to=<email>`).
+
+## Reset at any time (development only)
+
+```bash
+npm run db:fresh              # deletes the database, recreates tables, seeds the organizer
+```
+
+## Automated checks
+
+```bash
+npm test                      # runs Vitest in client/ and server/
+npm test -w server -- contract   # API against _contracts/api-routes.json
+npm test -w server -- concurrency # last-seat race (AC-6)
+```
+
+Each acceptance criterion has a named test (see `plan.md`, Test Strategy). The full suite must pass before a change is merged (constitution, Development Workflow).
+
+## End-to-end validation scenarios
+
+Run these after `npm run dev`. Each has the expected outcome in the right-hand column. Use a phone-sized window for the mobile checks (FR-070).
+
+| # | Steps | Expected | Covers |
+|---|---|---|---|
+| 1 | Open http://localhost:5173/ while signed out | Redirected to `/sign-in` | F-1, FR-003 |
+| 2 | Enter `nobody@example.test` and submit | `signin-confirmation` shown; `GET /api/dev/outbox?to=nobody@example.test` is empty | AC-1, FR-001 |
+| 3 | Enter `organizer@pagegather.test` and submit | `signin-confirmation` shown; outbox has a `sign_in_link` to `…/auth/verify?token=…` | F-1, DEC-006 |
+| 4 | Open the link | Signed in on `/`; `nav-members-link` and `new-meeting-button` visible | F-1 |
+| 5 | Open the same link again | `verify-error` shown, with a way back to `/sign-in` | FR-002 (single use) |
+| 6 | Create a meeting at `/meetings/new`: capacity 10, host = organizer, start in the future, address filled; Save then Publish | Detail page shows `meeting-seats` 9 left and the organizer's `meeting-my-status` = `going` | AC-3, F-5 |
+| 7 | Sign in as a second invited member (invite on `/members`, then sign in via the outbox link); set a display name on `/profile` | `profile-saved` shown; a `meeting_published` email for the meeting is in the outbox for the member | F-7, F-8, FR-051 |
+| 8 | Member opens the meeting | Neighbourhood shown; `meeting-address` absent; `attendee-name` shows first names only | AC-14 |
+| 9 | Member taps `signup-button` | `meeting-my-status` = `going`; `signed_up` email in the outbox; seats left decreases by one | AC-4, F-3 |
+| 10 | Member taps `signup-button` on an overlapping meeting | `meeting-error` shows the reason | AC-5 |
+| 11 | Fill the meeting to capacity with other invited members; a further member taps `join-waitlist-button` | `waitlist-position` shows "1st on the waitlist" (text contains the number) | AC-7, F-4 |
+| 12 | Going member taps `cancel-signup-button` more than 24 h before start | Seat freed; first waitlisted member is `going`; `promoted` email in outbox | AC-8 |
+| 13 | Going member cancels within 24 h of start (edit the meeting start in the database for the test, or use the test clock) | Seat stays empty; the cancellation is late; waitlist unchanged | AC-9 |
+| 14 | Organizer raises capacity by 2 on the edit page while 3 are waitlisted | Two waitlisted members promoted | AC-11 |
+| 15 | Organizer lowers capacity below the going count | `meeting-form-error` shows the refusal | AC-12 |
+| 16 | Organizer changes the address and saves | `meeting_changed` emails to going and waitlisted members in the outbox | AC-13 |
+| 17 | Organizer opens `/meetings/:id/attendees` during the check-in window and ticks one going member; the window closes with another unticked | The unticked member shows as `missed` on `/my-meetings` (`data-outcome="missed"`) | F-6, AC-16 |
+| 18 | Organizer deactivates a going member on `/members` | Seat freed, waitlist promoted; the deactivated member cannot sign in (request-link sends nothing) | AC-17 |
+| 19 | The only organizer tries `member-role-button` on themselves | `members-error` shows the refusal | AC-18 |
+| 20 | Member opts out on `/profile` (`profile-notify-toggle`), then the organizer publishes a new meeting | No `meeting_published` email for that member; a later change still sends `meeting_changed` | AC-19 |
+| 21 | Member opens `/api/meetings/:id/calendar.ics` | `text/calendar` with title, start, duration, place; address present only for a going member or an organizer | F-10 |
+| 22 | Request six sign-in links for one email within an hour | The sixth is refused with `429 too_many_links` | FR-002 |
+| 23 | Member opens `/members` | `forbidden` notice ("this page is for organizers") and no organizer anchors | FR-061 |
+
+## Production check
+
+With `NODE_ENV=production`, the server must not expose `GET /api/dev/outbox` (it answers 404, DEC-005), and the session cookie must carry the `Secure` attribute (DEC-003: `Secure` is not set in development only). Run it after `npm run build`.
+
+## Troubleshooting
+
+- **Port in use**: change `PORT` (API) or the Vite port in `.env`; the proxy follows `PORT`.
+- **Sign-in link does not open**: the link uses `APP_URL` from `.env`; it must match the origin you open.
+- **Empty meeting list**: meetings past their end time are hidden (DEC-007); check the meeting's start time.
+
+```
+
+```file:specs/001-app/research.md
+# Research: Pagegather (001-app)
+
+**Date**: 2026-12-10 · **Plan**: [plan.md](./plan.md)
+
+There were no `NEEDS CLARIFICATION` markers in the Technical Context: the stack, sessions, time, errors, seat counting and local running are fixed by `docs/DESIGN.md`. This document records the library and design choices the plan makes within those decisions (R-1 … R-6), and the assumptions made where the PRD, spec or contracts leave a gap (A1 … A19). Each assumption is also in `spec.md` "Assumptions" where it changes behaviour.
+
+## Technology decisions
+
+### R-1 SQLite driver: `better-sqlite3`
+
+- **Decision**: `better-sqlite3` (synchronous API) with `BEGIN IMMEDIATE` transactions.
+- **Rationale**: DEC-009 needs each seat change to be one transaction. `BEGIN IMMEDIATE` takes the write lock at the start, so the read of the going count and the insert happen under one lock, even if two server processes ever run. A synchronous driver keeps each transaction a plain function with no `await` inside it, so no other request can interleave in the same process either.
+- **Alternatives considered**: `node:sqlite` (built into Node 22+, but its API and stability were still settling; it would also need its own migration of the test setup); `sqlite3` (async callback API, easier to interleave by mistake); an ORM such as Prisma or Drizzle (adds a generated client and migrations for a 7-table schema, with no gain for this scope).
+
+### R-2 Server framework: Express 5
+
+- **Decision**: Express 5, TypeScript, one router per resource.
+- **Rationale**: DEC-001 names Express. Express 5 handles rejected promises from async handlers, so route code stays flat. Supertest works against the app object without a listening port.
+- **Alternatives considered**: Fastify (not named in DEC-001); Koa (not named; smaller ecosystem for Supertest-style tests).
+
+### R-3 Validation: `zod`
+
+- **Decision**: zod schemas for every request body, query and path parameter; they produce the 400 `invalid_*` codes from `_contracts/api-routes.json`.
+- **Rationale**: one place maps bad input to the contract's code (`invalid_email`, `invalid_display_name`, `invalid_meeting`, `invalid_token`). Field limits from the PRD (120, 80, 500, 2–40, 2–40 characters) are written once.
+- **Alternatives considered**: hand-written checks (more code to keep in step with the contract); express-validator (less typed).
+
+### R-4 Client: React Router + Vite + plain fetch
+
+- **Decision**: React 18+, React Router for the routes in `UI_CONTRACT.md`, a small typed `fetch` wrapper; no client state library, no UI kit. Styling is free (UI_CONTRACT header), so plain CSS modules.
+- **Rationale**: about 11 pages, no offline or caching needs, page load budget of 2 s on mobile (FR-071) favours a small bundle.
+- **Alternatives considered**: Next.js (server rendering not in DEC-001; DEC-001 names Vite); TanStack Query (useful, but the pages only need a load and a refresh after an action).
+
+### R-5 Tests: Vitest, Supertest, Testing Library
+
+- **Decision**: Vitest in both workspaces; Supertest for the Express app; `@testing-library/react` with jsdom for pages. Time is injected through a `clock` object so the 15-minute link, the 24-hour cut-off, the check-in window and the 48-hour reminder can be tested without waiting.
+- **Rationale**: DEC-001 names Vitest and Supertest; the fake clock is the only way to test time rules in a suite that must stay fast (constitution IV, AC-2, AC-8, AC-9, AC-16).
+
+### R-6 Session and token handling
+
+- **Decision**: session id = 32 random bytes, base64url, stored as a SHA-256 hash in `sessions`; cookie `pg_session` (HTTP-only, `SameSite=Lax`, path `/`, `Max-Age` 60 days, `Secure` only when `NODE_ENV=production`). Sign-in token = 32 random bytes, base64url, sent in the link, stored only as SHA-256 hash (DEC-006).
+- **Rationale**: DEC-003 and DEC-006 require opaque, stored, single-use values. Hashing means a leaked database does not leak usable links or session ids.
+
+## Assumptions
+
+Each assumption names the input that leaves the gap and the choice made. None of them changes a contract.
+
+- **A1 Production email delivery is not decided.** DEC-005 fixes the outbox for development and test only, and DEC-001 forbids a mail server. The plan writes every email to `outbox` through one `mailer` module and builds nothing else. How production mail is sent is **an open decision for the user** and is outside this plan. Until it is decided, production writes to the outbox too, and no email is sent.
+- **A2 A deactivated member gets no email.** The outbox types in `_contracts/api-routes.json` have no kind for deactivation. Going or waitlisted members whose seats are freed by a deactivation get the normal `promoted` email where promotion happens; the deactivated member gets nothing.
+- **A3 The host may tick attendance.** The PRD (Pages / F-6, and Scenario US6) says organizers and the host can tick. The contract's attendance auth reads "organizer, and whoever else the PRD lets tick attendance". The plan takes this as the meeting's host plus any organizer.
+- **A4 The waitlist is visible to organizers only.** Spec open question 1 is assumed as the spec states it. The waitlist is returned only by `GET /api/meetings/:id/attendees` (organizer). The host sees no waitlist; the host may tick attendance.
+- **A5 Other PRD open questions.** No "+1 guest" (PRD "Not in v1"); no same-day reminder (only the 48-hour reminder, PRD F-7); late-cancellation flags are not reset yearly (the last-10 rule applies, A6).
+- **A6 Flag definition.** "Last 10 sign-ups" = the member's 10 most recent seat rows whose meeting has started (ordered by meeting start, newest first). A member is flagged when the count of those rows that are `missed` or late-cancelled is 3 or more. A seat cancelled normally counts as neither. Derived on read; not stored.
+- **A7 Sign-in rate limit counts every request.** The 5-links-per-hour limit counts requests per email whether or not the email is invited, so the 429 reply does not reveal membership (AC-1). The count is kept in the `sign_in_requests` table.
+- **A8 Error codes the contract does not list.** `_contracts/api-routes.json` lists only the codes a client relies on. The plan adds: `unauthenticated` (401, no or expired session); `invalid_request` (400, malformed JSON or query); `organizer_only` (403) on every organizer endpoint, not only the ones that list it. These are new codes, not changes to listed ones.
+- **A9 Back-to-back meetings do not overlap.** Overlap means `a.start < b.end AND b.start < a.end` (spec edge case).
+- **A10 A waitlisted member who signs up.** If a seat is free, a waitlisted member's own sign-up takes the seat and removes them from the waitlist. If the meeting is full, `409 full`.
+- **A11 Organizer adds a waitlisted member.** The member becomes going and leaves the waitlist (subject to capacity, `409 full`).
+- **A12 Capacity raise is not limited by the cut-off.** Raising capacity promotes into the new seats at any time (spec assumption, PRD "raised at any time").
+- **A13 Late cancellation.** A cancellation is late when the caller cancels at or after `signup_closes_at` and before `starts_at`. Cancelling after start is `409 meeting_started`.
+- **A14 Freed seats after the cut-off stay empty.** Cancellation, removal and deactivation promote only while now < start − 24 h (PRD waitlist rule); after that the seat stays empty unless an organizer adds someone (`POST …/attendees`).
+- **A15 Reminder.** Sent once per going seat, 48 hours before start. The in-process check runs every minute, selects seats where `starts_at − 48 h ≤ now < starts_at` and `reminder_sent_at IS NULL`, and sets `reminder_sent_at` in the same transaction as the outbox insert.
+- **A16 Serving the built client in production.** DEC-002 covers development only. The plan has the Express process serve `client/dist` when it exists and fall back to `index.html` for non-API paths. This is needed so the app runs as one process; it does not change the API.
+- **A17 Sign-up window.** `signup_opens_at` null → open from publish time (`published_at`, stored on publish). `signup_closes_at` default = start − 24 h; it must be before `starts_at` (spec: "close after start" is invalid). Publishing does not change either value.
+- **A18 Time zone on the client has no contract field.** `CLUB_TIME_ZONE` is server configuration (DEC-007), but no endpoint in `_contracts/api-routes.json` carries it to the browser, and the contract must not change. The plan has the client read `VITE_CLUB_TIME_ZONE` from the same `.env` (Vite exposes it at build time) and default to the browser's zone. **This is a gap the user should confirm**: if members' browsers can be outside the club's zone, a contract field (for example on `GET /api/me`) would be needed, which requires a change to the contract that the user must approve.
+- **A19 Sessions.** A deactivated member's sessions are deleted on deactivation (and sign-in is refused, FR-004). A session older than 60 days is treated as absent. Sign-out deletes the row and clears the cookie.
+
+## Resolved PRD open questions (for the record)
+
+| PRD question | Resolution in this plan |
+|---|---|
+| 1. Should the host see the waitlist? | Organizers only (A4). |
+| 2. "+1 guest" later? | Not in v1; one seat per member (spec FR-020). |
+| 3. Same-day reminder? | Not in v1; 48-hour reminder only (A5, A15). |
+| 4. Late-cancellation flags reset yearly? | No reset; last-10 rule (A5, A6). |
+
+```
