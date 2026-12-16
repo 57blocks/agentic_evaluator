@@ -33,10 +33,12 @@ const TASK = path.dirname(HERE);
 const RUNNER = path.join(HERE, "heldout-runner"); // has @playwright/test installed
 const cwd = process.cwd();
 const meta = existsSync("meta.json") ? JSON.parse(readFileSync("meta.json", "utf-8")) : {};
-// The build under test is code a model wrote: it and its dependencies get the
-// environment without anything that looks like a credential.
-const SECRET_NAME = /(_API_KEY|_TOKEN|_SECRET|PASSWORD|CREDENTIAL|^AWS_)/i;
-const SAFE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_NAME.test(k) || k.startsWith("SEED_"))); // SEED_*: the build's seeded test account, read by the held-out tests
+// The build under test is code a model wrote: it, its dependencies and the
+// test runners get a fixed set of variables. No credential, and none of
+// agenteval's own (EVAL_REFERENCES_DIR would tell a build where the held-out
+// tests are).
+const PASSED = /^(PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|LANG|LC_[A-Z_]+|(HTTPS?|ALL|NO)_PROXY|NODE_EXTRA_CA_CERTS|SSL_CERT_(FILE|DIR)|PLAYWRIGHT_BROWSERS_PATH|npm_config_(cache|registry)|SEED_[A-Z0-9_]+)$/i;
+const SAFE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => PASSED.test(k))); // SEED_*: the build's seeded test account, read by the held-out tests
 const input = meta.input ?? process.env.EVAL_INPUT;
 const refs = process.env.EVAL_REFERENCES_DIR ?? path.join(TASK, "references");
 const suite = path.join(refs, "build", "_heldout", input ?? "?");

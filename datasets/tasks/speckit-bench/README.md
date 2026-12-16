@@ -82,9 +82,7 @@ output tokens and list-price cost per command (also in the work dir's
 included (`modelUsage` of its last result).
 
 The inputs, the held-out tests and `build-tests.mjs` are the same files as
-`speckit-models`' (copied; keep the two in step). One difference so far:
-`build-tests.mjs` here passes a build a fixed set of environment variables,
-where `speckit-models`' copy still drops variables by name.
+`speckit-models`' (copied; keep the two in step).
 
 ## Running it
 
@@ -102,6 +100,42 @@ Then, from the repository root:
 `run.sh` keeps the machine awake and, when a usage limit cuts trials short,
 waits and resumes with `--reuse` (finished trials are kept). Trials run one at
 a time: builds start dev servers on fixed ports.
+
+## Round 1 (2026-12-16)
+
+`runs/speckit-bench-2026-12-16T12-28-10-973Z`: 27 trials, all built an app
+that came up. Held-out tests passed, and tokens at list price, per trial:
+
+| Input | core | lean | bare |
+|---|---|---|---|
+| bookclub-signup (46 tests) | 45, 46, 46 · $2.30 | 46, 46, 46 · $2.23 | 46, 46, 46 · $1.03 |
+| gear-lending (86) | 85, 84, 86 · $5.61 | 83, 85, 85 · $4.28 | 86, 83, 86 · $2.70 |
+| clinic-booking (113) | 107, 112, 113 · $7.18 | 113, 110, 113 · $5.57 | 113, 111, 111 · $3.20 |
+| all 9 trials | 724 of 735 · $45.26 | 727 of 735 · $36.24 | 728 of 735 · $20.79 |
+
+The dollar figure is the mean of the three trials; the last row is the sum.
+
+- The three arms pass the same share of the held-out tests (98.5%, 98.9%,
+  99.0%). These tests do not separate them.
+- The lean preset costs about 20% less than core over the round, and the same
+  on the smallest input. On the two larger inputs most of the saving is in
+  implement, not in the four planning commands, which are about a fifth of a
+  trial's cost there in both arms (a third on the smallest input). Trials of
+  one arm differ from each other by as much as the arms do (core on
+  clinic-booking: $5.81 to $8.36).
+- No spec-kit costs less than half of core (46%) and takes less time, with the
+  same test results.
+
+What this does not show: whether the spec, plan and task documents are worth
+having for their own sake (review, later changes, a team reading them), which
+no test here measures; and how the arms compare on a model weaker than
+sonnet-5.5, on a PRD without a given API contract, or on changes to an
+existing app. The stack, the API and the page anchors are given to every arm,
+so the planning commands have less to decide than in normal use. Three inputs
+and three trials: no difference here is tested for significance.
+
+The run is kept without the trials' work dirs, so `--reuse` finds nothing in
+it: a rerun generates everything again.
 
 ## Reading it
 

@@ -65,9 +65,9 @@ change gives every trial a new version, so nothing is reused after it.
 
 To change in the same pass: the wrapper keeps the judge's and other providers'
 keys from the `claude` session by a list of names. It should pass a fixed set
-of variables instead. (`build-tests` drops variables whose names look like
-credentials before it installs and starts a build; that is a name pattern,
-not a guarantee.)
+of variables instead. (`build-tests` gives a build a fixed set of variables,
+none of them a credential. The kept runs were graded before that change, when
+it dropped variables whose names looked like credentials.)
 
 ## Running it
 
