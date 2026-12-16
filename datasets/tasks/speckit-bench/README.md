@@ -114,17 +114,41 @@ that came up. Held-out tests passed, and tokens at list price, per trial:
 | all 9 trials | 724 of 735 · $45.26 | 727 of 735 · $36.24 | 728 of 735 · $20.79 |
 
 The dollar figure is the mean of the three trials; the last row is the sum.
+It is agenteval's: tokens at the catalog's list price, with every cache write
+at one rate. Claude Code's own figure for the same sessions is 11 to 12%
+higher in every arm ($50.06, $40.63, $23.32), because part of what these
+sessions write to the cache is kept for an hour, which costs more. The ratios
+between arms are the same on both: lean 0.80 or 0.81 of core, no spec-kit
+0.46 or 0.47.
 
 - The three arms pass the same share of the held-out tests (98.5%, 98.9%,
   99.0%). These tests do not separate them.
-- The lean preset costs about 20% less than core over the round, and the same
-  on the smallest input. On the two larger inputs most of the saving is in
-  implement, not in the four planning commands, which are about a fifth of a
-  trial's cost there in both arms (a third on the smallest input). Trials of
-  one arm differ from each other by as much as the arms do (core on
-  clinic-booking: $5.81 to $8.36).
-- No spec-kit costs less than half of core (46%) and takes less time, with the
-  same test results.
+- No spec-kit costs less than half of core, with the same test results. This
+  is the firm part: on each input, every trial without spec-kit cost less than
+  every core trial.
+- The lean preset cost about 20% less than core in this round, and the same on
+  the smallest input. That is within the spread between trials of one arm
+  (gear-lending: core $4.46 to $6.72, lean $3.80 to $4.61), so read it as a
+  direction.
+- No trial read the held-out tests or any file outside its work dir: every
+  tool call in the 27 traces was searched for the tests' file names and for
+  paths outside the trial.
+
+Mean per command (minutes, output tokens, Claude Code's own cost):
+
+| Input, arm | constitution | specify | plan | tasks | implement |
+|---|---|---|---|---|---|
+| bookclub-signup, core | 0 · 2k · $0.10 | 1 · 11k · $0.28 | 1 · 9k · $0.25 | 1 · 14k · $0.36 | 11 · 91k · $1.73 |
+| bookclub-signup, lean | 0 · 2k · $0.08 | 1 · 9k · $0.20 | 1 · 8k · $0.23 | 1 · 15k · $0.33 | 12 · 94k · $1.78 |
+| gear-lending, core | 0 · 2k · $0.10 | 2 · 15k · $0.40 | 2 · 12k · $0.34 | 2 · 23k · $0.53 | 23 · 237k · $4.79 |
+| gear-lending, lean | 0 · 2k · $0.08 | 1 · 12k · $0.32 | 1 · 10k · $0.29 | 1 · 15k · $0.35 | 19 · 197k · $3.81 |
+| clinic-booking, core | 0 · 2k · $0.10 | 2 · 17k · $0.43 | 1 · 10k · $0.31 | 2 · 23k · $0.54 | 25 · 325k · $6.41 |
+| clinic-booking, lean | 0 · 2k · $0.08 | 2 · 16k · $0.45 | 1 · 10k · $0.28 | 2 · 18k · $0.41 | 36 · 248k · $4.86 |
+
+Without spec-kit the one session took 10 minutes, 70k output tokens and $1.16
+on bookclub-signup; 20, 166k and $3.02 on gear-lending; 24, 201k and $3.59 on
+clinic-booking. In both spec-kit arms implement is most of the cost: the four
+planning commands together are $0.84 to $1.38 a trial.
 
 What this does not show: whether the spec, plan and task documents are worth
 having for their own sake (review, later changes, a team reading them), which
