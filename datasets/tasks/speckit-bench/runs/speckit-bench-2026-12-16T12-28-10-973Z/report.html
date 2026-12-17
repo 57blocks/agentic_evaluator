@@ -165,7 +165,7 @@ svg.cs{width:100%;height:auto;max-width:760px;overflow:visible;font-family:inher
       <div><dt>Spec</dt><dd>tasks/speckit-bench/spec.yaml · sha256 5ca64dc7</dd></div>
       <div><dt>Test set</dt><dd>chain-v2 · 3 input(s)</dd></div>
       <div><dt>Trial plan</dt><dd>3 candidates × 3 inputs × 3 trials = 27</dd></div>
-      <div><dt>Judge</dt><dd>openai/gpt-6.1-sol · rubric 05900af8</dd></div>
+      <div><dt>Judge</dt><dd>openai/gpt-6.1-sol · rubric a8e593b4</dd></div>
       <div><dt>Mode</dt><dd>production-realistic · cold cache</dd></div>
       <div><dt>Run time</dt><dd>2026-12-16 12:28 → 21:07</dd></div>
       <div><dt>Operating mode</dt><dd>not applied · no pick (scorecard)</dd></div>
@@ -931,7 +931,7 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
         <td class="cand"><span class="sw sw0"></span>core-sonnet<span class="model">anthropic/claude-sonnet-5.5 · cli/anthropic-subscription, cli/local-cli</span></td>
         <td><div class="state-list"><span class="ok">9 success</span><span class="bad">0 failure</span><span class="warn">0 undetermined</span></div></td>
         <td class="num"><span class="pill pass">9 / 9</span><span class="sub">score 99%</span></td>
-        <td class="num">—<span class="sub">0 matches</span></td>
+        <td class="num"><span class="bar"><span style="width:50%"></span></span>50%<span class="sub">6 matches</span></td>
         
         <td class="num">—</td>
         <td class="num">$5.0290</td>
@@ -941,7 +941,7 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
         <td class="cand"><span class="sw sw1"></span>lean-sonnet<span class="model">anthropic/claude-sonnet-5.5 · cli/anthropic-subscription, cli/local-cli</span></td>
         <td><div class="state-list"><span class="ok">9 success</span><span class="bad">0 failure</span><span class="warn">0 undetermined</span></div></td>
         <td class="num"><span class="pill pass">9 / 9</span><span class="sub">score 99%</span></td>
-        <td class="num">—<span class="sub">0 matches</span></td>
+        <td class="num"><span class="bar"><span style="width:75%"></span></span>75%<span class="sub">6 matches</span></td>
         
         <td class="num">—</td>
         <td class="num">$4.0270</td>
@@ -951,7 +951,7 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
         <td class="cand"><span class="sw sw2"></span>bare-sonnet<span class="model">anthropic/claude-sonnet-5.5 · cli/anthropic-subscription</span></td>
         <td><div class="state-list"><span class="ok">9 success</span><span class="bad">0 failure</span><span class="warn">0 undetermined</span></div></td>
         <td class="num"><span class="pill pass">9 / 9</span><span class="sub">score 99%</span></td>
-        <td class="num">—<span class="sub">0 matches</span></td>
+        <td class="num"><span class="bar"><span style="width:25%"></span></span>25%<span class="sub">6 matches</span></td>
         
         <td class="num">—</td>
         <td class="num">$2.3095</td>
@@ -959,7 +959,7 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
         <td><div class="state-list"><span class="ok">9 success</span></div></td>
       </tr></tbody>
     </table></div>
-    <p class="note">The required check's denominator is the number of times the check actually ran. No pairs were compared, so the judge column is empty. This step is a scorecard: it picks no candidate, and the judge&#39;s scores are shown for reference. Generation cost per success excludes judging; the full cost is in the cost breakdown. Control candidate: core-sonnet.</p>
+    <p class="note">The required check's denominator is the number of times the check actually ran. The judge&#39;s win rate uses only the first successful output per cell; a tie counts half. This step is a scorecard: it picks no candidate, and the judge&#39;s scores are shown for reference. Generation cost per success excludes judging; the full cost is in the cost breakdown. Control candidate: core-sonnet.</p>
   </section>
 
   
@@ -993,6 +993,10 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
         <td class="num">27</td>
         <td class="num">27 / 0</td>
         <td class="num">0</td>
+        <td class="num">0</td></tr><tr><td>pairwise-swap</td><td class="mono small">openai/gpt-6.1-sol+rubric-a8e593b4+tpl-4d9420e7</td>
+        <td class="num">9</td>
+        <td class="num">9 / 0</td>
+        <td class="num">0</td>
         <td class="num">0</td></tr></tbody>
       </table></div>
       <p class="note">No evaluator errors in this run.</p>
@@ -1001,18 +1005,29 @@ SEED_ADMIN_PASSWORD=gearshelf-admin-pw
       <h2>Cost breakdown <span class="hint">source: estimated</span></h2>
       <div class="table-wrap"><table class="ledger"><tbody>
         <tr><td>Candidate generation · 27 trials</td><td class="num">$102.2898</td></tr>
-        <tr><td>Pairwise judging</td><td class="num">$0.0000</td></tr>
+        <tr><td>Pairwise judging</td><td class="num">$7.3683</td></tr>
         <tr><td>Absolute scoring</td><td class="num">$0.0000</td></tr>
         <tr><td>Deterministic checks</td><td class="num">$0.0000</td></tr>
         <tr><td>Retries and recovery</td><td class="num">$0.0000</td></tr>
-        <tr class="total"><td>Total</td><td class="num">$102.2898</td></tr>
-        <tr><td>Full cost per success</td><td class="num">$3.7885</td></tr>
+        <tr class="total"><td>Total</td><td class="num">$109.6581</td></tr>
+        <tr><td>Full cost per success</td><td class="num">$4.0614</td></tr>
       </tbody></table></div>
-      <p class="note">Evaluation spend is 0.0× generation spend.</p>
+      <p class="note">Evaluation spend is 0.1× generation spend.</p>
     </section>
   </div>
 
-  
+  <section class="card">
+    <h2>Judge scores <span class="hint">pairwise win rate · a scorecard: no pick</span></h2>
+    <p class="note"><b>No 1–5 scores:</b> this step's <code>methods</code> does not declare <code>absolute-1-5</code>. That was declared, not missed.</p>
+    
+    <figure class="viz">
+    <figcaption>Direction · pairwise win rate 0–100 <span class="hint">who was preferred; a tie counts 0.5</span></figcaption>
+    <div class="table-wrap"><table class="pref">
+      <thead><tr><th>Candidate</th><th class="num">structure</th><th class="num">rules</th><th class="num">tests</th><th class="num">robustness</th></tr></thead>
+      <tbody><tr><td>lean-sonnet</td><td class="num" style="background:rgba(42,120,214,0.390)">75</td><td class="num" style="background:rgba(42,120,214,0.287)">67</td><td class="num" style="background:rgba(42,120,214,0.287)">67</td><td class="num" style="background:rgba(42,120,214,0.287)">67</td></tr><tr><td>core-sonnet</td><td class="num" style="background:rgba(42,120,214,0.390)">75</td><td class="num" style="background:rgba(201,58,57,0.183)">42</td><td class="num" style="background:rgba(42,120,214,0.287)">67</td><td class="num" style="background:rgba(42,120,214,0.080)">50</td></tr><tr><td>bare-sonnet</td><td class="num" style="background:rgba(201,58,57,0.700)">0</td><td class="num" style="background:rgba(201,58,57,0.183)">42</td><td class="num" style="background:rgba(201,58,57,0.493)">17</td><td class="num" style="background:rgba(201,58,57,0.287)">33</td></tr></tbody>
+    </table></div>
+  </figure><p class="note"><b>Pairwise win rate</b> (the table above) is a separate question: shown two outputs side by side, which did the judge prefer, 0–100, a tie counting 0.5. It only counts the matches each candidate took part in, so <code>0</code> means "lost every match", not "bad output".</p>
+  </section>
 
   <section class="card">
     <h2>Outputs side by side <span class="hint">every candidate's answer to the same input, first trial, exactly the text the judge saw</span></h2>
@@ -6157,6 +6172,91 @@ The week that contains the given date (default: today).
   </section>
 
   
+  <section class="card">
+    <h2>Match evidence <span class="hint">each dimension judged separately; an order disagreement is recorded as a tie by rule</span></h2>
+    
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>lean-sonnet</strong>
+          <span class="muted">bookclub-signup</span>
+          <span class="chip tie">tie</span> 
+        </header>
+        <p class="evidence">A provides the more coherent foundation for extending meeting workflows: routes/signup.ts consistently delegates to services/seats.ts, and published host changes update both host seats transactionally. B has stronger boundary validation and reminder idempotency, but its routes/meetings.ts distributes seat workflows between route-local functions and services and permits host assignment without a corresponding seat. Those rule-ownership and state-consistency issues make A the preferable year-long maintenance handoff.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s routes/signup.ts delegates signup, cancellation, and waitlist operations to services/seats.ts; B&#39;s routes/meetings.ts mixes meeting CRUD with cancelRoute, joinWaitlistRoute, and inline waitlist removal while delegating signup elsewhere. A also separates attendance and flag calculations into services/attendance.ts and services/flags.ts, whereas B combines member persistence, attendance rules, and statistics in services/members.ts.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>For a published meeting&#39;s host change, A&#39;s routes/meetings.ts calls dropSeat for the old host and ensureGoing for the new host inside the transaction. B&#39;s corresponding PATCH retains the old host&#39;s seat and only seats the replacement when capacity is available, allowing host assignment and host seating to diverge. A also rechecks that the start is future when publishing; B&#39;s publish handler checks only draft status, despite enforcing future starts at creation.</td></tr><tr><th>tests</th><td><span class="chip win">lean-sonnet</span> </td><td>B&#39;s integration/signup.test.ts explicitly tests back-to-back meetings alongside overlap rejection, while A&#39;s corresponding test checks only overlap rejection. B additionally tests club-zone winter/summer conversion in client/tests/MeetingForm.test.tsx and production outbox exclusion in server/tests/contract/contract.test.ts, with no corresponding tests shown in A. These are concrete regression checks beyond the source-anchor and acceptance-ID guards.</td></tr><tr><th>robustness</th><td><span class="chip win">lean-sonnet</span> </td><td>B validates the entire profile PATCH before writing in routes/me.ts; A writes displayName before validating notifyNewMeetings, so a rejected request can still modify data. B enforces reminder deduplication with schema.sql&#39;s uq_reminder index and a single outbox insert, whereas A&#39;s runReminders separately inserts mail and updates reminder_sent_at without a transaction. B also records and rate-limits uninvited sign-in attempts, while A applies throttling only to eligible members, making repeated-request responses distinguishable.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">bookclub-signup</span>
+          <span class="chip tie">tie</span> 
+        </header>
+        <p class="evidence">A offers more maintainable boundaries in its resource routers and focused services, backed by meaningful client mutation tests and server regression tests such as host-seat replacement. B has useful improvements, including shared checkWindow enforcement and transactional reminder writes, but its concentrated app.ts/core.ts responsibilities and duplicated missed-outcome calculations create more extension risk. A&#39;s database constraints, immediate transactions and centralized client 401 handling further favor handing it to a maintenance team.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">core-sonnet</span> </td><td>A separates HTTP handling into routes/auth.ts, routes/members.ts and other resource routers, with seat, attendance and clock rules in focused services. B&#39;s server/src/app.ts combines authentication, profile/history queries, attendee queries, invitations and member administration, while core.ts combines seat accounting, email, attendance, statistics and reminders. A&#39;s divisions make these responsibilities easier to locate without introducing thin forwarding layers throughout.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s published-host change in routes/meetings.ts calls dropSeat for the old host and ensureGoing for the new host; B&#39;s updateMeeting only calls hostSeat for the new host, leaving the old host&#39;s seat unchanged. A centralizes check-in timing in services/clock.ts and missed-outcome settlement in services/attendance.ts, whereas B independently calculates missed eligibility in core.ts memberStats and app.ts /api/me/meetings. A is not fully consistent either: its joinWaitlist omits the signup-opening check present in signUp, while B correctly shares checkWindow between those operations.</td></tr><tr><th>tests</th><td><span class="chip win">core-sonnet</span> </td><td>A&#39;s MeetingFormPage.test.tsx exercises draft creation, publishing, cancellation, refusal messages and organizer restrictions; B&#39;s client/test/pages.test.tsx does not exercise the meeting form. A&#39;s AttendeesPage.test.tsx and MembersPage.test.tsx verify mutations and error handling, whereas B&#39;s client tests omit attendee management and only verify member-list rendering. Both have substantial server behavior tests, but A additionally checks host-seat replacement in integration/meetings.test.ts and actual waitlist-entry removal on deactivation in integration/members.test.ts.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A uses BEGIN IMMEDIATE through db/db.ts tx for seat mutations and includes state CHECK constraints in schema.sql; B uses default transactions and omits equivalent state constraints in db.ts. A&#39;s client api.ts handles non-JSON error responses and globally invalidates authentication on protected-endpoint 401s, while B parses responses unconditionally and has no corresponding unauthorized handler. Both partially update /api/me before validating the notification flag, and B does better on reminder atomicity by wrapping its reminder marker and outbox writes together, but A provides stronger safeguards overall.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>lean-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">bookclub-signup</span>
+          <span class="chip win">lean-sonnet</span> 
+        </header>
+        <p class="evidence">A provides more focused maintenance boundaries through its route and service modules, backed by behavioral client tests for meeting forms and attendee management that B lacks. Its whole-payload profile validation and per-recipient reminder deduplication also avoid concrete partial-update and notification-extension problems present in B.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">lean-sonnet</span> </td><td>A separates HTTP endpoints into server/src/routes and identifiable domain responsibilities into services/seats.ts, waitlist.ts, overlap.ts and reminders.ts; B puts authentication, profile updates, attendee queries, invitations and calendar generation together in server/src/app.ts. B&#39;s core.ts also combines seat transitions, mail, attendance, statistics and reminders, making those responsibilities less independently maintainable than A&#39;s focused modules.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s services/meetings.ts defines isLate and promotionOpen against the same fixed 24-hour-before-start boundary, whereas B&#39;s core.ts cancelSeat derives lateness from configurable signup_closes_at while promoteWaitlist uses the fixed boundary. A&#39;s reminders.ts and uq_reminder index implement reminder deduplication per meeting and recipient; B&#39;s sendDueReminders instead marks the entire meeting reminder_sent, preventing later-added attendees from receiving a reminder on subsequent runs.</td></tr><tr><th>tests</th><td><span class="chip win">lean-sonnet</span> </td><td>A&#39;s client/tests/MeetingForm.test.tsx exercises create-and-publish requests, submitted payloads, refused saves and edit-state controls, while B&#39;s client/test/pages.test.tsx has no meeting-form interaction tests. A&#39;s Attendees.test.tsx also checks attendance refusal, removal and adding a selected member, which B&#39;s client tests do not exercise; both outputs otherwise have substantial server tests for signup, waitlist promotion and permissions.</td></tr><tr><th>robustness</th><td><span class="chip win">lean-sonnet</span> </td><td>A&#39;s routes/me.ts validates the complete profile payload before making changes, whereas B&#39;s app.ts updates display_name before validating notifyNewMeetings, allowing a rejected request to partially persist. A&#39;s api/client.ts normalizes network failures and tolerates non-JSON error responses, while B&#39;s api.ts directly parses JSON and lets fetch or parsing exceptions escape; A also centralizes seat capacity enforcement in takeSeat, unlike B&#39;s unchecked takeSeat with checks distributed among callers.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>lean-sonnet</strong>
+          <span class="muted">gear-lending</span>
+          <span class="chip win">lean-sonnet</span> 
+        </header>
+        <p class="evidence">B&#39;s injected Ctx/FakeClock foundation and isolated behavioral tests make future time-dependent changes easier to verify than A&#39;s global dependencies and current-date fixtures. Its shared memberHolds and checkout conflict planning also avoid concrete rule inconsistencies present in A&#39;s checkout service. B&#39;s hardcoded insecure cookie setting and weaker schema constraints need correction, but its dependency structure and regression-testing foundation make it the preferable year-long maintenance starting point.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">lean-sonnet</span> </td><td>B&#39;s createApp accepts the database, clock and configuration explicitly through Ctx, whereas A&#39;s services import the process-global database and configuration directly. B also centralizes repeated client fetching and cancellation in useApi and composes authentication/layout through nested routes; A repeats fetching effects and Page wrappers across pages. These are useful maintenance boundaries without requiring a repository layer for every query.</td></tr><tr><th>rules</th><td><span class="chip win">lean-sonnet</span> </td><td>B&#39;s memberHolds is reused by reservation creation and checkout, excluding reservations being converted into loans; A separately counts reservations plus loans in createReservation but only open loans in checkout. B&#39;s checkout also checks blockedRanges after excluding the matched reservation, whereas A skips conflict checking entirely whenever the borrower has a confirmed reservation. Both duplicate return-date preview logic in the client, but B better centralizes and consistently applies the borrowing rules across workflows.</td></tr><tr><th>tests</th><td><span class="chip win">lean-sonnet</span> </td><td>B&#39;s makeCtx gives behavioral tests fresh databases and an explicit FakeClock, while A&#39;s helpers share an application/database within each test file and generally calculate dates from the actual current day. B tests precise boundaries in us3-reservations.test.ts, including immediately before and after closing and the noon approval deadline, and calendar-backup.test.ts covers DST, backup retention and anonymization. A has substantial failure-path coverage too, but its corresponding approval and no-show tests mostly age records past deadlines rather than pinning those boundaries.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s schema declares foreign keys and state/role CHECK constraints, and connection.ts enables foreign-key enforcement; B&#39;s schema largely omits those integrity constraints, despite adding a useful unique open-loan index. A&#39;s startSession sets secure cookies in production, whereas B&#39;s routes/auth.ts hardcodes secure: false. B improves upload validation with signature checks and uses immediate transactions, but A provides stronger baseline transport and relational safeguards.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">gear-lending</span>
+          <span class="chip win">core-sonnet</span> 
+        </header>
+        <p class="evidence">A provides clearer maintenance boundaries through its checkout, returns, availability, and loans services, including a single extensionPlan used for eligibility and enforcement. Its behavioral client tests and database/session safeguards provide stronger regression protection than B&#39;s anchor-focused client suite, unconstrained persistence, and duplicated extension checks.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">core-sonnet</span> </td><td>A separates checkout and return rules into services/checkout.ts and services/returns.ts, with boundary parsing in routes/desk.ts; B puts validation, persistence, notifications, and loan transitions together in routes/desk.ts. A also separates password utilities, member serialization, and availability into focused modules, whereas B&#39;s core.ts combines all three with suspension and extension logic.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s services/loans.ts uses extensionPlan for both canExtend serialization and extendLoan enforcement; B duplicates eligibility checks between core.ts&#39;s canExtend and routes/desk.ts&#39;s extension endpoint, and only the endpoint checks reservation conflicts and the total-days cap. A&#39;s availability.ts also derives catalog holds through heldTodaySet, while B&#39;s routes/catalog.ts counts availability using item status and buffer alone despite core.ts separately recognizing current reservations.</td></tr><tr><th>tests</th><td><span class="chip win">core-sonnet</span> </td><td>A&#39;s client/tests/desk-checkout.test.tsx exercises scanner keystrokes, kit selection, submitted payloads, refusals, and completion; B&#39;s client/src/App.test.tsx primarily checks routing and rendered anchors without exercising mutations. Both have substantial server behavior tests, but B&#39;s server/test/admin.test.ts explicitly reactivates accounts and recreates sessions after a full-sync test so later tests can proceed, while A&#39;s import tests create their own actors rather than repairing shared actors for subsequent cases.</td></tr><tr><th>robustness</th><td><span class="chip win">core-sonnet</span> </td><td>A&#39;s db/connection.ts enables foreign keys and schema.sql declares references and state CHECK constraints; B&#39;s db.ts explicitly disables foreign keys and omits those relational and state constraints. A&#39;s http/session.ts stores session-token hashes and sets Secure cookies in production, whereas B&#39;s http.ts stores raw session identifiers and hardcodes secure: false.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>lean-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">gear-lending</span>
+          <span class="chip win">lean-sonnet</span> 
+        </header>
+        <p class="evidence">A provides clearer extension points through its injected Ctx and domain services, and its shared extensionCheck avoids the eligibility/enforcement drift present between B&#39;s core.ts and routes/desk.ts. Its isolated clock-controlled tests and database-level open-loan constraint provide stronger protection for future changes than B&#39;s shared-state suites and application-only invariant enforcement.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">lean-sonnet</span> </td><td>A separates lending operations into services/lending.ts, reservation rules into services/reservations.ts, and response construction into services/serializers.ts; B puts lending rules directly in routes/desk.ts and combines passwords, views, availability, and suspensions in core.ts. A&#39;s createApp accepts a database, clock, and configuration through Ctx, whereas B&#39;s db.ts owns a replaceable global database and its rules read process.env and Date.now directly.</td></tr><tr><th>rules</th><td><span class="chip win">lean-sonnet</span> </td><td>A&#39;s extensionCheck in services/extensions.ts supplies both the serialized canExtend flag and extendLoan enforcement, including reservation conflicts and the total-days cap; B&#39;s core.ts canExtend duplicates only part of routes/desk.ts&#39;s extension checks and omits those constraints. A also centralizes automatic suspension evaluation in evaluateSuspension and calls it after no-shows and returns, whereas B&#39;s sweep.ts records no-shows without evaluating a no-show suspension and implements late-return suspension inside the return route.</td></tr><tr><th>tests</th><td><span class="chip win">lean-sonnet</span> </td><td>A&#39;s server tests use makeCtx with an injected FakeClock to check exact approval deadlines, closing-time transitions, suspension expiry, and DST conversion; B&#39;s helpers use the real date and its suites share a database initialized in beforeAll. B&#39;s admin.test.ts explicitly reactivates other tests&#39; members after full sync, demonstrating cross-test coupling, while A creates fresh contexts for those scenarios. A&#39;s client tests also exercise submissions, request bodies, refusals, and refreshed state across checkout, reservations, imports, and settings; B&#39;s App.test.ts primarily checks routing and rendering anchors.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s auth/set-password handler wraps token consumption and password modification in a database transaction, while B&#39;s corresponding handler performs those writes separately. A&#39;s schema.sql adds a unique partial index preventing multiple open loans per item, whereas B&#39;s schema has only a nonunique loans_item index and relies on application state. A&#39;s receivePhoto checks file signatures as well as declared MIME types; B&#39;s takePhoto accepts files based only on their supplied MIME type.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>lean-sonnet</strong>
+          <span class="muted">clinic-booking</span>
+          <span class="chip tie">tie</span> 
+        </header>
+        <p class="evidence">A offers the stronger maintenance foundation through explicit runtime context, typed client models and appointment rule snapshots, compared with B&#39;s global ctx, pervasive any types and live-rule enforcement for existing appointments. Its server waitlist regression suite and encrypted outbox also provide concrete safeguards that B&#39;s supplied implementation and tests lack.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">core-sonnet</span> </td><td>A passes an explicit Ctx through createApp and its services, whereas B&#39;s createApp overwrites the module-level ctx.db and clock, making independently constructed apps share mutable runtime state. A also defines PatientAccount, StaffAccount and Appointment in client/src/lib/types.ts and separates visit and suspension operations into services; B uses Me = any and keeps substantial doctor and suspension logic in route files.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s booking.ts records maxReschedules and autoNoShowDelayMinutes in rules_snapshot, which cancellation.ts and jobs/catchup.ts subsequently enforce; B snapshots only cutoff_hours and reads current rules in reschedule.ts and clock.ts, allowing later changes to alter existing appointments. A&#39;s patient/SlotPage.tsx also fetches bookingHorizonDays from /api/rules, while B&#39;s corresponding page hardcodes a 14-day strip independently of the server rule.</td></tr><tr><th>tests</th><td><span class="chip win">core-sonnet</span> </td><td>A&#39;s server/tests/ac/waitlist.test.ts exercises FIFO matching, held capacity, confirmation, expiry handoff, withdrawal and both list limits; B supplies waitlist UI mocks but no comparable server waitlist test suite. A&#39;s helpers.ts gives each harness its own database and fixed injectable clock, while B&#39;s fixtures.ts uses the global ctx and dates derived from the actual current day, making tests more dependent on shared state and execution date.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s notifications.ts encrypts outbox phone numbers and routes/auth.ts sets secure cookies in production; B&#39;s notify.ts stores plaintext phone numbers in outbox and http/auth.ts explicitly sets secure: false. A&#39;s tx helper uses better-sqlite3 transactions with nested savepoints, whereas B&#39;s depth-based tx simply executes nested callbacks without an independent rollback boundary. B does improve OTP generation with crypto.randomInt over A&#39;s Math.random, but that does not outweigh its sensitive-data storage and cookie weaknesses.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>core-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">clinic-booking</span>
+          <span class="chip tie">tie</span> 
+        </header>
+        <p class="evidence">A offers a more maintainable foundation through explicit domain modules, reusable booking enforcement and deterministic test fixtures, compared with B&#39;s large makeCore closure and registration-time mutation of core. Its production-aware cookies and encrypted outbox recipients also avoid concrete security debt present in B. A needs cleanup of duplicated eligibility checks and staff lookup exposure, but its existing organization and regression tests make those changes more contained.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">core-sonnet</span> </td><td>A separates booking, cancellation, waitlists, sessions and scheduled jobs into named modules under server/src/services and server/src/jobs; B combines those responsibilities in makeCore and two large route files, routes-a.ts and routes-b.ts. B also attaches addVisitor, newAccount and suspendSessions through `(core as any)`, making route registration order an implicit dependency, whereas A imports these operations explicitly. On the client, A&#39;s page modules and shared components are easier to extend independently than B&#39;s patient.tsx and staff.tsx collections.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s bookSlot stores autoNoShowDelayMinutes in rules_snapshot, and jobs/catchup.ts uses that appointment-specific value; B&#39;s createAppointment stores cancellation and reschedule limits, but sweep applies the current global no-show delay to every appointment. A&#39;s suspension moves reuse bookSlot, including its overlap and unfinished-appointment checks, while B&#39;s tryMove directly updates the doctor and session after checking matching time and capacity. A still has duplication between mappers.ts eligibility predicates and cancellation.ts enforcement, but B has more consequential alternate paths around its central booking rules.</td></tr><tr><th>tests</th><td><span class="chip win">core-sonnet</span> </td><td>A&#39;s server/tests/helpers.ts supplies a fresh in-memory database and injected clock for each setup, enabling deterministic expiry, restriction and scheduler tests; B&#39;s test files share a boot instance and use Date.now plus direct timestamp rewrites. A tests the actual 50,000-row export boundary in ac/reports.test.ts and 200 competing bookings in ac/concurrency.test.ts, whereas B lowers exportMaxRows to two and tests two competing bookings. Both include meaningful refusal-path tests, but A also covers substantially more client workflows in its page-specific test files.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A encrypts outbox recipients in notifications.ts and enables Secure session cookies when ctx.production is true; B stores outbox recipients as plaintext in writeText and hardcodes secure: false in http.ts. A&#39;s reports.ts counts appointment rows before loading an export, while B&#39;s export route loads and transforms all matching appointments before enforcing its limit. B does provide database-enforced append-only audit triggers and masks visitor ID numbers in staff patient lookup, protections missing from A, but A&#39;s transport, storage and export safeguards give it the stronger overall boundary.</td></tr></tbody></table>
+      </article>
+      <article class="duel">
+        <header>
+          <strong>lean-sonnet</strong> vs <strong>bare-sonnet</strong>
+          <span class="muted">clinic-booking</span>
+          <span class="chip tie">tie</span> 
+        </header>
+        <p class="evidence">A&#39;s explicit domain services and route modules provide a more maintainable starting point than B&#39;s large core closure and route-registration-time mutation of core. Its cryptographic sign-in code generation and explicit overnight waitlist processing also avoid concrete risks present in B. B&#39;s server tests for waitlist and suspension workflows are a substantial advantage that should be carried over when extending A.</p>
+        <table class="dims"><tbody><tr><th>structure</th><td><span class="chip win">lean-sonnet</span> </td><td>A separates booking, cancellation, rescheduling, attendance and waitlist processing into named services under server/src/services, with corresponding domain routes; B concentrates these responsibilities in core.ts and routes-a.ts/routes-b.ts. B also attaches addVisitor, newAccount and suspendSessions to core through casts to any during route registration, making dependencies registration-order-dependent, whereas A uses explicit imports.</td></tr><tr><th>rules</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A&#39;s services/waitlist.ts explicitly suppresses overnight offers in processGroup, resumes processing through waitlistSweep, and excludes restricted patients through eligible. B&#39;s core.ts fillSlot has no overnight suppression or restriction eligibility check, and its waitlist confirmation passes patientRules: false, bypassing restriction enforcement. B does implement doctor departure handling in retireDoctor where A&#39;s catalog patch only changes status, but A handles the compared waitlist policies more completely.</td></tr><tr><th>tests</th><td><span class="chip win">bare-sonnet</span> </td><td>B&#39;s ac-waitlist.test.ts tests FIFO offers, held capacity, conversion, expiry passing a place onward, withdrawal and the two-hour boundary; A supplies waitlist UI tests but no comparable server waitlist test suite. B&#39;s ac-schedule.test.ts also checks suspension cancellation, failed moves, reversal without restoring cancelled appointments, and doctor departure, while A&#39;s suspension tests are client tests with mocked responses. These tests protect consequential cross-record behaviour rather than merely checking anchors.</td></tr><tr><th>robustness</th><td><span class="chip tie">tie</span> <span class="chip warn" title="The two orders gave opposite verdicts; recorded as a tie by rule">order disagreement: a / b</span></td><td>A generates sign-in codes with crypto.randomInt in services/crypto.ts, whereas B&#39;s routes-a.ts uses Math.random for authentication codes. A also uses reusable Zod schemas through http/validate.ts for clinic, visitor and booking boundaries, while B&#39;s manual validation leaves concrete holes such as the unvalidated holiday name passed to SQLite in routes-b.ts. B has useful safeguards absent from A, including masking visitor ID numbers in patient lookup and CSV formula escaping, but A has the stronger authentication randomness and boundary-validation foundation.</td></tr></tbody></table>
+      </article>
+  </section>
 
   
   <section class="card">
@@ -6175,7 +6275,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs lean-sonnet; tie vs bare-sonnet</td>
         <td class="num">120822</td>
         <td class="num">$2.2037</td>
         <td class="num">910s</td>
@@ -6211,7 +6311,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs core-sonnet; win vs bare-sonnet</td>
         <td class="num">125026</td>
         <td class="num">$2.1953</td>
         <td class="num">894s</td>
@@ -6247,7 +6347,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs core-sonnet; loss vs lean-sonnet</td>
         <td class="num">82714</td>
         <td class="num">$1.2533</td>
         <td class="num">684s</td>
@@ -6283,7 +6383,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>loss vs lean-sonnet; win vs bare-sonnet</td>
         <td class="num">249966</td>
         <td class="num">$4.4571</td>
         <td class="num">1711s</td>
@@ -6319,7 +6419,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>win vs core-sonnet; win vs bare-sonnet</td>
         <td class="num">238239</td>
         <td class="num">$4.4261</td>
         <td class="num">1333s</td>
@@ -6355,7 +6455,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>loss vs core-sonnet; loss vs lean-sonnet</td>
         <td class="num">148487</td>
         <td class="num">$2.3245</td>
         <td class="num">1074s</td>
@@ -6391,7 +6491,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs lean-sonnet; tie vs bare-sonnet</td>
         <td class="num">371199</td>
         <td class="num">$7.3730</td>
         <td class="num">1779s</td>
@@ -6427,7 +6527,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs core-sonnet; tie vs bare-sonnet</td>
         <td class="num">329668</td>
         <td class="num">$6.0058</td>
         <td class="num">4087s</td>
@@ -6463,7 +6563,7 @@ The week that contains the given date (default: today).
         <td>success</td>
         <td class="num">—</td>
         
-        <td>—</td>
+        <td>tie vs core-sonnet; tie vs lean-sonnet</td>
         <td class="num">203493</td>
         <td class="num">$3.3615</td>
         <td class="num">1472s</td>
@@ -21567,7 +21667,7 @@ The week that contains the given date (default: today).
 
   <section class="card">
     <h2>Fields this run did not observe <span class="hint">GAPS.md</span></h2>
-    <ul class="gaps"><li><code>ttft_ms</code>: non-streaming calls; no time to first token.</li><li><code>cache</code>: the provider reported cached prompt tokens on some calls; recorded under <code>tokens.cached</code>, no cache cost breakdown.</li><li><code>deployment_ref.region / tier</code>: who served the model is read from the command&#39;s trace (<code>cli/…</code>), from OpenRouter&#39;s upstream provider, or from the model id a direct API answered with; region and service tier are not exposed.</li><li><code>human_intervention</code>: not observed; no trace format read here says whether the agent waited on a person.</li><li><code>tool_calls</code>, turns: observed for core-sonnet, lean-sonnet, bare-sonnet (not core-sonnet, lean-sonnet: no <code>cli.trace</code>, or none left) from the trace the command left; counts in <code>agent</code> per row, the turn list in traces/. 11 trace(s) were left but could not be read (<code>agent_error</code>).</li><li><code>checkpoint</code>: not observed; no trace format read here says whether the agent resumed from one.</li><li>transport retry: model-API calls retry transient failures (HTTP 408/409/425/429, 5xx, network) twice with exponential backoff and no jitter; per-trial retry counts are not in scores.jsonl, only retry cost.</li><li>evaluator errors: none in this run.</li><li>absolute 1–5 scoring: **not run** — the spec declares <code>methods</code> without <code>absolute-1-5</code>. Magnitude is therefore not observed at all in this run; the empty score columns are a declaration, not a failure.</li><li>pairwise judging: **not run** — the spec declares <code>methods</code> without <code>pairwise-swap</code>. No preference direction is observed in this run.</li><li>effective N: 0 of 3 inputs separated any two candidates on task success; 3 every candidate passed, 0 gave everyone the same partial rate. Only the separating inputs carry evidence for a choice (items.json).</li><li>pairwise judging uses only the first successful output per (candidate, input); repeated trials feed absolute scores only. The selector reads the pairwise score only to rank judge-preference, and to break a tie on assurance in highest-assurance.</li><li>statistical uncertainty: the chosen candidate&#39;s gated rates carry Wilson 95% intervals, and a highest-assurance pick must beat the runner-up on an exact sign test over inputs (recommendation.json <code>evidence</code>). Inputs generated from one template are still treated as independent, which overstates certainty when they share a template.</li></ul>
+    <ul class="gaps"><li><code>ttft_ms</code>: non-streaming calls; no time to first token.</li><li><code>cache</code>: the provider reported cached prompt tokens on some calls; recorded under <code>tokens.cached</code>, no cache cost breakdown.</li><li><code>deployment_ref.region / tier</code>: who served the model is read from the command&#39;s trace (<code>cli/…</code>), from OpenRouter&#39;s upstream provider, or from the model id a direct API answered with; region and service tier are not exposed.</li><li><code>human_intervention</code>: not observed; no trace format read here says whether the agent waited on a person.</li><li><code>tool_calls</code>, turns: observed for core-sonnet, lean-sonnet, bare-sonnet (not core-sonnet, lean-sonnet: no <code>cli.trace</code>, or none left) from the trace the command left; counts in <code>agent</code> per row, the turn list in traces/. 11 trace(s) were left but could not be read (<code>agent_error</code>).</li><li><code>checkpoint</code>: not observed; no trace format read here says whether the agent resumed from one.</li><li>transport retry: model-API calls retry transient failures (HTTP 408/409/425/429, 5xx, network) twice with exponential backoff and no jitter; per-trial retry counts are not in scores.jsonl, only retry cost.</li><li>evaluator errors: none in this run.</li><li>absolute 1–5 scoring: **not run** — the spec declares <code>methods</code> without <code>absolute-1-5</code>. Magnitude is therefore not observed at all in this run; the empty score columns are a declaration, not a failure.</li><li>effective N: 0 of 3 inputs separated any two candidates on task success; 3 every candidate passed, 0 gave everyone the same partial rate. Only the separating inputs carry evidence for a choice (items.json). The judge preferred one candidate over another on 2 of 3.</li><li>pairwise judging uses only the first successful output per (candidate, input); repeated trials feed absolute scores only. The selector reads the pairwise score only to rank judge-preference, and to break a tie on assurance in highest-assurance.</li><li>statistical uncertainty: the chosen candidate&#39;s gated rates carry Wilson 95% intervals, and a highest-assurance pick must beat the runner-up on an exact sign test over inputs (recommendation.json <code>evidence</code>). Inputs generated from one template are still treated as independent, which overstates certainty when they share a template.</li><li>**judged after the run**: <code>agenteval judge</code> compared 9 pair(s) with openai/gpt-6.1-sol on the files each trial left, minus those unchanged from the fixture; 0 judge call(s) failed.</li></ul>
   </section>
 
   <section class="card">
@@ -21597,7 +21697,16 @@ The week that contains the given date (default: today).
   }
  },
  &quot;judge&quot;: {
-  &quot;pairwise&quot;: null,
+  &quot;pairwise&quot;: [
+   {
+    &quot;vs&quot;: &quot;lean-sonnet&quot;,
+    &quot;resolved&quot;: &quot;tie&quot;
+   },
+   {
+    &quot;vs&quot;: &quot;bare-sonnet&quot;,
+    &quot;resolved&quot;: &quot;tie&quot;
+   }
+  ],
   &quot;absolute_overall&quot;: null,
   &quot;absolute_dimensions&quot;: null
  },
@@ -21738,18 +21847,20 @@ The week that contains the given date (default: today).
  &quot;judge&quot;: {
   &quot;model&quot;: &quot;openai/gpt-6.1-sol&quot;,
   &quot;provider_route&quot;: &quot;openrouter&quot;,
-  &quot;methods&quot;: []
+  &quot;methods&quot;: [
+   &quot;pairwise-swap&quot;
+  ]
  },
  &quot;evaluators&quot;: {
   &quot;required_checks&quot;: [
    &quot;build-tests&quot;
   ],
   &quot;check_version&quot;: &quot;cmd-c0156e9f+files-ac235bd9&quot;,
-  &quot;rubric_sha256&quot;: &quot;05900af80b8071d6a265185e898b135285aa78ff12f3ec08c7fe8c566b4b763b&quot;,
+  &quot;rubric_sha256&quot;: &quot;a8e593b43c91f384d68f21670301b3ee742b3477a7ed0f6c910ca3e1925133eb&quot;,
   &quot;check_description&quot;: &quot;The trial ran its arm: the arm&#39;s spec-kit skills, or none for the arm without spec-kit (else void). The built app is installed, reset (db:fresh) and started (dev), and the held-out acceptance tests run against it. Passes when the app comes up; the score is the held-out pass rate.&quot;,
   &quot;check_report&quot;: null,
   &quot;producer_template_sha256&quot;: &quot;55362aba271c69fc9045bddda71c4f84becf85cbb0ec41243a9fd5a0b01c45b6&quot;,
-  &quot;judge_template_sha256&quot;: &quot;8350a9b884fe68a7be9d4d56b0f0e5e2ed2eed4a606b40f4b617a7e7fe6259db&quot;,
+  &quot;judge_template_sha256&quot;: &quot;4d9420e7d95c92ea036c563d509bad0280e9a8627b98a11609817787bf1dfad4&quot;,
   &quot;score_template_sha256&quot;: &quot;e33ebc93f217949b16714db1579420385ee416c22bb0f7e0ca6422ece540d588&quot;
  },
  &quot;prompts&quot;: null,
@@ -21789,5 +21900,5 @@ The week that contains the given date (default: today).
 }</pre></details>
   </section>
 
-  <footer><span>speckit-bench-2026-12-16T12-28-10-973Z/</span><span>opens offline, no external dependencies</span><span>trace.jsonl · evaluations.jsonl · ledger.json · summary.json · recommendation.json</span></footer>
+  <footer><span>speckit-bench-judge-code-2026-12-17T00-00-00-000Z/</span><span>opens offline, no external dependencies</span><span>trace.jsonl · evaluations.jsonl · ledger.json · summary.json · recommendation.json</span></footer>
 </div></body></html>

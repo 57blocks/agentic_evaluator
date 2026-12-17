@@ -157,7 +157,10 @@ pair in both orders, the first trial of each arm on each input) compared what
 the trials left. Verdicts and reasons: `judge/round-1/*.pairs.jsonl`; the
 rubrics: `rubrics/judge-*.md`; to judge again: `agenteval judge
 datasets/tasks/speckit-bench/judge-<what>.yaml <a copy of the run, with its
-work dirs>`. Cost: $8.46.
+work dirs>`. Cost: $8.46. The kept run's `report.html` carries the comparison of
+the application code (its "pairwise win rate" column: core 50%, lean 75%, no
+spec-kit 25% of 6 comparisons each, a tie counting half); the documents were
+judged on copies of the run and are only in the files named here.
 
 Documents, core against lean (winner per input: bookclub-signup,
 gear-lending, clinic-booking):
