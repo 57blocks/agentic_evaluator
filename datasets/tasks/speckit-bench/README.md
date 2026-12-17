@@ -162,7 +162,7 @@ rubrics: `rubrics/judge-*.md`. The comparison of the application code is
 part of `spec.yaml`, so a run of it judges the code and its report shows the
 result. The documents are judged apart: `agenteval judge
 datasets/tasks/speckit-bench/judge-<specify|plan|tasks>.yaml <a copy of the
-run, with its work dirs>`. Cost: $8.46. The kept run's `report.html` carries the comparison of
+run, with its work dirs>`. Cost: $8.46, and $7.37 for the second judging of the code. The kept run's `report.html` carries the comparison of
 the application code (its "pairwise win rate" column: core 50%, lean 75%, no
 spec-kit 25% of 6 comparisons each, a tie counting half); the documents were
 judged on copies of the run and are only in the files named here.
@@ -192,6 +192,13 @@ Application source and tests ("which would you rather maintain"):
   lost five of six.
 - So the flow buys something these acceptance tests do not measure, at about
   twice the cost. Whether that is worth it is not answered here.
+
+The same code was judged a second time (2026-12-17, by running `spec.yaml`
+with every trial reused; `judge/round-1/code-second-judging.pairs.jsonl`).
+One of the nine verdicts changed (core against lean on clinic-booking: tie,
+then core), and the win rates moved from 75%, 50%, 25% to 67%, 58%, 25%.
+The app built without spec-kit again won none, lost three and tied three,
+and again lost `structure` in all six.
 
 One judge, not calibrated against human review, one trial per arm per input;
 a tie is often the two orders disagreeing. Read it as a direction.
