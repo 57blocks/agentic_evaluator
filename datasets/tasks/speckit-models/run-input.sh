@@ -11,6 +11,10 @@ set -eu
 input=$1
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
+# The round starts now: run.sh reuses only runs made after this (REUSE_SINCE),
+# so the last whole-spec pass reuses these steps and nothing committed before.
+REUSE_SINCE=$(mktemp); export REUSE_SINCE
+trap 'rm -f "$REUSE_SINCE"' EXIT
 latest() { ls -dt runs/speckit-models-"$input"-2* | head -1; }
 set -- specify plan tasks implement ""
 while [ -n "$1" ]; do

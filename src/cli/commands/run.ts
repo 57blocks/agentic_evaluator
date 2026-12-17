@@ -20,7 +20,7 @@ import { processIo, type Io } from "../io.js";
 import { liveView, type LiveView } from "../live.js";
 import type { RunEvent } from "../../core/events.js";
 
-const KNOWN = ["yes", "html", "json", "plain", "reuse", "concurrency", "workspace", "no-e2e", "step", "candidate", "early-stop"];
+const KNOWN = ["yes", "html", "json", "plain", "reuse", "reuse-from", "concurrency", "workspace", "no-e2e", "step", "candidate", "early-stop"];
 
 export const RUN_HELP = `agenteval run <task> [options]
 
@@ -37,6 +37,11 @@ export const RUN_HELP = `agenteval run <task> [options]
                       failures included: a refusal, a malformed answer, and a
                       timeout that had at least today's limit stay what they
                       were; a provider error is generated again
+  --reuse-from RUN[,RUN]
+                      --reuse, but only from these runs (directory names under
+                      runs/): resume your own round without picking up another
+                      run's trials, a committed one included. A name that
+                      matches no run reuses nothing from it
   --concurrency N     max LLM calls in flight; overrides the spec
   --step ID[,ID]      run only these steps (no end-to-end validation then):
                       re-run one step, or re-grade it with --reuse
@@ -97,6 +102,15 @@ export async function cmdRun(args: ParsedArgs, io: Io): Promise<ExitCode> {
     process.env.EVAL_CONCURRENCY = String(Math.floor(concurrency));
   }
   if (args.flags.reuse) process.env.EVAL_REUSE = "1";
+  const reuseFrom = stringFlag(args.flags, "reuse-from");
+  if (reuseFrom !== undefined) {
+    const names = reuseFrom.split(",").map((n) => n.trim()).filter(Boolean);
+    if (names.length === 0 || names.some((n) => n.includes("/") || n.includes("\\") || n.includes(".."))) {
+      throw new UsageError("--reuse-from takes run directory names, comma-separated, not paths");
+    }
+    process.env.EVAL_REUSE = "1";
+    process.env.EVAL_REUSE_FROM = names.join(",");
+  }
 
   // Watch for the things that make a finished run less than a whole one.
   let partial = false;

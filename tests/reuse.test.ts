@@ -237,3 +237,31 @@ test("a finished run's journal is not reused for another step that hashes the sa
 
   await fs.rm(ws, { recursive: true, force: true });
 });
+
+test("with EVAL_REUSE_FROM, reuse takes trials only from the runs it names", async () => {
+  // Arrange - one finished run in the workspace, as a committed run would be.
+  const { ws, spec } = await workspaceWithSmoke();
+  await runSuite(spec, false, { yes: true });
+  const runs = path.join(ws, "tasks", "smoke-local", "runs");
+  const [kept] = await fs.readdir(runs);
+  const trials = async (env: Record<string, string>): Promise<Array<Extract<RunEvent, { type: "trial" }>>> => {
+    const seen: RunEvent[] = [];
+    Object.assign(process.env, env);
+    try {
+      await runSuite(spec, false, { yes: true, onEvent: (e) => seen.push(e) });
+    } finally {
+      for (const k of Object.keys(env)) delete process.env[k];
+    }
+    return seen.filter((e): e is Extract<RunEvent, { type: "trial" }> => e.type === "trial");
+  };
+
+  // Act - reuse limited to a run that is not there, then to the one that is.
+  const elsewhere = await trials({ EVAL_REUSE: "1", EVAL_REUSE_FROM: "some-other-run" });
+  const named = await trials({ EVAL_REUSE: "1", EVAL_REUSE_FROM: kept! });
+
+  // Assert - the first generated everything again; the second reused the named run.
+  assert.ok(elsewhere.length > 0 && elsewhere.every((t) => !t.reusedFrom), `reused: ${JSON.stringify(elsewhere)}`);
+  assert.ok(named.length > 0 && named.every((t) => String(t.reusedFrom).includes(kept!)), `not reused from ${kept}: ${JSON.stringify(named)}`);
+
+  await fs.rm(ws, { recursive: true, force: true });
+});

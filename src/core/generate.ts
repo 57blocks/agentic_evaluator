@@ -445,6 +445,13 @@ export interface GenTask {
 }
 
 
+/** The run names `EVAL_REUSE_FROM` limits reuse to, or null when it does not. */
+export function reuseFromOnly(env: NodeJS.ProcessEnv = process.env): Set<string> | null {
+  const raw = env.EVAL_REUSE_FROM;
+  if (raw === undefined) return null;
+  return new Set(raw.split(",").map((n) => n.trim()).filter(Boolean));
+}
+
 /**
  * Find a prior generation with the SAME trial hash (producer, prompt template,
  * input, model, sampling, trial) so nothing is regenerated when only judges or
@@ -473,8 +480,12 @@ async function loadReusable(
   // is only true when a task's run_name happens to begin with its step id —
   // `codegen-w38/codegen` matched, `smoke-local/codegen` never did, and reuse
   // silently did nothing there.
+  // EVAL_REUSE_FROM names the only runs to reuse from (`run --reuse-from`):
+  // a script resuming its own round must not pick up a committed run's
+  // trials and report them as new.
+  const only = reuseFromOnly();
   const candidates = (await reusableRunDirs(ws, taskRoot))
-    .filter((e) => e.name !== currentRunId)
+    .filter((e) => e.name !== currentRunId && (only === null || only.has(e.name)))
     .sort((a, b) => b.name.localeCompare(a.name));
 
   // A multi-step run keeps each step under runs/<run>/<step>/.

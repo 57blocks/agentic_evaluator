@@ -77,8 +77,9 @@ it dropped variables whose names looked like credentials.)
 
 Needs Node 22+, `pnpm`, `rsync`, macOS (`run.sh` uses `caffeinate`), `claude`
 signed in through `CLAUDE_CODE_OAUTH_TOKEN`, `OPENROUTER_API_KEY` for the
-judge, and once:
+judge, and once, from the repository root:
 
+    pnpm install
     (cd datasets/tasks/speckit-models/checks/heldout-runner && npm ci && npx playwright install chromium)
 
 Then:
@@ -86,8 +87,8 @@ Then:
     datasets/tasks/speckit-models/run-input.sh bookclub-signup
 
 `run-input.sh` runs the steps in order, adopts sonnet's output after each,
-and last runs the whole spec with `--reuse` to build and grade the two
-chains. A step whose output is already adopted is skipped. To run a step
+and last runs the whole spec, reusing the steps it ran, to build and grade
+the two chains. It never reuses a run that was there before it started. A step whose output is already adopted is skipped. To run a step
 again, move away `references/<step>/<input>` and `fixture/<next step>/<input>`,
 and the same two for every later step, since their fixtures were built on the
 old output. `adopt.sh` refuses a sonnet trial that did not succeed. `run.sh` keeps the machine
@@ -98,7 +99,7 @@ start dev servers on fixed ports.
 
 - **The same inputs and the same grading.** The PRDs, the starting tree of
   every step, the checks, the rubrics and the held-out tests are all in this
-  directory. Run results are not: `runs/` is not committed.
+  directory. So is round 1, under `runs/`; a rerun never reuses it.
 - **Not the same numbers.** A model writes a different document and a
   different app each time, and the judge's pick can change between two
   judgings of the same documents. With one trial per cell, a test or two of
@@ -122,8 +123,9 @@ start dev servers on fixed ports.
 ## The kept runs
 
 `runs/` holds round 1, one run per PRD, each with its `report.html`. They are
-kept without the trials' work dirs (the built apps and session traces), so
-`--reuse` finds nothing to reuse in them: a rerun generates everything again.
+kept without the trials' work dirs (the built apps and session traces), but
+with each trial's output and grade, so `--reuse` would find them. The scripts
+do not pass it: a rerun generates and grades everything again.
 `COST-CORRECTION.md` in each run says how its implement and chain costs were
 corrected for the fault above.
 

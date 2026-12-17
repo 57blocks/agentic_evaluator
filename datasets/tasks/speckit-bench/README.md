@@ -86,9 +86,11 @@ The inputs, the held-out tests and `build-tests.mjs` are the same files as
 
 ## Running it
 
-Needs Node 22+, `claude` (Claude Code) signed in through
-`CLAUDE_CODE_OAUTH_TOKEN`, and once:
+Needs Node 22+, `pnpm`, macOS (`run.sh` uses `caffeinate`), `claude`
+(Claude Code) signed in through `CLAUDE_CODE_OAUTH_TOKEN`, and once, from the
+repository root:
 
+    pnpm install
     (cd datasets/tasks/speckit-bench/checks/heldout-runner && npm ci && npx playwright install chromium)
 
 Then, from the repository root:
@@ -101,7 +103,10 @@ Then, from the repository root:
 `spec.yaml` needs `OPENROUTER_API_KEY` for the judge (about $7 a round).
 
 `run.sh` keeps the machine awake and, when a usage limit cuts trials short,
-waits and resumes with `--reuse` (finished trials are kept). Trials run one at
+waits and resumes, reusing the trials this round has finished. It never
+reuses a run that was there before it started: the committed round 1 holds
+the same trials and would come back as if new. Add `--reuse` to reuse
+everything (to render round 1's report again, for instance). Trials run one at
 a time: builds start dev servers on fixed ports.
 
 ## Round 1 (2026-12-16)
@@ -211,8 +216,9 @@ existing app. The stack, the API and the page anchors are given to every arm,
 so the planning commands have less to decide than in normal use. Three inputs
 and three trials: no difference here is tested for significance.
 
-The run is kept without the trials' work dirs, so `--reuse` finds nothing in
-it: a rerun generates everything again.
+The run is kept without the trials' work dirs, but with each trial's output
+and grade, so `--reuse` would find all 27. `run.sh` does not pass it: a rerun
+generates and grades everything again.
 
 ## Reading it
 
