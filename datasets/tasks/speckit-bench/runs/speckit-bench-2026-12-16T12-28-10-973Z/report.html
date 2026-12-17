@@ -186,13 +186,19 @@ svg.cs{width:100%;height:auto;max-width:760px;overflow:visible;font-family:inher
 
   <section class="card">
     <h2>Scorecard <span class="hint">decision: scorecard · no gate applied, no candidate picked · required check and its measures, every input then each tag and split</span></h2>
+    <h3>At a glance</h3>
+    <ul class="gaps"><li><b>Required check</b>: 9/9 for every candidate.</li><li><b>Check score</b>: 99% for every candidate.</li><li><b>Judge's pairwise win rate</b>: lean-sonnet 75%, core-sonnet 50%, bare-sonnet 25% of 6 comparisons each; a tie counts half.</li><li><b>Generation cost per success</b>: bare-sonnet $2.3095, lean-sonnet $4.0270, core-sonnet $5.0290: the dearest costs 2.2× the cheapest.</li><li><b>Median time</b>: bare-sonnet 1192.9 s, lean-sonnet 1254.7 s, core-sonnet 1576.4 s.</li></ul>
+    <p class="note">The numbers side by side, ordered where order means something. Nothing here tests whether a difference is more than chance.</p>
     <div class="table-wrap"><table>
-    <thead><tr><th>Candidate</th><th class="num wrap">Required check <span class="hint">passed/graded · 95% per input</span></th><th class="num wrap">Generation cost per success</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
+    <thead><tr><th>Candidate</th><th class="num wrap">Required check <span class="hint">passed/graded · 95% per input</span></th><th class="num wrap">Check score</th><th class="num wrap">Judge's pairwise win rate</th><th class="num wrap">Generation cost per success</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
     <tbody><tr><td class="cand">core-sonnet</td><td class="num">9/9 · 44%–100%</td>
+        <td class="num">99%</td><td class="num">50%<span class="sub">6 comparisons</span></td>
         <td class="num">$5.0290</td>
         <td class="num">1576.4 s</td><td class="num">2215.2 s</td></tr><tr><td class="cand">lean-sonnet</td><td class="num">9/9 · 44%–100%</td>
+        <td class="num">99%</td><td class="num">75%<span class="sub">6 comparisons</span></td>
         <td class="num">$4.0270</td>
         <td class="num">1254.7 s</td><td class="num">4086.6 s</td></tr><tr><td class="cand">bare-sonnet</td><td class="num">9/9 · 44%–100%</td>
+        <td class="num">99%</td><td class="num">25%<span class="sub">6 comparisons</span></td>
         <td class="num">$2.3095</td>
         <td class="num">1192.9 s</td><td class="num">1472.3 s</td></tr></tbody>
   </table></div>
