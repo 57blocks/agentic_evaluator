@@ -94,8 +94,11 @@ Needs Node 22+, `claude` (Claude Code) signed in through
 Then, from the repository root:
 
     pnpm agenteval check-task datasets/tasks/speckit-bench   # free: validates the task
-    datasets/tasks/speckit-bench/run.sh smoke.yaml           # 3 trials: each arm once on the smallest input
-    datasets/tasks/speckit-bench/run.sh spec.yaml            # the 27 trials
+    datasets/tasks/speckit-bench/run.sh smoke.yaml           # 3 trials: each arm once on the smallest input, no judge
+    datasets/tasks/speckit-bench/run.sh spec.yaml            # the 27 trials, then the judge on the apps' code
+    datasets/tasks/speckit-bench/run.sh tests-only.yaml      # the 27 trials without the judge: nothing paid in cash
+
+`spec.yaml` needs `OPENROUTER_API_KEY` for the judge (about $7 a round).
 
 `run.sh` keeps the machine awake and, when a usage limit cuts trials short,
 waits and resumes with `--reuse` (finished trials are kept). Trials run one at
@@ -155,9 +158,11 @@ planning commands together are $0.84 to $1.38 a trial.
 The tests do not separate the arms, so a judge (`openai/gpt-6.1-sol`, each
 pair in both orders, the first trial of each arm on each input) compared what
 the trials left. Verdicts and reasons: `judge/round-1/*.pairs.jsonl`; the
-rubrics: `rubrics/judge-*.md`; to judge again: `agenteval judge
-datasets/tasks/speckit-bench/judge-<what>.yaml <a copy of the run, with its
-work dirs>`. Cost: $8.46. The kept run's `report.html` carries the comparison of
+rubrics: `rubrics/judge-*.md`. The comparison of the application code is
+part of `spec.yaml`, so a run of it judges the code and its report shows the
+result. The documents are judged apart: `agenteval judge
+datasets/tasks/speckit-bench/judge-<specify|plan|tasks>.yaml <a copy of the
+run, with its work dirs>`. Cost: $8.46. The kept run's `report.html` carries the comparison of
 the application code (its "pairwise win rate" column: core 50%, lean 75%, no
 spec-kit 25% of 6 comparisons each, a tie counting half); the documents were
 judged on copies of the run and are only in the files named here.
@@ -206,5 +211,4 @@ it: a rerun generates everything again.
 
 Three inputs and 3 trials per arm on each: a direction, not a measurement. The
 spec declares `decision: scorecard`, so the report shows the arms and picks
-none. The round itself uses no judge; the pairwise judging after it is the
-only part paid in cash.
+none. The judge is the only part paid in cash.
