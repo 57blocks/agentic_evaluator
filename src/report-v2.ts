@@ -386,7 +386,7 @@ function scorecardTop(b: RunBundle, views: readonly CandidateView[], candidateTa
   const labels = b.about?.labels ?? null;
   const report = b.about?.checkReport ?? null;
   return [
-    renderScorecard(labels, b.trials, b.summary.candidates, ids, report),
+    renderScorecard(labels, b.trials, b.summary.candidates, ids, report, Object.fromEntries(views.map((v) => [v.id, { winRate: v.winRate, comparisons: v.comparisons }]))),
     renderParts(partBoard(report?.parts, b.trials, ids), ids),
     renderClaims(claimBoard(b.claims ?? [], ids), ids),
     renderInputComparison(inputComparison(b.trials, ids), ids, b.outputs, report ? headlineNotes(report, b.trials, labels) : undefined, inputGroups(labels, report?.input_groups)),

@@ -1,0 +1,110 @@
+{
+  "rule_version": "select-v5",
+  "operating_mode": "lowest-cost",
+  "control_candidate": "core-sonnet",
+  "eligibility": {
+    "minimum_reliability": null,
+    "minimum_required_check_pass_rate": null,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [],
+  "eligible": [
+    "core-sonnet",
+    "lean-sonnet",
+    "bare-sonnet"
+  ],
+  "tradeoffs": [
+    {
+      "candidate": "core-sonnet",
+      "eligible": true,
+      "generation_cost_per_success": 5.029035,
+      "p50_ms": 1576399,
+      "p95_ms": 2215183,
+      "reliability": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 3,
+        "denominator": 3
+      }
+    },
+    {
+      "candidate": "lean-sonnet",
+      "eligible": true,
+      "generation_cost_per_success": 4.027042,
+      "p50_ms": 1254694,
+      "p95_ms": 4086630,
+      "reliability": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 3,
+        "denominator": 3
+      }
+    },
+    {
+      "candidate": "bare-sonnet",
+      "eligible": true,
+      "generation_cost_per_success": 2.309456,
+      "p50_ms": 1192922,
+      "p95_ms": 1472283,
+      "reliability": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "required_check_pass_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "task_success_rate": {
+        "value": 1,
+        "numerator": 9,
+        "denominator": 9
+      },
+      "all_trials_pass_rate": {
+        "value": 1,
+        "numerator": 3,
+        "denominator": 3
+      }
+    }
+  ],
+  "chosen": null,
+  "compared_to_control": null,
+  "firmness": "scorecard",
+  "firmness_reasons": [],
+  "evidence": null,
+  "reasons": [
+    "scorecard: this step reports every candidate's results and picks none (decision: scorecard); no gate or operating mode was applied"
+  ],
+  "closest": null
+}

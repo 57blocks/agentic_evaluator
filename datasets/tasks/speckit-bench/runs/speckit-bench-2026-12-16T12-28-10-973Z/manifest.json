@@ -1,0 +1,154 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "speckit-bench-2026-12-16T12-28-10-973Z",
+  "run_name": "speckit-bench",
+  "step": {
+    "id": "chain",
+    "version": "1",
+    "description": "constitution, specify, plan, tasks, implement in one work dir, then the held-out tests."
+  },
+  "spec": {
+    "path": "tasks/speckit-bench/spec.yaml",
+    "sha256": "5ca64dc70cb87178f1019973edb3ebf77854a493b65b80cefa5ee0b93fe4a727"
+  },
+  "description": "(spec-kit 1.4.9) Core against the bundled lean preset and against no spec-kit at all, sonnet-5.5 in all three, on three inputs (bookclub-signup, gear-lending, clinic-booking): the whole flow per trial, 3 trials per arm per input. A trial passes when the built app comes up; the score is the share of the input's held-out acceptance tests (API and UI) it passes. Tokens per phase are in each trial's evidence.",
+  "caveats": [],
+  "test_set": {
+    "id": "chain-v2",
+    "inputs": {
+      "bookclub-signup": "7c26947f961ea60c115d4743a09b68414031fc16f1869da40adb6e20fb01afb9",
+      "gear-lending": "d679e304e4a72eb8a276fa7a30e59a3f8b1c0e162b776ebba06234ca5135fd51",
+      "clinic-booking": "87620c8cc2203b570b61fddff09b18025eff0358802ea7ea7b4a8a6337045d7c"
+    },
+    "labels": null
+  },
+  "candidates": {
+    "core-sonnet": {
+      "id": "core-sonnet",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-sonnet-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-chain.mjs",
+          "speckit-1.4.9-core",
+          "claude-sonnet-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-chain.mjs",
+          "agents/speckit-1.4.9-core/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9-core/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9-core/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9-core/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9-core/.claude/skills/speckit-implement/SKILL.md"
+        ],
+        "version_sha": "beb3a052c807a4f536ebb317bb34425b86cde91854149ab25cba9cd96cb63dac"
+      }
+    },
+    "lean-sonnet": {
+      "id": "lean-sonnet",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-sonnet-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-chain.mjs",
+          "speckit-1.4.9-lean",
+          "claude-sonnet-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-chain.mjs",
+          "agents/speckit-1.4.9-lean/.claude/skills/speckit-constitution/SKILL.md",
+          "agents/speckit-1.4.9-lean/.claude/skills/speckit-specify/SKILL.md",
+          "agents/speckit-1.4.9-lean/.claude/skills/speckit-plan/SKILL.md",
+          "agents/speckit-1.4.9-lean/.claude/skills/speckit-tasks/SKILL.md",
+          "agents/speckit-1.4.9-lean/.claude/skills/speckit-implement/SKILL.md"
+        ],
+        "version_sha": "5abf902163c183d434f18f54cd07be2789b5250ddfc9f3b7fe415c92f8632917"
+      }
+    },
+    "bare-sonnet": {
+      "id": "bare-sonnet",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-sonnet-5.5",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/speckit-chain.mjs",
+          "none",
+          "claude-sonnet-5-5",
+          "{{max_cost_usd}}"
+        ],
+        "reports_usage": "tokens",
+        "trace": "claude-code",
+        "provider_error_exit": 75,
+        "version_files": [
+          "agents/speckit-chain.mjs"
+        ],
+        "version_sha": "1e9b3d1a14ccc78862b3600e6dc07cf586c868524ecd2e400b7997bba0317da3"
+      }
+    }
+  },
+  "control_candidate": "core-sonnet",
+  "judge": {
+    "model": "openai/gpt-6.1-sol",
+    "provider_route": "openrouter",
+    "methods": [
+      "pairwise-swap"
+    ]
+  },
+  "evaluators": {
+    "required_checks": [
+      "build-tests"
+    ],
+    "check_version": "cmd-c0156e9f+files-ac235bd9",
+    "rubric_sha256": "a8e593b43c91f384d68f21670301b3ee742b3477a7ed0f6c910ca3e1925133eb",
+    "check_description": "The trial ran its arm: the arm's spec-kit skills, or none for the arm without spec-kit (else void). The built app is installed, reset (db:fresh) and started (dev), and the held-out acceptance tests run against it. Passes when the app comes up; the score is the held-out pass rate.",
+    "check_report": null,
+    "producer_template_sha256": "55362aba271c69fc9045bddda71c4f84becf85cbb0ec41243a9fd5a0b01c45b6",
+    "judge_template_sha256": "4d9420e7d95c92ea036c563d509bad0280e9a8627b98a11609817787bf1dfad4",
+    "score_template_sha256": "e33ebc93f217949b16714db1579420385ee416c22bb0f7e0ca6422ece540d588"
+  },
+  "prompts": null,
+  "success_criteria": {
+    "mandatory_checks": "all"
+  },
+  "operating_mode": "lowest-cost",
+  "decision": "scorecard",
+  "eligibility": {
+    "minimum_reliability": null,
+    "minimum_required_check_pass_rate": null,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "minimum_meaningful_difference": null,
+  "execution": {
+    "trials_per_case": 3,
+    "concurrency": 1,
+    "timeout_ms": 12600000,
+    "benchmark_mode": "production-realistic",
+    "cache_mode": "cold",
+    "early_stop": false,
+    "outage_wait_seconds": 600,
+    "max_consecutive_provider_errors": 10,
+    "max_consecutive_timeouts": 10,
+    "max_consecutive_evaluator_errors": 10
+  },
+  "harness": {
+    "name": "@57block/agenteval",
+    "version": "0.5.0",
+    "git_sha": "996a151ed",
+    "node": "v24.14.0"
+  },
+  "started_at": "2026-12-16T12:28:10.973Z",
+  "finished_at": "2026-12-16T21:07:11.918Z"
+}

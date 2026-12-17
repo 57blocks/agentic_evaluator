@@ -56,6 +56,10 @@ themselves sign in with `CLAUDE_CODE_OAUTH_TOKEN`. The judge
 planning step on the small input and $1.2 to $1.5 on the larger two, each time
 a step is judged (the last whole-spec pass judges all three again).
 
+All cost figures price every cache write at one rate; Claude Code's own
+figure for the same sessions runs about a tenth higher, since some cache
+writes are kept for an hour (measured in speckit-bench's round 1).
+
 Known fault in the cost figures: `agents/speckit-step.mjs` adds up each
 result's `usage`, which leaves out what a session's subagents used. The
 planning steps do not delegate and are right; implement on the two larger
@@ -65,9 +69,9 @@ change gives every trial a new version, so nothing is reused after it.
 
 To change in the same pass: the wrapper keeps the judge's and other providers'
 keys from the `claude` session by a list of names. It should pass a fixed set
-of variables instead. (`build-tests` drops variables whose names look like
-credentials before it installs and starts a build; that is a name pattern,
-not a guarantee.)
+of variables instead. (`build-tests` gives a build a fixed set of variables,
+none of them a credential. The kept runs were graded before that change, when
+it dropped variables whose names looked like credentials.)
 
 ## Running it
 
