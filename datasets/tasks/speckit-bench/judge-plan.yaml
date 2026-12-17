@@ -1,0 +1,75 @@
+# Judges round 1 of spec.yaml again, pairwise: the implementation plans of core and of the lean preset.
+# Nothing is generated: `agenteval judge datasets/tasks/speckit-bench/judge-plan.yaml <a copy of the run>`
+# compares the first trial of each arm on each input, each pair in both orders.
+# The held-out tests do not separate the arms; this asks what they cannot see.
+
+protocol_version: "0.3"
+run_name: speckit-bench
+description: "(spec-kit 1.4.9) Core against the bundled lean preset and against no spec-kit at all, sonnet-5.5 in all three, on three inputs (bookclub-signup, gear-lending, clinic-booking): the whole flow per trial, 3 trials per arm per input. A trial passes when the built app comes up; the score is the share of the input's held-out acceptance tests (API and UI) it passes. Tokens per phase are in each trial's evidence."
+budget_usd: 250
+
+workflow:
+  control_candidate: core-sonnet
+  steps:
+    - id: chain
+      version: "1"
+      description: "constitution, specify, plan, tasks, implement in one work dir, then the held-out tests."
+      test_set: { id: chain-v2, inputs: [bookclub-signup, gear-lending, clinic-booking], fixture_dir: fixture/chain }
+      candidate_ids: [core-sonnet, lean-sonnet]
+      required_checks: [build-tests]
+      exit_code: ignore
+      success_criteria: { mandatory_checks: all }
+      operating_mode: lowest-cost
+      decision: scorecard
+      eligibility: { minimum_reliability: 0.6, minimum_required_check_pass_rate: 0.6 }
+      maximum_completion_time_seconds: 12600
+      max_cost_per_trial_usd: 30
+      concurrency: 1
+      judge:
+        rubric_file: rubrics/judge-plan.md
+        methods: [pairwise-swap]
+        show: ["specs/**/plan.md", "specs/**/research.md", "specs/**/data-model.md", "specs/**/quickstart.md", "specs/**/contracts/**"]
+        dimensions: [decisions, contract, data, verifiable]
+
+# agents/speckit-chain.mjs lays a spec-kit snapshot over the work dir and runs
+# each command as one `claude -p` session. Claude models sign in with
+# CLAUDE_CODE_OAUTH_TOKEN; cost is tokens at list price. Exit 75 = the
+# provider's usage limit cut the trial short (void, run it again).
+candidates:
+  - id: core-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, speckit-1.4.9-core, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs, agents/speckit-1.4.9-core/.claude/skills/speckit-constitution/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-specify/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-plan/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-tasks/SKILL.md, agents/speckit-1.4.9-core/.claude/skills/speckit-implement/SKILL.md] }
+  - id: lean-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, speckit-1.4.9-lean, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs, agents/speckit-1.4.9-lean/.claude/skills/speckit-constitution/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-specify/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-plan/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-tasks/SKILL.md, agents/speckit-1.4.9-lean/.claude/skills/speckit-implement/SKILL.md] }
+  - id: bare-sonnet
+    adapter: agent-cli
+    model: anthropic/claude-sonnet-5.5
+    cli: { argv: [node, agents/speckit-chain.mjs, none, claude-sonnet-5-5, "{{max_cost_usd}}"], reports_usage: tokens, trace: claude-code, provider_error_exit: 75, version_files: [agents/speckit-chain.mjs] }
+
+evaluators:
+  required_checks:
+    build-tests:
+      kind: command
+      description: "The trial ran its arm: the arm's spec-kit skills, or none for the arm without spec-kit (else void). The built app is installed, reset (db:fresh) and started (dev), and the held-out acceptance tests run against it. Passes when the app comes up; the score is the held-out pass rate."
+      argv: [node, checks/build-tests.mjs]
+      version_files: [checks/build-tests.mjs, checks/arm-check.mjs]
+      timeout_seconds: 2400
+  judge:
+    model: openai/gpt-6.1-sol
+    provider_route: openrouter
+    rubric_file: rubrics/judge-plan.md
+    methods: []
+
+execution:
+  trials_per_case: 3
+  concurrency: 1
+  benchmark_mode: production-realistic
+  cache_mode: cold
+  minimum_meaningful_difference: null
+
+x-harness:
+  producer: codegen
+  default_temperature: 0
