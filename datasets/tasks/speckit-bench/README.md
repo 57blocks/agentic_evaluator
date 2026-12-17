@@ -150,6 +150,44 @@ on bookclub-signup; 20, 166k and $3.02 on gear-lending; 24, 201k and $3.59 on
 clinic-booking. In both spec-kit arms implement is most of the cost: the four
 planning commands together are $0.84 to $1.38 a trial.
 
+### What a judge sees that the tests do not
+
+The tests do not separate the arms, so a judge (`openai/gpt-6.1-sol`, each
+pair in both orders, the first trial of each arm on each input) compared what
+the trials left. Verdicts and reasons: `judge/round-1/*.pairs.jsonl`; the
+rubrics: `rubrics/judge-*.md`; to judge again: `agenteval judge
+datasets/tasks/speckit-bench/judge-<what>.yaml <a copy of the run, with its
+work dirs>`. Cost: $8.46.
+
+Documents, core against lean (winner per input: bookclub-signup,
+gear-lending, clinic-booking):
+
+| | |
+|---|---|
+| spec | tie, core, lean |
+| plan | lean, tie, core |
+| task list | tie, tie, tie |
+
+Application source and tests ("which would you rather maintain"):
+
+| Pair | bookclub-signup | gear-lending | clinic-booking |
+|---|---|---|---|
+| core against lean | tie | lean | tie |
+| core against no spec-kit | tie | core | tie |
+| lean against no spec-kit | lean | lean | tie |
+
+- Core and lean are not separated, on documents or on code.
+- The app built without spec-kit won none of its six comparisons, lost three
+  and tied three. On the `structure` dimension it lost all six: the judge
+  keeps naming the same thing, rules and routes gathered in one or two large
+  files where the spec-kit builds have a module per concern. On `tests` it
+  lost five of six.
+- So the flow buys something these acceptance tests do not measure, at about
+  twice the cost. Whether that is worth it is not answered here.
+
+One judge, not calibrated against human review, one trial per arm per input;
+a tie is often the two orders disagreeing. Read it as a direction.
+
 What this does not show: whether the spec, plan and task documents are worth
 having for their own sake (review, later changes, a team reading them), which
 no test here measures; and how the arms compare on a model weaker than
@@ -165,4 +203,5 @@ it: a rerun generates everything again.
 
 Three inputs and 3 trials per arm on each: a direction, not a measurement. The
 spec declares `decision: scorecard`, so the report shows the arms and picks
-none. No judge is used: nothing here is paid in cash.
+none. The round itself uses no judge; the pairwise judging after it is the
+only part paid in cash.
