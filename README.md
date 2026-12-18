@@ -1,5 +1,7 @@
 # agenteval
 
+English · [简体中文](README.zh-CN.md)
+
 [![npm](https://img.shields.io/npm/v/@57block/agenteval)](https://www.npmjs.com/package/@57block/agenteval)
 
 Pick the right model — or agent, or combination of both — for each step of
