@@ -22,6 +22,7 @@ import {
   type ValidationArm,
   type ValidationThresholds,
 } from "../canon/e2e.js";
+import { pairScores } from "../canon/e2e-score.js";
 import {
   constantAssignment,
   runChainArm,
@@ -315,6 +316,7 @@ export async function maybeRunE2eValidation(params: {
       mode: mode.mode,
       proposed: validationArm(proposed, "proposed"),
       pairs: pairCases(proposed.cases, control.cases),
+      scores: pairScores(proposed.cases, control.cases, lastStep),
     });
   }
 
