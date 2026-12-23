@@ -74,6 +74,7 @@ export function StepReport({ report: r }: { report: Model }) {
 
       {shown.length > 0 && (
         <Section title="Duel evidence" hint="The judge's verdict and reason on each dimension; when the two orderings disagree, the rule records a tie.">
+          {r.judgeStability && <p className="mb-2 text-sm text-muted-foreground">{r.judgeStability.replaceAll("`", "")}</p>}
           <Duels duels={shown} />
         </Section>
       )}

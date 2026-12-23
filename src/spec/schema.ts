@@ -7,6 +7,8 @@
  * the protocol deliberately leaves to implementations.
  */
 
+import { VOTE_COUNTS } from "../canon/votes.js";
+
 /** The protocol version a spec must declare; the dashboard shows the same value. */
 export const PROTOCOL_VERSION = "0.3";
 
@@ -200,6 +202,7 @@ export const SPEC_SCHEMA = {
                   rubric_file: { type: "string", minLength: 1 },
                   methods: { type: "array", items: { type: "string", enum: ["pairwise-swap", "absolute-1-5"] } },
                   pairing: PAIRING_SCHEMA,
+                  votes: { type: "integer", enum: [...VOTE_COUNTS] },
                   show: { type: "array", items: { type: "string", minLength: 1 } },
                   dimensions: { type: "array", items: { type: "string" } },
                 },
@@ -426,6 +429,7 @@ export const SPEC_SCHEMA = {
               items: { type: "string", enum: ["pairwise-swap", "absolute-1-5"] },
             },
             pairing: PAIRING_SCHEMA,
+            votes: { type: "integer", enum: [...VOTE_COUNTS] },
             show: { type: "array", items: { type: "string", minLength: 1 } },
           },
         },

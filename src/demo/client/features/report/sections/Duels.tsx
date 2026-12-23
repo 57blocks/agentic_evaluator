@@ -57,7 +57,8 @@ function Duel({ row }: { row: EvaluationRow }) {
         <span className="text-xs text-muted-foreground">· {input}</span>
         {row.overall !== undefined && <><span className="text-xs text-muted-foreground">Winner</span><Pick winner={row.overall as Winner} a={a} b={b} /></>}
         {row.state !== "pass" && <Tag tone="warn">{row.state === "evaluator_error" ? "Judge error" : "Not evaluated"}</Tag>}
-        {calls > 2 && <Tag tone="neutral">{calls} calls (incl. retries)</Tag>}
+        {row.votes && row.votes.length > 1 && <Tag tone="neutral">votes: {row.votes.map((v) => (v.overall.resolved === "tie" ? "tie" : v.overall.resolved === "a" ? a : b)).join(", ")}</Tag>}
+        {calls > 2 * (row.votes?.length ?? 1) && <Tag tone="neutral">{calls} calls (incl. retries)</Tag>}
       </header>
       {row.evidence && <p className="text-sm text-muted-foreground">{nameOutputs(row.evidence, a, b)}</p>}
       <Dimensions row={row} a={a} b={b} />

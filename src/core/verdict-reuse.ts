@@ -14,11 +14,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ScoredRecord } from "../canon/adapt.js";
-import type { EvaluationRow } from "../canon/rows.js";
+import type { DimensionDetail, EvaluationRow, VoteDetail } from "../canon/rows.js";
 import type { EvaluatorUsage } from "../canon/usage.js";
 import { PAIRWISE_EVALUATOR_ID, type JudgedPair } from "../judge.js";
 import { ABSOLUTE_EVALUATOR_ID } from "../score.js";
-import type { DimensionVerdict, Winner } from "../types.js";
+import type { DimensionVerdict } from "../types.js";
 import { displayPath } from "../paths.js";
 
 interface Found {
@@ -28,28 +28,33 @@ interface Found {
 }
 
 export interface VerdictReuse {
-  pair(key: string, of: { inputSlug: string; a: string; b: string }): JudgedPair | null;
+  /** Every vote on record for that question, in the order they were cast; empty when it was never asked. */
+  pair(key: string, of: { inputSlug: string; a: string; b: string }): JudgedPair[];
   score(key: string, of: { candidate: string; inputSlug: string; trial: number }): ScoredRecord | null;
 }
 
-function usageOf(row: EvaluationRow): EvaluatorUsage {
-  return {
-    calls: row.cost?.calls ?? 0,
-    costUsd: row.cost?.usd ?? 0,
-    retryCostUsd: row.cost?.retry_usd ?? 0,
-    costSource: row.cost?.source ?? "none",
-    ms: row.ms ?? 0,
-  };
+function usageOf({ cost, ms }: Pick<EvaluationRow, "cost" | "ms">): EvaluatorUsage {
+  return { calls: cost?.calls ?? 0, costUsd: cost?.usd ?? 0, retryCostUsd: cost?.retry_usd ?? 0, costSource: cost?.source ?? "none", ms: ms ?? 0 };
 }
 
-/** Null when the row lacks a round's verdict: half a verdict is not one to reuse. */
-function pairFrom({ row, from }: Found, key: string, of: { inputSlug: string; a: string; b: string }): JudgedPair | null {
-  const overall = row.overall_detail;
-  if (!overall) return null;
-  const dimensions: Record<string, DimensionVerdict> = Object.fromEntries(
-    Object.entries(row.dimension_detail ?? {}).map(([k, d]) => [k, { forward: d.forward, reverse: d.reverse, resolved: d.resolved as Winner, reason: d.reason ?? "" }]),
-  );
-  return { ...of, dimensions, overall: { ...overall, reason: row.evidence ?? "" }, usage: usageOf(row), verdictKey: key, reusedFrom: from };
+const verdictOf = (d: DimensionDetail): DimensionVerdict => ({ forward: d.forward, reverse: d.reverse, resolved: d.resolved, reason: d.reason ?? "" });
+
+/** A row's votes; a pair judged once is its own only vote. None when the row lacks a round: half a verdict is not one to reuse. */
+function votesOf(row: EvaluationRow): Array<Pick<VoteDetail, "overall" | "dimensions"> & Pick<EvaluationRow, "cost" | "ms">> {
+  if (row.votes) return row.votes;
+  if (!row.overall_detail) return [];
+  return [{ overall: { ...row.overall_detail, reason: row.evidence }, dimensions: row.dimension_detail ?? {}, cost: row.cost, ms: row.ms }];
+}
+
+function pairFrom({ row, from }: Found, key: string, of: { inputSlug: string; a: string; b: string }): JudgedPair[] {
+  return votesOf(row).map((v) => ({
+    ...of,
+    dimensions: Object.fromEntries(Object.entries(v.dimensions).map(([k, d]) => [k, verdictOf(d)])),
+    overall: verdictOf(v.overall),
+    usage: usageOf(v),
+    verdictKey: key,
+    reusedFrom: from,
+  }));
 }
 
 function scoreFrom({ row, from }: Found, key: string, of: { candidate: string; inputSlug: string; trial: number }): ScoredRecord | null {
@@ -86,7 +91,7 @@ export async function loadVerdicts(dirs: readonly string[]): Promise<VerdictReus
   return {
     pair: (key, of) => {
       const hit = found.get(`${PAIRWISE_EVALUATOR_ID}:${key}`);
-      return hit ? pairFrom(hit, key, of) : null;
+      return hit ? pairFrom(hit, key, of) : [];
     },
     score: (key, of) => {
       const hit = found.get(`${ABSOLUTE_EVALUATOR_ID}:${key}`);

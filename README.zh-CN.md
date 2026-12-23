@@ -865,7 +865,7 @@ workflow:
 `show` 和 `dimensions`）逐个用例两两对比两路的交付；和步骤的评审一样，它只提供参考，由门槛做决定。
 
 不同步骤要评审的东西不同，运行难度也不同。一个步骤可以有自己的 `judge` 块
-（`rubric_file`、`methods`、`pairing`、`show`、`dimensions`；评审模型仍是
+（`rubric_file`、`methods`、`pairing`、`votes`、`show`、`dimensions`；评审模型仍是
 `evaluators.judge.model`）和自己的 `concurrency`。命令行上的 `--concurrency` 会覆盖这两者。
 
 <a id="comparing-fewer-pairs"></a>
@@ -934,6 +934,14 @@ evaluators:
 （`judge.pairing`）会记录所用方案。`plan` 统计该方案要比较的对数；当某个候选在某个输入上没有输出、
 或某轮 Swiss 跳过了重赛时，这个数是上限。
 `agenteval judge` 使用同样的配对方式。
+
+同一个问题问评审两次，答案不一定相同：在我们已记录的运行中，约 6% 的重复评审结果不同，
+都是在“赢”和“平”之间变化，从未出现相反的赢家。在 `pairing` 旁边写 `votes: 3`
+（可取 1、3、5、7、9，默认 1），每一对就会评审这么多次。得票超过半数的候选赢得这一对
+（或这个维度），否则算平局。两两对比的费用会按同样的倍数增加，`plan` 会计入。
+报告和 `GAPS.md` 会写明评审有多少对每次答案都一致、多少对在赢和平之间变化、
+多少对先后选过两个候选，每场对比也会列出各次投票；只评审一次时，会写明这一点没有测量。
+调高 `votes` 后用 `--reuse` 运行，只会补问还缺的那几票。
 
 一次长时间运行如果中途挂掉，用 `agenteval run <task> --yes
 --reuse` 恢复：每个试验一结束就写入日志

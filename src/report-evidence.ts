@@ -8,6 +8,7 @@
  * Pure rendering: takes rows already read from the run directory, returns HTML.
  */
 
+import { judgeStability, stabilityLine } from "./canon/votes.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { DimensionDetail, EvaluationRow, TrialRow } from "./canon/rows.js";
@@ -90,6 +91,8 @@ export async function loadRawOutputs(
   );
 }
 
+const votedFor = (winner: Winner, a: string, b: string): string => (winner === "tie" ? "tie" : winner === "a" ? a : b);
+
 function winnerChip(winner: Winner, a: string, b: string): string {
   if (winner === "tie") return `<span class="chip tie">tie</span>`;
   const label = winner === "a" ? a : b;
@@ -111,9 +114,10 @@ function detailRow(
 }
 
 /** One card per duel: overall verdict, per-dimension verdicts, full rationale. */
-export function renderDuels(rows: readonly EvaluationRow[]): string {
+export function renderDuels(rows: readonly EvaluationRow[], declaredVotes?: number): string {
   const duels = rows.filter((r) => r.subject.kind === "pair");
   if (duels.length === 0) return "";
+  const steady = stabilityLine(judgeStability(rows, declaredVotes));
 
   const cards = duels
     .map((row) => {
@@ -129,14 +133,15 @@ export function renderDuels(rows: readonly EvaluationRow[]): string {
             )
             .join("");
       const calls = row.cost?.calls ?? 0;
-      const retries = calls > 2 ? `<span class="chip warn">${calls} calls (incl. retries)</span>` : "";
+      const votes = row.votes && row.votes.length > 1 ? `<span class="chip tie">votes: ${row.votes.map((v) => escapeHtml(votedFor(v.overall.resolved, a, b))).join(", ")}</span>` : "";
+      const retries = calls > 2 * (row.votes?.length ?? 1) ? `<span class="chip warn">${calls} calls (incl. retries)</span>` : "";
       const overall = row.overall === undefined ? "" : winnerChip(row.overall as Winner, a, b);
       return `
       <article class="duel">
         <header>
           <strong>${escapeHtml(a)}</strong> vs <strong>${escapeHtml(b)}</strong>
           <span class="muted">${escapeHtml(subject.input)}</span>
-          ${overall} ${retries}
+          ${overall} ${votes} ${retries}
         </header>
         <p class="evidence">${row.evidence ? escapeHtml(nameOutputs(row.evidence, a, b)) : '<span class="muted">the judge gave no overall reason</span>'}</p>
         <table class="dims"><tbody>${body}</tbody></table>
@@ -147,6 +152,7 @@ export function renderDuels(rows: readonly EvaluationRow[]): string {
   return `
   <section class="card">
     <h2>Match evidence <span class="hint">each dimension judged separately; an order disagreement is recorded as a tie by rule</span></h2>
+    ${steady === null ? "" : `<p class="note">${escapeHtml(steady.replaceAll("`", ""))}</p>`}
     ${cards}
   </section>`;
 }

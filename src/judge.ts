@@ -31,6 +31,8 @@ export type JudgedPair = Judgement & {
   verdictKey?: string;
   /** The run this verdict was taken from instead of being asked for again. */
   reusedFrom?: string;
+  /** Every vote behind this verdict (`judge.votes` above 1; canon/votes.ts). */
+  votes?: readonly JudgedPair[];
 };
 
 /** Hash of the judge prompt template with the rubric — part of the evaluator version. */

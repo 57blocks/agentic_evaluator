@@ -43,7 +43,7 @@ export interface DiffManifest {
   /** "scorecard" on a step that picks nobody; absent means pick. */
   decision?: string;
   eligibility?: unknown;
-  judge?: { model?: string };
+  judge?: { model?: string; votes?: number };
   candidates?: Record<string, unknown>;
 }
 
@@ -224,6 +224,7 @@ function setupChanges(a: RunSide, b: RunSide): SetupChange[] {
     // Absent is pick: a run from before scorecards and one that picks read the same.
     ["decision", (s) => s.manifest.decision ?? "pick"],
     ["judge", (s) => s.manifest.judge?.model],
+    ["judge votes per pair", (s) => (s.manifest.judge ? String(s.manifest.judge.votes ?? 1) : undefined)],
     ["selection rule", (s) => s.recommendation?.rule_version],
   ];
   const changes = fields

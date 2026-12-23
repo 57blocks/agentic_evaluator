@@ -10,6 +10,8 @@
 import { isTransportFailure, type LlmTrace } from "../llm.js";
 import { judgePair, pairVerdictKey, type JudgedPair } from "../judge.js";
 import { scoreOne, scoreVerdictKey } from "../score.js";
+import { askVotes } from "./judge-votes.js";
+import { tally } from "../canon/votes.js";
 import type { VerdictReuse } from "./verdict-reuse.js";
 import { mapWithConcurrency } from "./generate.js";
 import { runPairing, type PairingCut } from "./pairing-run.js";
@@ -76,6 +78,14 @@ export async function judgeAll(
   };
   const skipped: SkippedPair[] = [];
   const failures: PairFailure[] = [];
+  const want = suite.judgeVotes ?? 1;
+  // Read-only on purpose: `allows` counts a skip each time it says no.
+  const goOn = (): boolean => {
+    if (signal?.aborted || halt?.tripped) return false;
+    if (!budget.exhausted) return true;
+    budget.markStopped();
+    return false;
+  };
   const run = await runPairing<JudgedPair>({
     pairing: suite.judgePairing,
     candidates: suite.candidates,
@@ -83,19 +93,9 @@ export async function judgeAll(
     available: (c, input) => textOf(c, input) !== null,
     limit,
     winnerOf: (j) => j.overall.resolved,
-    // A tournament's later rounds are not even scheduled once judging has
-    // stopped. Read-only on purpose: `allows` counts a skip each time it says no.
-    proceed: () => {
-      if (signal?.aborted || halt?.tripped) return false;
-      if (!budget.exhausted) return true;
-      budget.markStopped();
-      return false;
-    },
+    // A tournament's later rounds are not even scheduled once judging has stopped.
+    proceed: goOn,
     judge: async (task): Promise<JudgedPair | null> => {
-      if (signal?.aborted) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: "run cancelled before this pair was judged" });
-        return null;
-      }
       const question = {
         judgeModel: suite.judge,
         judgeEndpoint: suite.judgeEndpoint,
@@ -107,39 +107,43 @@ export async function judgeAll(
       };
       // Before the budget and the halt, like a reused trial: it costs nothing
       // now and says nothing about the link.
-      const known = recorded?.pair(pairVerdictKey(question), { inputSlug: task.input, a: task.a, b: task.b });
-      if (known) {
-        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true, reusedFrom: known.reusedFrom });
-        return known;
+      const known = (recorded?.pair(pairVerdictKey(question), { inputSlug: task.input, a: task.a, b: task.b }) ?? []).slice(0, want);
+      if (known.length === want) {
+        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true, reusedFrom: known[0]!.reusedFrom });
+        return tally(known, want);
       }
-      if (!budget.allows("judging")) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: "budget limit reached before this pair was judged" });
+      // Stopped before a call: what earlier runs answered still stands.
+      const stopped = (reason: string): JudgedPair | null => {
+        if (known.length > 0) return tally(known, want);
+        skipped.push({ input: task.input, a: task.a, b: task.b, reason });
         return null;
-      }
-      if (halt && !halt.allows("judging")) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: `run halted on ${haltCause(halt.trippedBy)} before this pair was judged` });
-        return null;
-      }
+      };
+      if (signal?.aborted) return stopped("run cancelled before this pair was judged");
+      if (!budget.allows("judging")) return stopped("budget limit reached before this pair was judged");
+      if (halt && !halt.allows("judging")) return stopped(`run halted on ${haltCause(halt.trippedBy)} before this pair was judged`);
       emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true });
-      try {
-        const judged = await judgePair({
-          ...question,
-          timeoutMs: suite.timeoutMs ?? 240_000,
-          inputSlug: task.input,
-          a: task.a,
-          b: task.b,
-          trace,
-        });
-        budget.add((judged.usage?.costUsd ?? 0) + (judged.usage?.retryCostUsd ?? 0));
-        halt?.record("answered");
-        return judged;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        const failureUsage = usageOfError(err);
-        budget.add(failureUsage.costUsd + failureUsage.retryCostUsd);
+      const failed = (err: unknown): EvaluatorUsage => {
+        const usage = usageOfError(err);
+        budget.add(usage.costUsd + usage.retryCostUsd);
         halt?.record(evaluatorOutcome(err));
-        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: false, error: message });
-        failures.push({ input: task.input, a: task.a, b: task.b, message, usage: usageOfError(err) });
+        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: false, error: err instanceof Error ? err.message : String(err) });
+        return usage;
+      };
+      try {
+        return await askVotes({
+          want,
+          known,
+          goOn,
+          onLost: failed,
+          ask: async () => {
+            const vote = await judgePair({ ...question, timeoutMs: suite.timeoutMs ?? 240_000, inputSlug: task.input, a: task.a, b: task.b, trace });
+            budget.add((vote.usage?.costUsd ?? 0) + (vote.usage?.retryCostUsd ?? 0));
+            halt?.record("answered");
+            return vote;
+          },
+        });
+      } catch (err) {
+        failures.push({ input: task.input, a: task.a, b: task.b, message: err instanceof Error ? err.message : String(err), usage: failed(err) });
         return null;
       }
     },

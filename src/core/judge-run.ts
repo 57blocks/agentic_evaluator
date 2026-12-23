@@ -16,13 +16,13 @@ import path from "node:path";
 import { MAX_ARTIFACT_BYTES } from "../adapters/agent-cli.js";
 import { judgedFiles, renderArtifacts } from "../adapters/deliverable.js";
 import type { ArtifactFile } from "../adapters/types.js";
-import { verdictSource } from "../canon/adapt.js";
+import { pairRow } from "../canon/adapt.js";
 import { buildLedger } from "../canon/cost.js";
 import { judgeDiscrimination } from "../canon/discrimination.js";
 import { short } from "../canon/hash.js";
 import type { RunManifest } from "../canon/manifest.js";
 import { directionality, ratesFor } from "../canon/rates.js";
-import type { DimensionDetail, EvaluationRow, TrialRow } from "../canon/rows.js";
+import type { EvaluationRow, TrialRow } from "../canon/rows.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
 import { endpointUnpriced } from "../providers/index.js";
 import { settingsForManifest } from "../evaluator-settings.js";
@@ -36,6 +36,7 @@ import { writeWorkflowFromSteps } from "./combine.js";
 import { fixturePath, untouchedFiles } from "./fixture.js";
 import { applyExitPolicy } from "./exit-policy.js";
 import { AGENT_LOG, safeName } from "./generate.js";
+import { askVotes } from "./judge-votes.js";
 import { runPairing } from "./pairing-run.js";
 import { describePairing, isCompleteDesign, type Match } from "../canon/pairing.js";
 import { runsRootFor } from "./workspace.js";
@@ -148,8 +149,10 @@ export async function judgeRun(
       limit: opts.concurrency ?? 4,
       winnerOf: (o) => o.j?.overall.resolved ?? null,
       judge: async (p): Promise<Outcome> => {
-        try {
-          const j = await judge({
+        // A failed call was still billed for its attempts; the row keeps that.
+        const usageOf = (err: unknown): EvaluatorUsage | undefined => (err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined);
+        const ask = (): Promise<JudgedPair> =>
+          judge({
             judgeModel: suite.judge,
             judgeEndpoint: suite.judgeEndpoint,
             settings: suite.judgeSettings,
@@ -163,10 +166,10 @@ export async function judgeRun(
             timeoutMs: 240_000,
             traceContext: { phase: "judge-run", step: suite.step },
           });
-          return { p, j };
+        try {
+          return { p, j: await askVotes({ want: suite.judgeVotes ?? 1, ask, onLost: (err) => usageOf(err) ?? summarizeAttempts([]) }) };
         } catch (err) {
-          // A failed call was still billed for its attempts; the row keeps that.
-          const usage = err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined;
+          const usage = usageOf(err);
           return { p, j: null, error: err instanceof Error ? err.message : String(err), ...(usage ? { usage } : {}) };
         }
       },
@@ -188,28 +191,7 @@ export async function judgeRun(
           ...(usage ? { cost: { usd: usage.costUsd, retry_usd: usage.retryCostUsd, source: usage.costSource, calls: usage.calls }, ms: usage.ms } : {}),
         };
       }
-      const dimensions: Record<string, "a" | "b" | "tie"> = {};
-      const detail: Record<string, DimensionDetail> = {};
-      for (const [k, v] of Object.entries(j.dimensions)) {
-        dimensions[k] = v.resolved;
-        detail[k] = { forward: v.forward, reverse: v.reverse, resolved: v.resolved, ...(v.reason ? { reason: v.reason } : {}) };
-      }
-      return {
-        run,
-        step: suite.step,
-        evaluator: PAIRWISE_EVALUATOR_ID,
-        version,
-        state: "pass",
-        subject: { kind: "pair", a: p.a, b: p.b, input: p.input },
-        dimensions,
-        dimension_detail: detail,
-        overall: j.overall.resolved,
-        overall_detail: { forward: j.overall.forward, reverse: j.overall.reverse, resolved: j.overall.resolved },
-        ...verdictSource(j),
-        evidence: j.overall.reason,
-        cost: { usd: j.usage.costUsd, retry_usd: j.usage.retryCostUsd, source: j.usage.costSource, calls: j.usage.calls },
-        ms: j.usage.ms,
-      };
+      return pairRow(j, { run, step: suite.step, evaluator: PAIRWISE_EVALUATOR_ID, version });
     });
 
     // Each judged output carries its record against the others.
@@ -251,6 +233,7 @@ export async function judgeRun(
         provider_route: manifest.judge.provider_route,
         methods,
         ...(suite.judgePairing ? { pairing: suite.judgePairing } : {}),
+        ...(suite.judgeVotes ? { votes: suite.judgeVotes } : {}),
         ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
       },
       evaluators: { ...manifest.evaluators, rubric_sha256: sha256(rubric), judge_template_sha256: judgePromptTemplateSha(rubric, dims) },

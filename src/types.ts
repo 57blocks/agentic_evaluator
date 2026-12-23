@@ -152,6 +152,8 @@ export interface Suite {
    * `agenteval judge`; read `judgeMethods` before acting on it.
    */
   judgePairing?: Pairing;
+  /** `judge.votes`: how many times each pair is judged, the majority deciding (canon/votes.ts). Absent is once. */
+  judgeVotes?: number;
   /**
    * `evaluators.judge.show`: for command candidates, the files the judge reads
    * (globs relative to the work dir). Every file when omitted.

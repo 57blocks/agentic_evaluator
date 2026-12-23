@@ -20,7 +20,7 @@ function planLines(p: StepPlan): string[] {
   const scheme = p.pairing ? `, ${describePairing(p.pairing)}` : "";
   // A tournament's count is a ceiling: rematches are skipped, absent outputs sit out.
   const upTo = p.pairing && p.pairing.scheme !== "reference" ? "up to " : "";
-  const pairwise = p.pairs > 0 ? `${upTo}${p.pairs} pairs${scheme} (${upTo}${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
+  const pairwise = p.pairs > 0 ? `${upTo}${p.pairs} pairs${scheme}${p.votes ? ` × ${p.votes} votes` : ""} (${upTo}${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
   const absolute = p.scoreCalls > 0 ? `${p.scoreCalls} calls` : "off";
   return [
     `\n▶ ${p.suiteId} / ${p.step} [${p.producer}] — ${p.candidates} candidates × ${p.inputs} inputs × ${p.trials} trials`,

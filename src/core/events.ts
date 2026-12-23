@@ -34,8 +34,10 @@ export interface StepPlan {
   generations: number;
   /** Pairwise comparisons; 0 when the method is not declared. */
   pairs: number;
-  /** Judge calls, two per pair (each order). */
+  /** Judge calls, two per pair (each order) and vote. */
   judgeCalls: number;
+  /** Verdicts asked for on each pair (`judge.votes`); absent when one. */
+  votes?: number;
   /** Which pairs are judged (canon/pairing.ts); absent when every pair is. */
   pairing?: Pairing;
   /** Absolute-scoring calls; 0 when the method is not declared. */
