@@ -36,7 +36,10 @@ export const RUN_HELP = `agenteval run <task> [options]
   --reuse             reuse a prior identical generation (matched on trial hash),
                       failures included: a refusal, a malformed answer, and a
                       timeout that had at least today's limit stay what they
-                      were; a provider error is generated again
+                      were; a provider error is generated again. Judge
+                      verdicts and 1–5 grades are reused too, when the judge
+                      was already asked the same question; \`agenteval judge\`
+                      asks the pairs again
   --reuse-from RUN[,RUN]
                       --reuse, but only from these runs (directory names under
                       runs/): resume your own round without picking up another

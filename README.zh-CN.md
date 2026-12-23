@@ -561,7 +561,7 @@ agenteval review <run>                      # 打开看板的评审页面
       argv: [node, agents/run.mjs, "{{input}}"]
 ```
 
-它在一个全新的空工作目录中运行。`{{input}}` 会被替换为测试用例（同时写入 `.eval-input.txt`），`{{workdir}}` 会被替换为工作目录的路径。它留下的文件就是它的交付物；如果没有留下文件，交付物就是它的 stdout，`kind: command` 校验会把它当作 `output.txt` 读取。在带校验的步骤上，如果命令没有留下任何可供校验读取的东西，就算没有完成（`malformed`，并附原因）：既没有文件，stdout 也为空；或者校验只读文件（`tsc`、`findings-match`）而它没有留下文件。它写到 stderr 的内容会保存在日志里，但绝不会被当作答案。它必须以 0 退出：非零退出会被记为一次失败的尝试（原因是退出码），即使它留下了文件。相对路径相对于任务目录解析。评审会读取它留下的每个文件；如果留下的是一整个项目，可以用 `evaluators.judge.show`（glob，如 `[README.md, "src/**"]`）把评审读取的内容、以及报告展示的内容限定在这些文件上。校验仍然拿到全部文件。使用 `x-harness: { producer: codegen }`。加上 `image:` 即可在 Docker 中运行（见[安全](#safety)）；`agenteval init` 和 `custom-check` 示例都是可以直接运行的例子。
+它在一个全新的空工作目录中运行。`{{input}}` 会被替换为测试用例（同时写入 `.eval-input.txt`），`{{workdir}}` 会被替换为工作目录的路径。它留下的文件就是它的交付物；如果没有留下文件，交付物就是它的 stdout，`kind: command` 校验会把它当作 `output.txt` 读取。在带校验的步骤上，如果命令没有留下任何可供校验读取的东西，就算没有完成（`malformed`，并附原因）：既没有文件，stdout 也为空；或者校验只读文件（`tsc`、`findings-match`）而它没有留下文件。它写到 stderr 的内容会保存在日志里，但绝不会被当作答案。它必须以 0 退出：非零退出会被记为一次失败的尝试（原因是退出码），即使它留下了文件。相对路径相对于任务目录解析。评审会读取它留下的每个文件；如果留下的是一整个项目，可以用 `evaluators.judge.show`（glob，如 `[README.md, "src/**"]`）把评审读取的内容、以及报告展示的内容限定在这些文件上，其中该测试用例的 fixture 里本来就有、命令也没有改动的文件不算在内。校验仍然拿到全部文件。使用 `x-harness: { producer: codegen }`。加上 `image:` 即可在 Docker 中运行（见[安全](#safety)）；`agenteval init` 和 `custom-check` 示例都是可以直接运行的例子。
 
 `--reuse` 按候选的声明来匹配试验，而不是按它的命令所运行的代码：修复了 `agents/run.sh` 里的 bug，旧结果照样会被复用。把决定这个命令本身的文件列在 `cli.version_files` 下（相对于任务目录，和校验的一样）：它们的内容会被哈希进试验的身份，所以编辑其中任何一个，都会让该候选的每次试验都成为新的试验。
 
@@ -938,7 +938,12 @@ evaluators:
 一次长时间运行如果中途挂掉，用 `agenteval run <task> --yes
 --reuse` 恢复：每个试验一结束就写入日志
 （`trials.partial.jsonl`），`--reuse` 既从这里、也从已完成的运行中取用已完成的试验，
-所以只有未完成的会重新运行。
+所以只有未完成的会重新运行。评审的两两对比结论和 1–5 分也同样保留：
+如果评审已经被问过同一个问题（同样的产物、rubric 和维度，发给同一个模型、
+端点和设置），就直接复用；其中任何一项变了，或者上次评审出错，就重新问。
+复用的行在 `reused_from` 里写明来自哪次运行，`GAPS.md` 会给出数量。
+在此之前记录的运行没有可供匹配的键，所以它们的对比会再评审一次。
+如果想要的是再判一次，`agenteval judge <task> <run>` 总会重新评审两两对比。
 
 <a id="how-much-to-trust-a-result"></a>
 

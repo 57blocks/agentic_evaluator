@@ -12,6 +12,7 @@ import { complete, LlmError, type LlmTrace } from "./llm.js";
 import type { ModelEndpoint } from "./providers/types.js";
 import { capMessage, stoppedAtCap, type EvaluatorSettings } from "./evaluator-settings.js";
 import { sha256 } from "./canon/hash.js";
+import { verdictKey } from "./canon/verdict-key.js";
 import {
   attemptFrom,
   EvaluatorCallError,
@@ -24,7 +25,13 @@ import type { DimensionVerdict, Judgement, Winner } from "./types.js";
 export const PAIRWISE_EVALUATOR_ID = "pairwise-swap";
 
 /** A judgement plus what it cost to obtain (both rounds, all attempts). */
-export type JudgedPair = Judgement & { usage: EvaluatorUsage };
+export type JudgedPair = Judgement & {
+  usage: EvaluatorUsage;
+  /** The question asked (canon/verdict-key.ts). */
+  verdictKey?: string;
+  /** The run this verdict was taken from instead of being asked for again. */
+  reusedFrom?: string;
+};
 
 /** Hash of the judge prompt template with the rubric — part of the evaluator version. */
 export function judgePromptTemplateSha(rubric: string, dimensions: readonly string[]): string {
@@ -230,6 +237,24 @@ function resolveAxis(fwd: RawAxis, rev: RawAxis): DimensionVerdict {
   };
 }
 
+type PairQuestion = Pick<Parameters<typeof judgePair>[0], "judgeModel" | "judgeEndpoint" | "settings" | "rubric" | "dimensions" | "aText" | "bText">;
+
+/**
+ * The key of the question `judgePair` asks. Order matters: with a and b
+ * exchanged the reasons, which speak of "Output A", would name the wrong side.
+ */
+export function pairVerdictKey(q: PairQuestion): string {
+  return verdictKey({
+    kind: "pair",
+    prompt: buildPrompt(q.rubric, q.dimensions, q.aText, q.bText),
+    model: q.judgeModel,
+    route: q.judgeEndpoint?.route,
+    baseUrl: q.judgeEndpoint?.baseUrl,
+    maxTokens: q.settings?.maxTokens ?? JUDGE_MAX_TOKENS,
+    reasoningEffort: q.settings?.reasoningEffort,
+  });
+}
+
 /**
  * Compare candidate `a` (output `aText`) vs `b` (output `bText`).
  * Runs forward (a=A, b=B) and reverse (b=A, a=B); resolves each dimension AND
@@ -302,5 +327,6 @@ export async function judgePair(params: {
     dimensions,
     overall: resolveAxis(fwd.verdict.overall, rev.verdict.overall),
     usage: summarizeAttempts([...fwd.attempts, ...rev.attempts]),
+    verdictKey: pairVerdictKey(params),
   };
 }

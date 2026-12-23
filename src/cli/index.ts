@@ -47,7 +47,7 @@ const VALUED = ["workspace", "concurrency", "port", "step", "candidate"] as cons
 export const COMMANDS: Record<string, Command> = {
   "check-task": { summary: "check a task before paying for a run", help: CHECK_TASK_HELP, valued: VALUED, run: cmdCheckTask },
   plan: { summary: "say what a run would cost, and do none of it", help: PLAN_HELP, valued: VALUED, run: cmdPlan },
-  run: { summary: "execute a task", help: RUN_HELP, valued: VALUED, run: cmdRun },
+  run: { summary: "execute a task", help: RUN_HELP, valued: [...VALUED, "reuse-from"], run: cmdRun },
   ls: { summary: "list the workspace's tasks and their runs", help: LS_HELP, valued: VALUED, run: cmdLs },
   init: { summary: "create a runnable task to edit", help: INIT_HELP, valued: VALUED, run: cmdInit },
   models: { summary: "are this task's models reachable from here, and at what price", help: MODELS_HELP, valued: VALUED, run: cmdModels },

@@ -94,8 +94,8 @@ export type RunEvent =
       skipReason?: "budget" | "early-stop" | HaltSkipReason;
       error?: string;
     }
-  | { type: "judge"; step: string; a: string; b: string; input: string; ok: boolean; error?: string }
-  | { type: "score"; step: string; candidate: string; input: string; trial: number; ok: boolean; error?: string }
+  | { type: "judge"; step: string; a: string; b: string; input: string; ok: boolean; error?: string; /** Run directory the verdict was taken from instead of asking again. */ reusedFrom?: string }
+  | { type: "score"; step: string; candidate: string; input: string; trial: number; ok: boolean; error?: string; reusedFrom?: string }
   | {
       type: "budget.stopped";
       limitUsd: number | null;

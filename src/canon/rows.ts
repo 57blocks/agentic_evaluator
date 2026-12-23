@@ -131,6 +131,15 @@ export interface EvaluationRow {
    */
   score_detail?: Record<string, ScoreDetail>;
   overall?: Winner | number;
+  /** Pairwise only: both rounds behind `overall` (its reason is `evidence`). Absent on older rows. */
+  overall_detail?: DimensionDetail;
+  /**
+   * Judge rows: the question this answers (canon/verdict-key.ts), which is
+   * what `--reuse` matches on. Absent on older rows, which are never reused.
+   */
+  verdict_key?: string;
+  /** The run directory this verdict was taken from (`--reuse`); `cost` is then what it cost when it was asked. Absent when asked in this run. */
+  reused_from?: string;
   evidence?: string;
   reason?: string;
   cost?: { usd: number; retry_usd: number; source: CostSource; calls: number };

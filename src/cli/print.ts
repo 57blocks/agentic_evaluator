@@ -67,10 +67,12 @@ export function formatEvent(e: RunEvent): string[] {
       return [`  ${e.state.padEnd(8)} ${who} (${secs}${cost})${why}${check}`];
     }
     case "judge":
+      if (e.reusedFrom) return [`  reuse  judge ${e.a} vs ${e.b} · ${e.input}  ← ${e.reusedFrom}`];
       return e.ok
         ? [`  judge  ${e.a} vs ${e.b} · ${e.input}`]
         : [`  judge EVALUATOR_ERROR  ${e.a} vs ${e.b} · ${e.input}: ${e.error ?? ""}`];
     case "score":
+      if (e.reusedFrom) return [`  reuse  score ${e.candidate} · ${e.input} · t${e.trial}  ← ${e.reusedFrom}`];
       return e.ok
         ? [`  score  ${e.candidate} · ${e.input} · t${e.trial}`]
         : [`  score EVALUATOR_ERROR  ${e.candidate} · ${e.input} · t${e.trial}: ${e.error ?? ""}`];

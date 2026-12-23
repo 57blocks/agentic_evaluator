@@ -801,7 +801,8 @@ stderr is kept in the log, never read as the answer. It must exit 0: a non-zero 
 exit code as the reason), even if it left files behind. Relative paths resolve
 against the task directory. The judge reads every file it left; when that is
 a whole project, `evaluators.judge.show` (globs such as `[README.md, "src/**"]`)
-narrows what the judge reads, and what the report shows, to those files. The
+narrows what the judge reads, and what the report shows, to those files, minus
+any the input's fixture already held and the command left as they were. The
 check still gets every file. Use `x-harness: { producer: codegen }`. Add
 `image:` to run it in Docker (see [Safety](#safety)); `agenteval init` and the
 `custom-check` sample are working examples.
@@ -1442,7 +1443,14 @@ Swiss round skips a rematch.
 A long run that dies part way is resumed with `agenteval run <task> --yes
 --reuse`: every trial is journaled the moment it finishes
 (`trials.partial.jsonl`), and `--reuse` takes finished trials from there as
-well as from completed runs, so only the unfinished ones run again.
+well as from completed runs, so only the unfinished ones run again. The
+judge's verdicts and 1–5 grades are kept the same way: one is reused when the
+judge was already asked the same question, meaning the same outputs, rubric and
+dimensions put to the same model, endpoint and settings, and it is asked again
+when any of those changed or the judge failed. A reused row names its run in
+`reused_from`, and `GAPS.md` counts them. Runs recorded before this have no key
+to match on, so their pairs are judged once more. To get a second opinion
+instead, `agenteval judge <task> <run>` always asks the pairs again.
 
 ### How much to trust a result
 

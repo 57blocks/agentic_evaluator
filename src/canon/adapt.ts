@@ -17,6 +17,9 @@ import type { SuccessCriteria } from "./types.js";
 
 export interface ScoredRecord extends ScoreRecord {
   usage: EvaluatorUsage;
+  /** The question asked (canon/verdict-key.ts), and the run its answer was taken from when it was not asked again. */
+  verdictKey?: string;
+  reusedFrom?: string;
 }
 
 export interface PairFailure {
@@ -160,6 +163,12 @@ export function toTrialRows(input: AdaptInput): TrialRow[] {
   });
 }
 
+/** What `--reuse` matches a judge row on, and where a reused one came from. */
+export const verdictSource = (v: { verdictKey?: string; reusedFrom?: string }): Pick<EvaluationRow, "verdict_key" | "reused_from"> => ({
+  ...(v.verdictKey ? { verdict_key: v.verdictKey } : {}),
+  ...(v.reusedFrom ? { reused_from: v.reusedFrom } : {}),
+});
+
 const costOf = (u: EvaluatorUsage): EvaluationRow["cost"] => ({
   usd: u.costUsd,
   retry_usd: u.retryCostUsd,
@@ -206,6 +215,8 @@ export function toEvaluationRows(input: AdaptInput): EvaluationRow[] {
       dimensions,
       dimension_detail: dimensionDetail,
       overall: j.overall.resolved,
+      overall_detail: { forward: j.overall.forward, reverse: j.overall.reverse, resolved: j.overall.resolved },
+      ...verdictSource(j),
       evidence: j.overall.reason,
       cost: costOf(j.usage),
       ms: j.usage.ms,
@@ -250,6 +261,7 @@ export function toEvaluationRows(input: AdaptInput): EvaluationRow[] {
         }),
       ),
       overall: s.overall,
+      ...verdictSource(s),
       ...(s.reasons?.overall ? { reason: s.reasons.overall } : {}),
       cost: costOf(s.usage),
       ms: s.usage.ms,

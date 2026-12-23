@@ -123,6 +123,18 @@ function selfReportedCostGap(trials: readonly TrialRow[], selfReporting: readonl
   return `- generation cost: **self-reported** by ${reported.join(", ")} through \`.eval-usage.json\` (the spec declares \`cli.reports_usage\`). Recorded as \`estimated\`; not verified by the harness, so it is only as trustworthy as the command that wrote it.`;
 }
 
+/** A reused verdict is one draw of the judge carried forward, not a second opinion that agreed. */
+function reusedVerdictsGap(evaluations: readonly EvaluationRow[]): string | null {
+  const verdicts = evaluations.filter((e) => e.verdict_key !== undefined);
+  const reused = verdicts.filter((e) => e.reused_from !== undefined);
+  if (reused.length === 0) return null;
+  const from = [...new Set(reused.map((e) => e.reused_from!))].sort();
+  return (
+    `- judge verdicts: ${reused.length} of ${verdicts.length} were taken from earlier runs (${from.join(", ")}) because the judge had already answered the same question, and were not asked again. ` +
+    "Their cost in the ledger is what they cost when they were asked, as for a reused trial; nothing was billed for them in this run. `agenteval judge <task> <run>` asks the pairs again."
+  );
+}
+
 export function buildGaps(
   trials: readonly TrialRow[],
   evaluations: readonly EvaluationRow[],
@@ -194,6 +206,8 @@ export function buildGaps(
       ? `- evaluator errors: ${evaluatorErrors} evaluator invocation(s) failed and are recorded as evaluator_error rows (excluded from candidate rates).`
       : "- evaluator errors: none in this run.",
   );
+  const reused = reusedVerdictsGap(evaluations);
+  if (reused !== null) lines.push(reused);
   if (judgeMethods && !judgeMethods.includes("absolute-1-5")) {
     lines.push(
       "- absolute 1–5 scoring: **not run** — the spec declares `methods` without `absolute-1-5`. Magnitude is therefore not observed at all in this run; the empty score columns are a declaration, not a failure.",

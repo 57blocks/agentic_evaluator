@@ -7,6 +7,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import type { ArtifactFile } from "../adapters/types.js";
 import { sha256 } from "../canon/hash.js";
 import type { Suite } from "../types.js";
 
@@ -36,6 +37,15 @@ export async function fixtureSha(dir: string): Promise<string> {
     parts.push(`${path.relative(dir, abs).split(path.sep).join("/")}\0${bytes}`);
   }
   return sha256(parts.join("\n"));
+}
+
+/** Which of an agent's files the fixture already held, unchanged: the starting state, not its work. */
+export async function untouchedFiles(files: readonly ArtifactFile[], fixture: string | null): Promise<ReadonlySet<string>> {
+  if (!fixture) return new Set();
+  const same = await Promise.all(
+    files.map((f) => fs.readFile(path.join(fixture, f.path), "utf-8").then((before) => before === f.content, () => false)),
+  );
+  return new Set(files.filter((_, i) => same[i]).map((f) => f.path));
 }
 
 /** The input identity a trial hash covers: the text, plus the fixture when there is one. */

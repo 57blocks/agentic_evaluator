@@ -13,15 +13,16 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { renderArtifacts } from "../adapters/deliverable.js";
+import { MAX_ARTIFACT_BYTES } from "../adapters/agent-cli.js";
+import { judgedFiles, renderArtifacts } from "../adapters/deliverable.js";
 import type { ArtifactFile } from "../adapters/types.js";
+import { verdictSource } from "../canon/adapt.js";
 import { buildLedger } from "../canon/cost.js";
 import { judgeDiscrimination } from "../canon/discrimination.js";
 import { short } from "../canon/hash.js";
 import type { RunManifest } from "../canon/manifest.js";
 import { directionality, ratesFor } from "../canon/rates.js";
 import type { DimensionDetail, EvaluationRow, TrialRow } from "../canon/rows.js";
-import { matchesShow } from "../canon/show.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
 import { endpointUnpriced } from "../providers/index.js";
 import { settingsForManifest } from "../evaluator-settings.js";
@@ -32,7 +33,7 @@ import { writeRunReport } from "../report-v2.js";
 import { ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { loadWorkflow } from "../spec/load-spec.js";
 import { writeWorkflowFromSteps } from "./combine.js";
-import { fixturePath } from "./fixture.js";
+import { fixturePath, untouchedFiles } from "./fixture.js";
 import { applyExitPolicy } from "./exit-policy.js";
 import { AGENT_LOG, safeName } from "./generate.js";
 import { runPairing } from "./pairing-run.js";
@@ -59,17 +60,11 @@ async function filesIn(root: string): Promise<Map<string, Buffer>> {
 
 /** What the judge reads of one trial: shown files, minus those the fixture already had unchanged. */
 export async function answerText(trialDir: string, show: readonly string[] | undefined, fixture: string | null): Promise<string> {
-  const files = await filesIn(trialDir);
-  const start = fixture ? await filesIn(fixture) : new Map<string, Buffer>();
-  const kept: ArtifactFile[] = [];
-  for (const [rel, bytes] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    if (show && show.length > 0 && !matchesShow(rel, show)) continue;
-    const before = start.get(rel);
-    if (before && before.equals(bytes)) continue;
-    if (bytes.subarray(0, 8192).includes(0)) continue;
-    kept.push({ path: rel, content: bytes.toString("utf-8") });
-  }
-  return renderArtifacts(kept);
+  // Left out as when the trial ran (agent-cli's collectFiles): binary files and dumps.
+  const files: ArtifactFile[] = [...(await filesIn(trialDir))]
+    .filter(([, bytes]) => bytes.length <= MAX_ARTIFACT_BYTES && !bytes.subarray(0, 8192).includes(0))
+    .map(([rel, bytes]) => ({ path: rel, content: bytes.toString("utf-8") }));
+  return renderArtifacts(judgedFiles(files, show && show.length > 0 ? show : ["**"], await untouchedFiles(files, fixture)));
 }
 
 async function readJsonl<T>(file: string): Promise<T[]> {
@@ -209,6 +204,8 @@ export async function judgeRun(
         dimensions,
         dimension_detail: detail,
         overall: j.overall.resolved,
+        overall_detail: { forward: j.overall.forward, reverse: j.overall.reverse, resolved: j.overall.resolved },
+        ...verdictSource(j),
         evidence: j.overall.reason,
         cost: { usd: j.usage.costUsd, retry_usd: j.usage.retryCostUsd, source: j.usage.costSource, calls: j.usage.calls },
         ms: j.usage.ms,

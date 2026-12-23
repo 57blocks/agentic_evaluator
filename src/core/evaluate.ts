@@ -8,8 +8,9 @@
  */
 
 import { isTransportFailure, type LlmTrace } from "../llm.js";
-import { judgePair, type JudgedPair } from "../judge.js";
-import { scoreOne } from "../score.js";
+import { judgePair, pairVerdictKey, type JudgedPair } from "../judge.js";
+import { scoreOne, scoreVerdictKey } from "../score.js";
+import type { VerdictReuse } from "./verdict-reuse.js";
 import { mapWithConcurrency } from "./generate.js";
 import { runPairing, type PairingCut } from "./pairing-run.js";
 import type { RunEventSink } from "./events.js";
@@ -64,6 +65,8 @@ export async function judgeAll(
   halt?: ProviderErrorHalt,
   /** Cancelled: pairs not yet dispatched are skipped, like a budget stop. */
   signal?: AbortSignal,
+  /** Verdicts earlier runs recorded (`--reuse`); absent, every pair is asked. */
+  recorded?: VerdictReuse,
 ): Promise<JudgeOutcome> {
   const texts = new Map<string, string | null>();
   const textOf = (candidate: string, inputSlug: string): string | null => {
@@ -93,6 +96,22 @@ export async function judgeAll(
         skipped.push({ input: task.input, a: task.a, b: task.b, reason: "run cancelled before this pair was judged" });
         return null;
       }
+      const question = {
+        judgeModel: suite.judge,
+        judgeEndpoint: suite.judgeEndpoint,
+        settings: suite.judgeSettings,
+        rubric,
+        dimensions: suite.dimensions ?? [],
+        aText: textOf(task.a, task.input)!,
+        bText: textOf(task.b, task.input)!,
+      };
+      // Before the budget and the halt, like a reused trial: it costs nothing
+      // now and says nothing about the link.
+      const known = recorded?.pair(pairVerdictKey(question), { inputSlug: task.input, a: task.a, b: task.b });
+      if (known) {
+        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true, reusedFrom: known.reusedFrom });
+        return known;
+      }
       if (!budget.allows("judging")) {
         skipped.push({ input: task.input, a: task.a, b: task.b, reason: "budget limit reached before this pair was judged" });
         return null;
@@ -104,17 +123,11 @@ export async function judgeAll(
       emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true });
       try {
         const judged = await judgePair({
-          judgeModel: suite.judge,
-          judgeEndpoint: suite.judgeEndpoint,
-          settings: suite.judgeSettings,
+          ...question,
           timeoutMs: suite.timeoutMs ?? 240_000,
-          rubric,
-          dimensions: suite.dimensions ?? [],
           inputSlug: task.input,
           a: task.a,
-          aText: textOf(task.a, task.input)!,
           b: task.b,
-          bText: textOf(task.b, task.input)!,
           trace,
         });
         budget.add((judged.usage?.costUsd ?? 0) + (judged.usage?.retryCostUsd ?? 0));
@@ -147,6 +160,8 @@ export interface ScoreHooks {
   emit?: RunEventSink;
   /** Cancelled: outputs not yet dispatched are not scored. */
   signal?: AbortSignal;
+  /** Grades earlier runs recorded (`--reuse`); absent, every output is graded. */
+  recorded?: VerdictReuse;
 }
 
 /**
@@ -171,17 +186,19 @@ export async function scoreAll(
   const oks = records.filter((r) => r.status === "ok" && r.text.trim());
   await mapWithConcurrency(oks, limit, async (r): Promise<void> => {
     if (hooks.signal?.aborted) return;
+    const question = { judgeModel: suite.judge, judgeEndpoint: suite.judgeEndpoint, settings: suite.judgeSettings, rubric, dimensions, text: r.text };
+    const known = hooks.recorded?.score(scoreVerdictKey(question), { candidate: r.candidate, inputSlug: r.inputSlug, trial: r.trial });
+    if (known) {
+      hooks.emit?.({ type: "score", step: suite.step, candidate: r.candidate, input: r.inputSlug, trial: r.trial, ok: true, reusedFrom: known.reusedFrom });
+      hooks.onScored?.(known);
+      return;
+    }
     if (budget && !budget.allows("scoring")) return;
     if (halt && !halt.allows("scoring")) return;
     hooks.emit?.({ type: "score", step: suite.step, candidate: r.candidate, input: r.inputSlug, trial: r.trial, ok: true });
     try {
       const s = await scoreOne({
-        judgeModel: suite.judge,
-        judgeEndpoint: suite.judgeEndpoint,
-        settings: suite.judgeSettings,
-        rubric,
-        dimensions,
-        text: r.text,
+        ...question,
         timeoutMs: suite.timeoutMs ?? 240_000,
         trace: hooks.trace,
         traceContext: { candidate: r.candidate, input: r.inputSlug, trial: r.trial },
@@ -194,6 +211,7 @@ export async function scoreAll(
         overall: s.overall,
         reasons: s.reasons,
         usage: s.usage,
+        verdictKey: s.verdictKey,
       };
       budget?.add(s.usage.costUsd + s.usage.retryCostUsd);
       halt?.record("answered");
