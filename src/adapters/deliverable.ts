@@ -20,8 +20,9 @@ export function renderArtifacts(artifacts: readonly ArtifactFile[]): string {
 /**
  * An agent's files as a judge reads them under `judge.show`: the ones shown,
  * minus those its fixture already held as they are, in path order. A run, a
- * reuse of it and `agenteval judge` all choose by this one rule, so one
- * trial is always one text: what a recorded verdict is matched on.
+ * reuse of it and `agenteval judge` all choose by this rule, so a trial gives
+ * one text, which is what a recorded verdict is matched on. Without `show` a
+ * run records every file, and only `agenteval judge` applies this.
  */
 export function judgedFiles(files: readonly ArtifactFile[], show: readonly string[], untouched: ReadonlySet<string>): ArtifactFile[] {
   return files

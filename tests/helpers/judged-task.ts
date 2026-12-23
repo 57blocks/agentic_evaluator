@@ -26,9 +26,10 @@ export type Verdict = (pair: string, nth: number) => string | null;
 const FIRST_SHOWN: Verdict = () => "first";
 
 /** Counts its calls. A pair is judged in two orders, so its nth judging is calls 2n and 2n+1 on it. */
-export async function fakeJudge(t: TestContext, verdict: Verdict = FIRST_SHOWN): Promise<{ url: string; calls: () => number; breakDown: (on: boolean) => void }> {
+export async function fakeJudge(t: TestContext, verdict: Verdict = FIRST_SHOWN): Promise<{ url: string; calls: () => number; breakDown: (on: boolean) => void; answer: (v: Verdict) => void }> {
   let calls = 0;
   let broken = false;
+  let says = verdict;
   const seen = new Map<string, number>();
   const reply = (body: string): string => {
     if (broken) return "I would rather not say.";
@@ -36,7 +37,7 @@ export async function fakeJudge(t: TestContext, verdict: Verdict = FIRST_SHOWN):
     const [first, second] = [...body.matchAll(/notes by (\w+)/g)].map((m) => m[1]!) as [string, string];
     const pair = [first, second].sort().join(" ");
     const nth = Math.floor((seen.get(pair) ?? 0) / 2);
-    const named = verdict(pair, nth);
+    const named = says(pair, nth);
     if (named === null) return "I would rather not say.";
     seen.set(pair, (seen.get(pair) ?? 0) + 1);
     const winner = axis(named === "tie" ? "tie" : named === "first" || named === first ? "A" : "B");
@@ -54,7 +55,7 @@ export async function fakeJudge(t: TestContext, verdict: Verdict = FIRST_SHOWN):
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, calls: () => calls, breakDown: (on) => { broken = on; } };
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, calls: () => calls, breakDown: (on) => { broken = on; }, answer: (v) => { says = v; } };
 }
 
 const AGENT = `import fs from "node:fs";
@@ -75,7 +76,8 @@ export async function judgedTask(t: TestContext, judgeUrl: string): Promise<{ ws
     "inputs/app.txt": "write the notes\n",
     "fixture/app/out/README.md": "already here, shown, and left alone\n",
     "agent.mjs": AGENT,
-    "check.mjs": 'console.log(JSON.stringify({ evidence: "ok" }));\n',
+    // Like a check that lays held-out tests into the tree: what is kept is no longer what the agent left.
+    "check.mjs": 'import fs from "node:fs";\nfs.writeFileSync("out/Zed.md", "graded\\n");\nfs.writeFileSync("out/held-out.md", "a test\\n");\nconsole.log(JSON.stringify({ evidence: "ok" }));\n',
     "rubric.md": "Prefer the clearer notes.\n",
     "spec.yaml": `protocol_version: "0.3"
 run_name: notes

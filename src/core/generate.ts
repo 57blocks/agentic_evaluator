@@ -258,17 +258,18 @@ async function regradeIfChanged(
 }
 
 /**
- * What the judge reads of a reused agent trial: the files it left, through the
- * step's `judge.show` as it is now. The text recorded when the trial ran was
- * cut by the `show` of that day; one declared or narrowed since would leave
- * the judge the whole work tree. Null when the recorded text stands: no
- * `show`, no kept files, or none of them shown.
+ * What the judge reads of a reused agent trial, when the text recorded with it
+ * does not stand: the files it left, through the step's `judge.show` as it is
+ * now. A `show` declared or narrowed since would otherwise leave the judge the
+ * whole work tree. Null when the recorded text stands: no `show`, the same one
+ * as when it was recorded, no kept files, or none of them shown.
  */
 export async function reusedJudgeText(suite: Suite, fromRun: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<string | null> {
   if (!suite.judgeShow || suite.judgeShow.length === 0) return null;
   const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
   if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return null;
-  const { answerText } = await import("./judge-run.js");
+  const { answerText, recordedText } = await import("./judge-run.js");
+  if ((await recordedText(fromRun, path.basename(kept), suite.judgeShow)) !== null) return null;
   const text = await answerText(kept, suite.judgeShow, fixturePath(suite, t.inputSlug));
   return text.trim() === "" ? null : text;
 }

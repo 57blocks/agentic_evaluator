@@ -74,7 +74,11 @@ function scoreFrom({ row, from }: Found, key: string, of: { candidate: string; i
   };
 }
 
-/** Every keyed verdict under `dirs`; the first directory holding a key wins, so pass the newest run first. */
+/**
+ * Every keyed verdict under `dirs`, newest run first. A verdict asked for in
+ * its own run wins over a copy a later `--reuse` made: `agenteval judge` may
+ * have asked again since, and the copy would bring the old answer back.
+ */
 export async function loadVerdicts(dirs: readonly string[]): Promise<VerdictReuse> {
   const found = new Map<string, Found>();
   for (const dir of dirs) {
@@ -85,7 +89,8 @@ export async function loadVerdicts(dirs: readonly string[]): Promise<VerdictReus
       // An evaluator error is not a verdict: whatever stopped the judge may be gone now.
       if (!row?.verdict_key || row.state !== "pass") continue;
       const id = `${row.evaluator}:${row.verdict_key}`;
-      if (!found.has(id)) found.set(id, { row, from: displayPath(dir) });
+      const held = found.get(id);
+      if (!held || (held.row.reused_from !== undefined && row.reused_from === undefined)) found.set(id, { row, from: displayPath(dir) });
     }
   }
   return {

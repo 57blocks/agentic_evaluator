@@ -68,6 +68,19 @@ export async function answerText(trialDir: string, show: readonly string[] | und
   return renderArtifacts(judgedFiles(files, show && show.length > 0 ? show : ["**"], await untouchedFiles(files, fixture)));
 }
 
+/**
+ * The text recorded in `raw/` when the trial finished, if it was cut by the
+ * `judge.show` the step has now. It is what the agent left; the kept files are
+ * what the check left of that (one that copies held-out tests into the tree
+ * changes them). Null when the run used another `show`, or did not record one.
+ */
+export async function recordedText(stepDir: string, trialName: string, show: readonly string[] | undefined): Promise<string | null> {
+  if (!show || show.length === 0) return null;
+  const manifest = await fs.readFile(path.join(stepDir, "manifest.json"), "utf-8").then((t) => JSON.parse(t) as RunManifest, () => null);
+  if (JSON.stringify(manifest?.judge?.show) !== JSON.stringify(show)) return null;
+  return fs.readFile(path.join(stepDir, "raw", `${trialName}.txt`), "utf-8").catch(() => null);
+}
+
 async function readJsonl<T>(file: string): Promise<T[]> {
   const raw = await fs.readFile(file, "utf-8").catch(() => "");
   return raw.split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l) as T);
@@ -135,7 +148,9 @@ export async function judgeRun(
       if (byCandidate.has(t.candidate)) continue;
       const dir = await trialDirFor(runsRoot, stepDir, suite.step, t, provenance);
       if (!dir) continue;
-      const text = await answerText(dir, suite.judgeShow, fixturePath(suite, t.input));
+      const text =
+        (await recordedText(stepDir, `${safeName(t.candidate)}__${t.input}__t${t.trial}`, suite.judgeShow)) ??
+        (await answerText(dir, suite.judgeShow, fixturePath(suite, t.input)));
       if (text.trim() !== "") byCandidate.set(t.candidate, { text, trial: t.trial });
     }
     // The step's pairing picks the pairs, as a run's judging does; a pair
@@ -234,6 +249,7 @@ export async function judgeRun(
         methods,
         ...(suite.judgePairing ? { pairing: suite.judgePairing } : {}),
         ...(suite.judgeVotes ? { votes: suite.judgeVotes } : {}),
+        ...(manifest.judge.show ? { show: manifest.judge.show } : {}),
         ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
       },
       evaluators: { ...manifest.evaluators, rubric_sha256: sha256(rubric), judge_template_sha256: judgePromptTemplateSha(rubric, dims) },

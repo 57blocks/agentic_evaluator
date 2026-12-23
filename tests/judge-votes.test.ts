@@ -122,7 +122,8 @@ test("raising the votes asks only for the missing ones, and the next reuse asks 
 
   const again = await run(ws, dir, "--reuse");
   assert.equal(judge.calls(), 21);
-  assert.ok(again.rows.every((r) => r.reused_from?.endsWith(more.name)));
+  assert.ok(again.rows.filter((r) => r.subject.kind === "pair").every((r) => r.reused_from?.endsWith(more.name)));
+  assert.ok(again.rows.filter((r) => r.subject.kind === "trial").every((r) => r.reused_from?.endsWith(first.name)), "a grade comes from the run that asked for it, not from a copy");
   assert.deepEqual(pairs(again.rows), pairs(more.rows));
 });
 

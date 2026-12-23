@@ -1441,8 +1441,8 @@ Swiss round skips a rematch.
 `agenteval judge` uses the same pairing.
 
 A judge asked the same question twice does not always give the same answer: on
-our recorded runs about 6% of repeats differed, always a win against a tie,
-never the opposite winner. `votes: 3` beside `pairing` (1, 3, 5, 7 or 9;
+our recorded runs about 6% of repeats changed the overall verdict, always
+between a win and a tie, never to the opposite winner. `votes: 3` beside `pairing` (1, 3, 5, 7 or 9;
 default 1) judges every pair that many times. A candidate wins the pair, or a
 dimension, with more than half of the votes; anything less is a tie. It
 multiplies the pairwise bill by the same number, and `plan` counts it. The

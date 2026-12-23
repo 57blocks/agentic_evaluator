@@ -107,6 +107,42 @@ test("agenteval judge asks again, and what it records is what the next --reuse t
   assert.equal(await main(["judge", "notes", first.name, "--workspace", ws], bufferIo()), EXIT.ok);
   assert.equal(judge.calls(), 9 + 6, "three pairs in both orders, asked afresh");
 
-  await run(ws, dir, "--reuse");
+  const next = await run(ws, dir, "--reuse");
   assert.equal(judge.calls(), 15);
+
+  // The copy in `next` is newer than the run judged again, and must not bring the old verdict back.
+  judge.answer(() => "tie");
+  assert.equal(await main(["judge", "notes", first.name, "--workspace", ws], bufferIo()), EXIT.ok);
+  const last = await run(ws, dir, "--reuse");
+  assert.equal(judge.calls(), 21);
+  const reasons = (r: typeof next): unknown[] => r.rows.filter((e) => e.subject.kind === "pair").map((e) => e.evidence);
+  assert.notDeepEqual(reasons(last), reasons(next));
+  assert.ok(last.rows.filter((e) => e.subject.kind === "pair").every((e) => e.reused_from?.endsWith(first.name)));
+});
+
+test("a trial is judged on what the agent left, not on what the check made of it", async (t) => {
+  const judge = await fakeJudge(t);
+  const { ws, dir } = await judgedTask(t, judge.url);
+  const first = await run(ws, dir);
+  const again = await run(ws, dir, "--reuse");
+  const text = (r: typeof first): Promise<string> => fs.readFile(path.join(dir, "runs", r.name, "raw", "ann__app__t0.txt"), "utf-8");
+
+  assert.equal(await text(again), await text(first));
+  assert.match(await text(first), /file:out\/Zed\.md\nlast/);
+  assert.doesNotMatch(await text(first), /held-out|graded|already here/);
+});
+
+test("a show changed since the run is applied to the kept files, and the pairs are asked again", async (t) => {
+  const judge = await fakeJudge(t);
+  const { ws, dir } = await judgedTask(t, judge.url);
+  await run(ws, dir);
+  const spec = path.join(dir, "spec.yaml");
+  await fs.writeFile(spec, (await fs.readFile(spec, "utf-8")).replace('show: ["out/**"]', "show: [out/notes.md]"));
+
+  const again = await run(ws, dir, "--reuse");
+
+  assert.equal(judge.calls(), 18);
+  assert.equal(await fs.readFile(path.join(dir, "runs", again.name, "raw", "ann__app__t0.txt"), "utf-8"), "```file:out/notes.md\nnotes by ann\n\n```");
+  await run(ws, dir, "--reuse");
+  assert.equal(judge.calls(), 18);
 });

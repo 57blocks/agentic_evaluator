@@ -59,6 +59,11 @@ export interface RunManifest {
     pairing?: Pairing;
     /** Verdicts asked for on each pair (canon/votes.ts); absent means one, and in older manifests. */
     votes?: number;
+    /**
+     * The `judge.show` this run's `raw/` texts were cut by; absent when none
+     * was declared, and in older manifests. `agenteval judge` leaves it be.
+     */
+    show?: string[];
     /** Declared cap and reasoning effort; absent when the spec left the defaults, and in older manifests. */
     generation_settings?: { max_tokens?: number; reasoning_effort?: string };
   };
@@ -165,6 +170,7 @@ export async function buildManifest(suite: Suite, m: ManifestInputs): Promise<Ru
       // Only where pairs were compared: a step without pairwise-swap keeps its pairing for `agenteval judge`.
       ...(suite.judgePairing && (suite.judgeMethods ?? ["pairwise-swap"]).includes("pairwise-swap") ? { pairing: suite.judgePairing } : {}),
       ...(suite.judgeVotes && (suite.judgeMethods ?? ["pairwise-swap"]).includes("pairwise-swap") ? { votes: suite.judgeVotes } : {}),
+      ...(suite.judgeShow ? { show: [...suite.judgeShow] } : {}),
       ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
     },
     evaluators: {
