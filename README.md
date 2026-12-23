@@ -1352,6 +1352,9 @@ level on reliability are then told apart by the `"score"` the chain's last
 check reports, as a step's candidates are: two builds that both came up are
 not equal when one passes 45 of 46 held-out tests and the other 6 of 37. That
 takes a score on every case in both arms; level on both, the control is kept.
+A declared `minimum_meaningful_difference` between 0 and 1 applies to both: a
+smaller gap in reliability counts as level and goes on to the score, and a
+smaller gap in the score keeps the control.
 In the other modes the score does not decide, but a combination adopted with a
 lower one is reported as such.
 
