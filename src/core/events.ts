@@ -134,6 +134,8 @@ export type RunEvent =
       evaluations: number;
       traceEvents: number;
       ledgerTotal: number;
+      /** Of `ledgerTotal`, what earlier runs had paid; absent when nothing was reused. */
+      reusedUsd?: number;
       ledgerSource: string;
       chosen: string | null;
       /** Nearest gated-out candidate when nobody qualified; never adopted. */
@@ -170,6 +172,8 @@ export type RunEvent =
       dir: string;
       steps: Array<{ id: string; chosen: string | null }>;
       totalUsd: number;
+      /** Of `totalUsd`, what earlier runs had paid; absent when nothing was reused. */
+      reusedUsd?: number;
       html: boolean;
       /** The steps hand over to one another (`input_from`); independent when absent. */
       chained?: boolean;

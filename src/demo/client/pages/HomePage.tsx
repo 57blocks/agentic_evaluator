@@ -5,6 +5,7 @@
 
 import { cn } from "@/lib/utils";
 import { SECTION_CARD, SECTION_TITLE } from "@/components/section-style";
+import { NewMoney } from "@/components/new-money";
 import { Tag } from "@/components/tag";
 import type { Overview, StepStanding } from "../../../server/overview.js";
 import type { Catalog } from "@/app/useWorkspace";
@@ -48,6 +49,7 @@ function StepRow({ standing }: { standing: StepStanding }) {
       <TableCell className="text-xs text-muted-foreground">{gate}</TableCell>
       <TableCell className="text-right text-xs tabular-nums">
         {runMoney(standing.ledgerTotal) || "—"}
+        <NewMoney usd={standing.ledgerTotal} reusedUsd={standing.reusedUsd} />
       </TableCell>
       <TableCell className="text-xs text-muted-foreground">{runDate(standing.startedAt)}</TableCell>
       <TableCell>
@@ -118,7 +120,7 @@ export function HomePage({ data, catalog }: { data: Overview; catalog: Catalog }
         <Stat
           label="Total spend"
           value={runMoney(data.spend.totalUsd) || "—"}
-          hint="sum over runs that reported a ledger"
+          hint={`each result counted once${data.spend.carriedUsd > 0 ? `; ${runMoney(data.spend.carriedUsd)} was paid by runs not listed here, whose results these reuse` : ""}`}
         />
         <Stat
           label="No verdict"

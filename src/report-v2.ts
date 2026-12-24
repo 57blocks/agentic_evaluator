@@ -15,7 +15,7 @@ import { absoluteRole, judgeColumnNote, judgeContextOf, judgeHint, judgeRole, pr
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { CostLedger } from "./canon/cost.js";
+import { reusedCost, type CostLedger } from "./canon/cost.js";
 import type { RunManifest } from "./canon/manifest.js";
 import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import { gapsFor, type CanonSummary } from "./canon/write.js";
@@ -543,7 +543,7 @@ export function renderRunReport(b: RunBundle): string {
         <tr class="total"><td>Total</td><td class="num">${fmtUsd(led.total)}</td></tr>
         <tr><td>Full cost per success</td><td class="num">${fmtUsd(led.cost_per_success)}</td></tr>
       </tbody></table></div>
-      <p class="note">${escapeHtml(ledgerNote(led, b.trials))}</p>
+      <p class="note">${escapeHtml(ledgerNote(led, b.trials, reusedCost(b.trials, b.evaluations)))}</p>
     </section>
   </div>
 

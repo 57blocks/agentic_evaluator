@@ -17,7 +17,7 @@ import type { TrialRow } from "../canon/rows.js";
 import type { FirmnessEvidence } from "../canon/select.js";
 import type { StoppedCandidate } from "../canon/early-stop.js";
 import { certaintyLines } from "./certainty-lines.js";
-import { SCORECARD_PICK } from "../report-format.js";
+import { newSpendNote, SCORECARD_PICK } from "../report-format.js";
 
 export interface SummaryInput {
   step: string;
@@ -36,9 +36,17 @@ export interface SummaryInput {
   /** Candidates the eligibility gate removed, and why. */
   gated: ReadonlyArray<{ candidate: string; reason: string }>;
   ledgerTotal: number;
+  /** Of `ledgerTotal`, what earlier runs had paid (`--reuse`). */
+  reusedUsd?: number;
   ledgerSource: string;
   /** Which pairs the judge compared; absent means every pair. */
   pairing?: Pairing;
+}
+
+/** After a total that includes reused results: what this run paid itself. */
+export function reusedSuffix(totalUsd: number, reusedUsd?: number): string {
+  const note = newSpendNote(totalUsd, reusedUsd);
+  return note === "" ? "" : `: ${note}`;
 }
 
 interface Row {
@@ -164,7 +172,7 @@ export function summaryLines(input: SummaryInput): string[] {
     "",
     ...gated,
     ...stopped,
-    `  → ${input.firmness === "scorecard" ? SCORECARD_PICK : `${input.chosen ?? `no candidate qualified${input.closest ? ` · closest ${input.closest}` : ""}`} (${input.firmness})`} · total $${input.ledgerTotal.toFixed(4)} (${input.ledgerSource}${lowerBound})`,
+    `  → ${input.firmness === "scorecard" ? SCORECARD_PICK : `${input.chosen ?? `no candidate qualified${input.closest ? ` · closest ${input.closest}` : ""}`} (${input.firmness})`} · total $${input.ledgerTotal.toFixed(4)} (${input.ledgerSource}${lowerBound})${reusedSuffix(input.ledgerTotal, input.reusedUsd)}`,
     ...certaintyLines({
       chosen: input.chosen,
       firmness: input.firmness,

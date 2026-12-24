@@ -64,6 +64,8 @@ export interface WorkflowDigest {
   inputsPerStep: number[];
   trialsPer: number | null;
   totalUsd: number;
+  /** Of `totalUsd`, what the steps' reused trials and verdicts had cost earlier runs. */
+  reusedUsd: number;
   headline: string;
   findings: Finding[];
   advice: AdviceRow[];
@@ -219,6 +221,7 @@ export async function buildWorkflowDigest(root: string, record: WorkflowRecord):
     inputsPerStep: steps.map((s) => s.report?.plan.inputs ?? 0),
     trialsPer: firstReport?.plan.trialsPer ?? null,
     totalUsd: record.ledger.total,
+    reusedUsd: steps.reduce((n, s) => n + (s.report?.verdict.reused ?? 0), 0),
     headline: headlineOf(steps),
     findings: workflowFindings(steps, judge, candidates),
     unseparated: steps.filter((s) => s.report && !qualitySeparates(s)).map((s) => s.id),
