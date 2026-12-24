@@ -8,7 +8,7 @@
 import { Tag } from "@/components/tag";
 import type { WorkflowReport as Model } from "../../../../report-model.js";
 import type { WorkflowArm } from "../../../../canon/workflow.js";
-import { NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
+import { e2eScoreLine, NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -136,6 +136,7 @@ function Arms({ report }: { report: Model }) {
            the spec's minimum meaningful difference is {d.mmd === null ? "not declared" : d.mmd}.
           {d.paired &&
             ` Paired by case, ${d.paired.compared} cases: both succeeded ${d.paired.both_success}, only the recommended combination ${d.paired.proposed_only}, only the control arm ${d.paired.control_only}, neither ${d.paired.neither}.`}
+          {d.scores && ` ${e2eScoreLine(d.scores)}`}
         </Note>
       ) : (
         <Note>This verdict did not use a metric difference.</Note>

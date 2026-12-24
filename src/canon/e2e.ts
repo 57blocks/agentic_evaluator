@@ -10,11 +10,15 @@
  * Pure. Never calls a model; re-running on the same arms is idempotent.
  */
 
+import { SCORE_EPSILON, type InputSigns, type PairedScores } from "./e2e-score.js";
 import { directionality, percentile, rate, type Rate } from "./rates.js";
 import { fmtP, signTestP, SIGNIFICANCE } from "./stats.js";
 import type { EvaluationResult, EvaluationState, OperatingMode, TaskOutcome } from "./types.js";
 
-export const VALIDATE_RULE_VERSION = "e2e-validate-v1" as const;
+/** v2: in highest-assurance, arms level on reliability are compared on the last check's score. */
+export const VALIDATE_RULE_VERSION = "e2e-validate-v2" as const;
+/** What a recorded verdict may carry: records keep the rule they were decided by. */
+export type ValidateRuleVersion = "e2e-validate-v1" | typeof VALIDATE_RULE_VERSION;
 
 /**
  * §8 step 3 also asks for every single-configuration workflow and the current
@@ -170,21 +174,17 @@ export interface ValidationArm {
   rates: ArmRates;
 }
 
-export interface PairedCounts {
+/**
+ * Successes case by case, and (InputSigns) the same cases collapsed per input,
+ * which is what the sign test reads: trials of one input are not independent
+ * evidence.
+ */
+export interface PairedCounts extends InputSigns {
   compared: number;
   both_success: number;
   proposed_only: number;
   control_only: number;
   neither: number;
-  /**
-   * The same cases collapsed per input (trials averaged), which is what the
-   * sign test reads: trials of one input are not independent evidence.
-   */
-  inputs_proposed_better: number;
-  inputs_control_better: number;
-  inputs_same: number;
-  /** Exact two-sided sign test over the inputs that differ. */
-  p_value: number;
 }
 
 /** Same input and trial index in both arms; unmatched cases are not compared. */
@@ -241,17 +241,20 @@ export type ValidationFirmness = "firm" | "directional" | "needs-review";
 export type KeepControlCause = "same-as-control" | "proposed-fails-gates" | "no-mmd" | "below-mmd" | "not-better";
 
 export interface ValidationDeltas {
-  metric: "cost_per_success" | "p50_ms" | "reliability";
+  /** `check_score`: highest-assurance arms level on reliability, told apart by the last check's score. */
+  metric: "cost_per_success" | "p50_ms" | "reliability" | "check_score";
   proposed: number | null;
   control: number | null;
   /** Positive means the combination is better on this metric. */
   improvement: number | null;
   mmd: number | null;
   paired: PairedCounts | null;
+  /** The last check's score in both arms, whatever the metric; absent when no case has one in both, and on older records. */
+  scores?: PairedScores;
 }
 
 export interface E2eValidation {
-  rule_version: typeof VALIDATE_RULE_VERSION;
+  rule_version: ValidateRuleVersion;
   verdict: ValidationVerdict;
   firmness: ValidationFirmness;
   /** Set on keep-control; absent on records written before it existed. */
@@ -275,6 +278,7 @@ export interface DecideValidationInput {
   control: ValidationArm | null;
   proposed: ValidationArm | null;
   pairs?: PairedCounts;
+  scores?: PairedScores | null;
   /** The proposed arm was not run because it is the control (verdict: keep-control). */
   blockedReason?: string;
   /** No combination could be formed or compared (verdict: not-validated). */
@@ -308,13 +312,15 @@ function gateFailures(rates: ArmRates, t: ValidationThresholds): string[] {
   return out;
 }
 
-function metricFor(mode: OperatingMode): ValidationDeltas["metric"] {
+type RateMetric = Exclude<ValidationDeltas["metric"], "check_score">;
+
+function metricFor(mode: OperatingMode): RateMetric {
   if (mode === "lowest-cost") return "cost_per_success";
   if (mode === "fastest-within-cost-ceiling") return "p50_ms";
   return "reliability";
 }
 
-function readMetric(rates: ArmRates, metric: ValidationDeltas["metric"]): number | null {
+function readMetric(rates: ArmRates, metric: RateMetric): number | null {
   if (metric === "cost_per_success") return rates.cost_per_success;
   if (metric === "p50_ms") return rates.p50_ms;
   return rates.reliability.value;
@@ -332,7 +338,7 @@ function shell(input: DecideValidationInput, mode: OperatingMode | null): Omit<E
 }
 
 /** Does a sign test over inputs back the verdict's direction? */
-function backedByInputs(paired: PairedCounts | null, proposedBetter: boolean): { firm: boolean; reason: string } {
+function backedByInputs(paired: InputSigns | null, proposedBetter: boolean): { firm: boolean; reason: string } {
   if (paired === null) return { firm: false, reason: "no paired cases, so no sign test over inputs" };
   const forVerdict = proposedBetter ? paired.inputs_proposed_better : paired.inputs_control_better;
   const against = proposedBetter ? paired.inputs_control_better : paired.inputs_proposed_better;
@@ -341,6 +347,68 @@ function backedByInputs(paired: PairedCounts | null, proposedBetter: boolean): {
     firm,
     reason: `the arms differ on ${paired.inputs_proposed_better + paired.inputs_control_better} input(s) (${paired.inputs_proposed_better} favour the combination, ${paired.inputs_control_better} the control; sign test p ${fmtP(paired.p_value)}), too few to tell them apart`,
   };
+}
+
+const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+
+/** A cheaper or faster chain may deliver less: the mode does not weigh that, so the reader is told. */
+function lowerScoreNote(scores: PairedScores | null, mode: OperatingMode): string[] {
+  if (scores === null || mode === "highest-assurance" || scores.control - scores.proposed <= SCORE_EPSILON) return [];
+  return [
+    `the combination's delivery scores lower on ${scores.step}'s check (${pct(scores.proposed)} versus ${pct(scores.control)} for the control, ${scores.compared} case(s)); ${mode} does not rank on that score`,
+  ];
+}
+
+type Decision = Pick<E2eValidation, "verdict" | "cause" | "firmness" | "deltas" | "reasons">;
+
+/** Whether a gap is one the spec counts: any gap when no difference is declared, else at least that share. */
+function counts(gap: number, share: number | null): boolean {
+  return Math.abs(gap) > SCORE_EPSILON && Math.abs(gap) >= (share ?? 0) - SCORE_EPSILON;
+}
+
+/**
+ * highest-assurance, in the order select.ts ranks a step's candidates:
+ * reliability, then the last check's score when the arms are level on it. A
+ * declared minimum meaningful difference is a share here (0–1): a smaller gap
+ * counts as level. Level on both keeps the control. Firm only when a sign
+ * test over inputs backs whichever of the two decided.
+ */
+function decideAssurance(deltas: ValidationDeltas, scores: PairedScores | null, firmness: ValidationFirmness): Decision {
+  const share = deltas.mmd !== null && deltas.mmd >= 0 && deltas.mmd <= 1 ? deltas.mmd : null;
+  const reliability = `${deltas.proposed} versus ${deltas.control}`;
+  const improvement = deltas.improvement ?? 0;
+  const conclude = (adopt: boolean, signs: InputSigns | null, decided: ValidationDeltas, reasons: string[]): Decision => {
+    const backed = backedByInputs(signs, adopt);
+    const short = !adopt && (decided.improvement ?? 0) > SCORE_EPSILON;
+    return {
+      verdict: adopt ? "adopt-combination" : "keep-control",
+      ...(adopt ? {} : { cause: short ? ("below-mmd" as const) : ("not-better" as const) }),
+      firmness: backed.firm ? firmness : "directional",
+      deltas: decided,
+      reasons: backed.firm ? reasons : [...reasons, backed.reason],
+    };
+  };
+
+  if (counts(improvement, share) || scores === null || scores.left_out > 0) {
+    const adopt = improvement > 0 && counts(improvement, share);
+    const lead = adopt
+      ? `the combination reaches reliability ${reliability} for the control`
+      : improvement > SCORE_EPSILON
+        ? `the combination's gain in reliability (${reliability}) is below the declared minimum meaningful difference ${share}`
+        : `the combination does not exceed the control on reliability (${reliability})`;
+    const partial = !counts(improvement, share) && scores !== null
+      ? [`the check score was not used: ${scores.left_out} of ${scores.compared + scores.left_out} case(s) lack a scored ${scores.step} check in at least one arm`]
+      : [];
+    return conclude(adopt, deltas.paired, deltas, [lead, ...partial]);
+  }
+
+  const gap = scores.proposed - scores.control;
+  const adopt = gap > 0 && counts(gap, share);
+  const within = share !== null && share > 0 ? ` (a gap below the declared minimum meaningful difference ${share} counts as level)` : "";
+  const versus = `${pct(scores.proposed)} versus ${pct(scores.control)}`;
+  const outcome = adopt ? "scores higher" : gap > SCORE_EPSILON ? "scores higher by less than that" : "does not score higher";
+  const lead = `the arms are level on reliability (${reliability})${within}, and the combination ${outcome} on ${scores.step}'s check (${versus})`;
+  return conclude(adopt, scores, { ...deltas, metric: "check_score", proposed: scores.proposed, control: scores.control, improvement: gap }, [lead]);
 }
 
 /**
@@ -380,7 +448,9 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   const improvement =
     p === null || c === null ? null : metric === "reliability" ? p - c : c - p;
   const paired = input.pairs ?? null;
-  const deltas: ValidationDeltas = { metric, proposed: p, control: c, improvement, mmd: input.mmd, paired };
+  const deltas: ValidationDeltas = { metric, proposed: p, control: c, improvement, mmd: input.mmd, paired, ...(input.scores ? { scores: input.scores } : {}) };
+  // Said wherever the combination is adopted on something other than its score.
+  const worseScore = lowerScoreNote(input.scores ?? null, mode);
 
   const sample = directionality(input.inputs, input.mmd);
   const firmness: ValidationFirmness = sample.directional ? "directional" : "firm";
@@ -394,7 +464,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
     return { ...base, verdict: "keep-control", cause: "proposed-fails-gates", firmness, deltas, reasons };
   }
   if (controlFails.length > 0) {
-    reasons.push(`the single-model control fails the workflow eligibility gates (${controlFails.join("; ")}) while the proposed combination passes them`);
+    reasons.push(`the single-model control fails the workflow eligibility gates (${controlFails.join("; ")}) while the proposed combination passes them`, ...worseScore);
     return { ...base, verdict: "adopt-combination", firmness, deltas, reasons };
   }
 
@@ -403,26 +473,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
     return { ...base, verdict: "not-validated", firmness: "needs-review", deltas, reasons };
   }
 
-  if (metric === "reliability") {
-    // Mirrors select.ts: highest-assurance ranks on reliability and does not
-    // apply the MMD, but is firm only when a sign test over inputs backs it.
-    const adopt = improvement > 0;
-    const backed = backedByInputs(paired, adopt);
-    reasons.push(
-      adopt
-        ? `the combination reaches reliability ${p} versus ${c} for the control`
-        : `the combination does not exceed the control on reliability (${p} versus ${c})`,
-    );
-    if (!backed.firm) reasons.push(backed.reason);
-    return {
-      ...base,
-      verdict: adopt ? "adopt-combination" : "keep-control",
-      ...(adopt ? {} : { cause: "not-better" as const }),
-      firmness: backed.firm ? firmness : "directional",
-      deltas,
-      reasons,
-    };
-  }
+  if (metric === "reliability") return { ...base, ...decideAssurance(deltas, input.scores ?? null, firmness) };
 
   if (input.mmd === null) {
     reasons.push(
@@ -438,6 +489,7 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   }
   reasons.push(
     `the combination improves ${metric} by ${improvement} versus the control, at or above the declared minimum meaningful difference ${input.mmd}`,
+    ...worseScore,
   );
   return { ...base, verdict: "adopt-combination", firmness, deltas, reasons };
 }

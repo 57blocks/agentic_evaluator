@@ -5,6 +5,8 @@
  * function on the offline page and in the dashboard.
  */
 
+import type { PairedScores } from "./canon/e2e-score.js";
+
 export const fmtUsd = (v: number | null | undefined): string => (v == null ? "—" : `$${v.toFixed(4)}`);
 /** A cost cell: "unobserved" when the spend was never reported, never "$0". */
 export const fmtCost = (v: number | null | undefined, observed: boolean): string => (observed ? fmtUsd(v) : "unobserved");
@@ -91,4 +93,15 @@ export function stepsHeadline(steps: ReadonlyArray<{ chosen: string | null; firm
     unreadable > 0 ? `${plural(unreadable, "report")} could not be read` : "",
   ].filter(Boolean);
   return [`${picked} of ${total} steps have a recommendation`, ...tail].join(" · ");
+}
+
+/** What the end-to-end arms' last check scored them, on both report pages; "" when it scored neither. */
+export function e2eScoreLine(s: PairedScores | undefined): string {
+  if (!s) return "";
+  const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
+  const left = s.left_out > 0 ? ` (${plural(s.left_out, "case")} left out: no score in at least one arm)` : "";
+  return (
+    `Score on ${s.step}'s check: combination ${pct(s.proposed)}, control ${pct(s.control)}, over ${plural(s.compared, "case")}${left}. ` +
+    `By input, the combination scored higher on ${s.inputs_proposed_better}, lower on ${s.inputs_control_better}, the same on ${s.inputs_same} (sign test p ${s.p_value.toFixed(3)}).`
+  );
 }

@@ -838,10 +838,10 @@ export function buildStepReport(b: RunBundle): StepReport {
 
 // ── the workflow report, as data ──────────────────────────────────────────
 
-/** adopt-combination reads as firm; not-validated is the one that needs a person. */
+/** A firm adoption reads as settled, a directional one as neither; not-validated is the one that needs a person. */
 export function workflowVerdictTone(v: E2eValidation | null): "firm" | "needs-review" | "" {
   if (v === null) return "";
-  if (v.verdict === "adopt-combination") return "firm";
+  if (v.verdict === "adopt-combination") return v.firmness === "firm" ? "firm" : "";
   if (v.verdict === "not-validated") return "needs-review";
   return "";
 }
@@ -852,7 +852,14 @@ export function judgeLabel(judge: { model: string }, rubricSha: string): string 
 }
 
 export function workflowVerdictLine(v: E2eValidation): string {
-  if (v.verdict === "adopt-combination") return "The proposed combination passed end-to-end validation and can be adopted.";
+  const scored = v.deltas?.metric === "check_score" ? v.deltas : null;
+  const scores = scored && scored.proposed !== null && scored.control !== null ? ` (combination ${sharePct(scored.proposed)}, control ${sharePct(scored.control)})` : "";
+  if (v.verdict === "adopt-combination") {
+    const how = scored ? `was level with the control on reliability and scored higher on the chain's last check${scores}` : "passed end-to-end validation";
+    return v.firmness === "firm"
+      ? `The proposed combination ${how} and can be adopted.`
+      : `The proposed combination ${how}, but on too little evidence to settle it: treat adopting it as directional.`;
+  }
   if (v.verdict !== "keep-control") return "This run is not enough to conclude on the combination.";
   switch (v.cause) {
     case "same-as-control":
@@ -862,14 +869,20 @@ export function workflowVerdictLine(v: E2eValidation): string {
     case "no-mmd":
       return `The end-to-end comparison could not conclude: the spec declares no minimum meaningful difference (execution.minimum_meaningful_difference), so no measured gap counts as better${measuredGap(v)}. The control is kept by default; each step's pick still stands as that step's own result.`;
     case "below-mmd":
-      return "The proposed combination did not beat the single-model control by the declared minimum meaningful difference, so the control is kept.";
+      return scored
+        ? `Run end to end, the two arms were level on reliability, and the combination's lead on the chain's last check${scores} is below the declared minimum meaningful difference, so the control is kept.`
+        : "The proposed combination did not beat the single-model control by the declared minimum meaningful difference, so the control is kept.";
     case "not-better":
-      return "Run end to end, the proposed combination was not more reliable than the control, so the control is kept.";
+      return scored
+        ? `Run end to end, the proposed combination was level with the control on reliability but did not score higher on the chain's last check${scores}, so the control is kept.`
+        : "Run end to end, the proposed combination was not more reliable than the control, so the control is kept.";
     default:
       // A record written before the cause was kept: its own reason is the only true account.
       return v.reasons?.[0] ? `The control is kept: ${v.reasons[0]}.` : "The control is kept.";
   }
 }
+
+const sharePct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 
 /** The measured difference a no-MMD verdict could not weigh, in the metric's own unit. */
 function measuredGap(v: E2eValidation): string {

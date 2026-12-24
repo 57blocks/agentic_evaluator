@@ -1346,6 +1346,18 @@ task) usually need different checks. `e2e.judge` (`rubric_file`, and
 optionally `show` and `dimensions`) compares the two arms' deliveries case by
 case, pairwise; like a step's judge it informs, and the gates decide.
 
+The two arms are compared on what the operating mode ranks: cost per
+successful workflow, median time, or in `highest-assurance` reliability. Arms
+level on reliability are then told apart by the `"score"` the chain's last
+check reports, as a step's candidates are: two builds that both came up are
+not equal when one passes 45 of 46 held-out tests and the other 6 of 37. That
+takes a score on every case in both arms; level on both, the control is kept.
+A declared `minimum_meaningful_difference` between 0 and 1 applies to both: a
+smaller gap in reliability counts as level and goes on to the score, and a
+smaller gap in the score keeps the control.
+In the other modes the score does not decide, but a combination adopted with a
+lower one is reported as such.
+
 Steps differ in what to judge and how hard they are to run. A step can carry
 its own `judge` block (`rubric_file`, `methods`, `pairing`, `show`,
 `dimensions`; the judge model stays `evaluators.judge.model`) and its own
@@ -1461,7 +1473,8 @@ Every verdict carries a confidence:
     consistent with a true rate of 0.89, so a gate of 1.0 is never firm;
     a perfect record clears 0.95 from 73 inputs and 0.9 from 35;
   - in `highest-assurance`, the chosen candidate beats the runner-up on an
-    exact sign test over inputs;
+    exact sign test over inputs (an end-to-end verdict tests whichever decided
+    it: success, or the last check's score);
   - the candidates that passed the gates were run on the same inputs and
     trials. A budget stop, a halt or a cancel leaves trials unstarted one at
     a time, so the last input can reach one candidate and not the others;
