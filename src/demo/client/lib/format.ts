@@ -10,7 +10,8 @@
 
 import type { RunView, TaskView } from "../../catalog.js";
 import { stepPick } from "./copy.js";
-import { isCombined } from "../../spend.js";
+import { carriedOf, isCombined, ownSpend } from "../../spend.js";
+import { newSpend } from "../../../canon/cost.js";
 import { groupRuns } from "../../run-groups.js";
 
 export function runDate(iso: string | null): string {
@@ -30,10 +31,15 @@ export function runMoney(usd: number | null): string {
   return usd == null ? "" : `$${usd.toFixed(4)}`;
 }
 
+/** Under a cost that includes reused results: what this run paid itself. Empty when it reused nothing that cost anything. */
+export function newMoney(usd: number | null, reusedUsd = 0): string {
+  return usd == null || reusedUsd <= 0 ? "" : `${runMoney(newSpend(usd, reusedUsd))} new, rest reused`;
+}
+
 /** One line under a run: when it ran, what it cost, what it concluded. */
 export function runMeta(run: RunView): string {
   const verdict = run.steps.map(stepPick).join(" · ");
-  return [runDate(run.startedAt), runMoney(run.totalUsd), verdict].filter(Boolean).join(" · ");
+  return [runDate(run.startedAt), runMoney(run.totalUsd), newMoney(run.totalUsd, run.reusedUsd), verdict].filter(Boolean).join(" · ");
 }
 
 export interface Spend {
@@ -45,7 +51,8 @@ export interface Spend {
 /**
  * What a task has spent, against what its spec allows. The spec's budget caps
  * each run, so the summed spend is never compared with it — only a single run
- * that went past the cap is an overrun. Null when nothing ran.
+ * that went past the cap is an overrun, by what it paid itself: the budget
+ * does not charge a run for what it reuses. Null when nothing ran.
  */
 export function spendLabel(task: TaskView): Spend | null {
   if (task.spentUsd == null) return null;
@@ -54,10 +61,13 @@ export function spendLabel(task: TaskView): Spend | null {
   const combined = task.runs.length - spending.length;
   const n = spending.length;
   const spent = n > 1 ? `$${task.spentUsd.toFixed(2)} over ${n} runs` : `$${task.spentUsd.toFixed(2)}`;
-  const note = combined === 0 ? "" : ` · ${combined} combined run${combined > 1 ? "s" : ""} not counted`;
+  const carried = carriedOf(spending);
+  const note =
+    (carried > 0 ? ` · $${carried.toFixed(2)} from unlisted runs` : "") +
+    (combined === 0 ? "" : ` · ${combined} combined run${combined > 1 ? "s" : ""} not counted`);
   if (task.budgetUsd == null) return { text: spent + note, over: false };
   const budget = task.budgetUsd;
-  const overruns = spending.filter((r) => r.totalUsd !== null && r.totalUsd > budget).length;
+  const overruns = spending.filter((r) => (ownSpend(r) ?? 0) > budget).length;
   const flag = overruns === 0 ? "" : n > 1 ? ` · ${overruns} over budget` : " over budget";
   return { text: `${spent} · cap $${budget} per run${flag}${note}`, over: overruns > 0 };
 }

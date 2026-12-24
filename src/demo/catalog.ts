@@ -9,10 +9,11 @@ import { fixturesDir as installedFixturesDir } from "../paths.js";
 import { findWorkspace, listRunDirs, runsDir, tasksDir, type Workspace } from "../core/workspace.js";
 import { loadWorkflow } from "../spec/load-spec.js";
 import { loadBundle } from "../report-v2.js";
+import { reusedBySource } from "../canon/cost.js";
 import type { Recommendation } from "../canon/select.js";
 import { planFromSuites, type TestPlan } from "../test-plan.js";
 import { attributeFiles, type DefinitionFiles } from "./definition-files.js";
-import { spendOf } from "./spend.js";
+import { runIdOf, spendOf, withCarried } from "./spend.js";
 import type { Suite } from "../types.js";
 
 export interface SpecStepView {
@@ -57,6 +58,10 @@ export interface RunStepView {
   gated: Array<{ candidate: string; reason: string }>;
   operatingMode: string | null;
   ledgerTotal: number | null;
+  /** Of `ledgerTotal`, what earlier runs had paid (reused trials and verdicts). Absent when nothing. */
+  reusedUsd?: number;
+  /** `reusedUsd` by the id of the run it was taken from. */
+  reusedFrom?: Record<string, number>;
   reportHref: string | null;
   /** The runs this step's trials were combined from (combined-from.json); null for a step that ran. */
   combinedFrom: string[] | null;
@@ -76,6 +81,12 @@ export interface RunView {
   /** Every candidate is a scripted stand-in, not a real model: a smoke run, not evidence. */
   synthetic: boolean;
   totalUsd: number | null;
+  /** Of `totalUsd`, what earlier runs had paid. Absent when nothing. */
+  reusedUsd?: number;
+  /** `reusedUsd` by the id of the run it was taken from. */
+  reusedFrom?: Record<string, number>;
+  /** Of `reusedUsd`, what counts here because the run that paid it is not listed (spend.ts). Set by `listRuns`. */
+  carriedUsd?: number;
   /**
    * The runs a combined run (combine, or a re-decision under another mode) was
    * built from; null for a run that generated. Its total repeats their spend.
@@ -313,6 +324,7 @@ async function stepFromDir(abs: string, artifactRel: string, stepId?: string): P
   const reportHref = (await fileExists(path.join(abs, "report.html"))) ? `/artifact/${artifactRel}/report.html` : null;
   const bundle = await loadBundle(abs).catch(() => null);
   const rec = bundle?.recommendation ?? null;
+  const from = bundle ? sumByRun([...reusedBySource(bundle.trials, bundle.evaluations)].map(([dir, usd]) => [runIdOf(dir), usd])) : {};
   return {
     id: stepId ?? path.basename(abs),
     dir: artifactRel,
@@ -322,6 +334,7 @@ async function stepFromDir(abs: string, artifactRel: string, stepId?: string): P
     gated: gatedOf(rec),
     operatingMode: bundle?.manifest.operating_mode ?? null,
     ledgerTotal: bundle?.ledger.total ?? null,
+    ...reusedFields(from),
     reportHref,
     combinedFrom: await combinedFromOf(abs),
   };
@@ -384,6 +397,22 @@ function totalUsdOf(steps: readonly RunStepView[]): number | null {
   return known.length > 0 ? known.reduce((a, b) => a + b, 0) : null;
 }
 
+function sumByRun(parts: ReadonlyArray<[string, number]>): Record<string, number> {
+  const by = new Map<string, number>();
+  for (const [run, usd] of parts) by.set(run, (by.get(run) ?? 0) + usd);
+  return Object.fromEntries(by);
+}
+
+function reusedFields(from: Record<string, number>): Pick<RunView, "reusedUsd" | "reusedFrom"> {
+  const reusedUsd = Object.values(from).reduce((n, usd) => n + usd, 0);
+  return reusedUsd > 0 ? { reusedUsd, reusedFrom: from } : {};
+}
+
+/** `totalUsd` and the part of it the steps reused. */
+function costOf(steps: readonly RunStepView[]): Pick<RunView, "totalUsd" | "reusedUsd" | "reusedFrom"> {
+  return { totalUsd: totalUsdOf(steps), ...reusedFields(sumByRun(steps.flatMap((s) => Object.entries(s.reusedFrom ?? {})))) };
+}
+
 /** ISO timestamp suffix of a run directory name, for runs whose manifest does not carry one. */
 function startedAtFromId(diskId: string): string | null {
   const m = diskId.match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/);
@@ -410,7 +439,7 @@ export async function listRuns(over?: CatalogRoots): Promise<RunView[]> {
     if (view) live.push(view);
   }
   const samples = await collectRuns(fixturesDir, FIXTURE_PREFIX, over);
-  return [...live, ...samples].sort(byDemoOrder);
+  return [...withCarried(live), ...samples].sort(byDemoOrder);
 }
 
 /** Directories that are output or vendored, never part of a task's definition. */
@@ -538,7 +567,7 @@ async function loadUnfinishedWorkflowRun(loc: RunLocation): Promise<RunView | nu
     handoff: false,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
-    totalUsd: totalUsdOf(steps),
+    ...costOf(steps),
     combinedFrom: runCombinedFrom(steps),
     unfinished: true,
     e2e: null,
@@ -569,7 +598,7 @@ async function loadWorkflowRun(loc: RunLocation): Promise<RunView | null> {
     handoff: wf.handoff === true,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
-    totalUsd: totalUsdOf(steps),
+    ...costOf(steps),
     combinedFrom: runCombinedFrom(steps),
     e2e: wf.e2e_control ?? null,
     steps,
@@ -609,7 +638,7 @@ async function loadSingleRun(loc: RunLocation): Promise<RunView | null> {
     handoff: false,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
-    totalUsd: totalUsdOf(steps),
+    ...costOf(steps),
     combinedFrom,
     e2e: null,
     steps,

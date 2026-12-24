@@ -15,7 +15,7 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { modelRefOf } from "./adapters/types.js";
-import type { CostLedger } from "./canon/cost.js";
+import { newSpend, reusedCost, type CostLedger } from "./canon/cost.js";
 import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import type { CanonSummary } from "./canon/write.js";
 import { CHECK_SCORE_BREAKER, pickedOnCost, type Recommendation } from "./canon/select.js";
@@ -37,7 +37,7 @@ import type { RunBundle } from "./report-v2.js";
 import type { WorkflowRecord } from "./canon/workflow.js";
 import { planFromRun, routeVia, type PlanStep } from "./test-plan.js";
 import type { WorkflowDigest } from "./workflow-report-model.js";
-import { NO_PICK, plural, SCORECARD_PICK, sha8 } from "./report-format.js";
+import { newSpendNote, NO_PICK, plural, SCORECARD_PICK, sha8 } from "./report-format.js";
 import { measureSlices, sliceRows, type MeasureSliceRow, type SliceRow } from "./report-slices.js";
 import { measureStats, type MeasureStats } from "./canon/measures.js";
 import { headlineBoard, type HeadlineEntry } from "./canon/headline.js";
@@ -404,8 +404,8 @@ export function unobservedCostCandidates(trials: readonly TrialRow[]): string[] 
   return [...new Set(trials.filter((t) => t.cost.source === "none").map((t) => t.candidate))].sort();
 }
 
-/** The ratio of evaluation spend to generation spend, and why per-success cost may be undefined. */
-export function ledgerNote(led: CostLedger, trials: readonly TrialRow[]): string {
+/** The ratio of evaluation spend to generation spend, what of the total was reused, and why per-success cost may be undefined. */
+export function ledgerNote(led: CostLedger, trials: readonly TrialRow[], reusedUsd = 0): string {
   const ratio =
     led.generation > 0
       ? `Evaluation spend is ${((led.judging + led.scoring + led.retries) / led.generation).toFixed(1)}× generation spend. `
@@ -417,7 +417,8 @@ export function ledgerNote(led: CostLedger, trials: readonly TrialRow[]): string
       : led.cost_per_success === null
         ? "No task succeeded, so cost per success is undefined."
         : "";
-  return (ratio + undefinedCps).trim();
+  const reused = reusedUsd > 0 ? `The total is what this evidence cost to make: ${newSpendNote(led.total, reusedUsd)}. ` : "";
+  return (reused + ratio + undefinedCps).trim();
 }
 
 // ── dimension preference ──────────────────────────────────────────────────
@@ -674,8 +675,10 @@ export interface StepReport {
     judgePassedOver: string | null;
     /** The chosen candidate's headline numbers; null when nobody was chosen. */
     headline: { costPerSuccess: number | null; costObserved: boolean; checkPass: number; checkExecuted: number } | null;
-    /** Everything this evaluation spent, all-in. */
+    /** What this run paid itself, all-in: its ledger total less `reused`. */
     spend: number;
+    /** What the trials and verdicts it reused had cost the runs that made them. */
+    reused: number;
   };
   gates: GateRow[];
   /** Required-check pass rate against cost per success, one point per candidate; null with fewer than two to compare. */
@@ -744,6 +747,7 @@ export function buildStepReport(b: RunBundle): StepReport {
   const judge = judgeFavourite(b);
   const distribution = scoreDistribution(b.trials, new Map(views.map((v) => [v.id, { pass: v.checkPass, executed: v.checkExecuted }])));
   const gates = gateRows(rec);
+  const reused = reusedCost(b.trials, b.evaluations);
   const rows = views.map((v, i) => ({
     ...v,
     isControl: m.control_candidate === v.id,
@@ -797,7 +801,8 @@ export function buildStepReport(b: RunBundle): StepReport {
       headline: chosenView
         ? { costPerSuccess: chosenView.costPerSuccess, costObserved: chosenView.costObserved, checkPass: chosenView.checkPass, checkExecuted: chosenView.checkExecuted }
         : null,
-      spend: b.ledger.total,
+      spend: newSpend(b.ledger.total, reused),
+      reused,
     },
     gates,
     costSuccess: costSuccessChart(rows, rec.eligibility?.minimum_required_check_pass_rate ?? null, gateNotesOf(gates)),
@@ -819,7 +824,7 @@ export function buildStepReport(b: RunBundle): StepReport {
       .filter((e) => e.state === "evaluator_error")
       .map((e) => ({ evaluator: e.evaluator, subject: evaluatorErrorSubject(e), reason: e.reason ?? "" })),
     ledger: b.ledger,
-    ledgerNote: ledgerNote(b.ledger, b.trials),
+    ledgerNote: ledgerNote(b.ledger, b.trials, reused),
     trialCount: b.trials.length,
     absoluteRan: b.trials.some((t) => t.judge.absolute_overall !== null),
     saturated: judgeDiscrimination(b.trials).saturated,

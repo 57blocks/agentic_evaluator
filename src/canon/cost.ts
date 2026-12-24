@@ -31,6 +31,35 @@ export interface CostLedger {
 
 const round = (n: number): number => Math.round(n * 1e6) / 1e6;
 
+/**
+ * How much of a run's ledger earlier runs had already paid: reused trials, and
+ * the judge verdicts, grades and votes taken from them. The ledger keeps their
+ * cost, since it says what the evidence cost; adding ledgers up would count it
+ * once per run that reused it. Read from the rows' own `reused_from`, so it
+ * holds for runs recorded before anything asked.
+ */
+export function reusedCost(trials: readonly TrialRow[], evaluations: readonly EvaluationRow[]): number {
+  return round([...reusedBySource(trials, evaluations).values()].reduce((s, usd) => s + usd, 0));
+}
+
+/** `reusedCost` by the run directory each part was taken from, as the rows name it. */
+export function reusedBySource(trials: readonly TrialRow[], evaluations: readonly EvaluationRow[]): Map<string, number> {
+  const paid = (c: EvaluationRow["cost"]): number => (c?.usd ?? 0) + (c?.retry_usd ?? 0);
+  // A judge row is reused whole when every vote is; else only the votes that say so are.
+  const parts = [
+    ...trials.map((t) => ({ from: t.reused_from, usd: t.cost.generation + (t.cost.retry ?? 0) })),
+    ...evaluations.flatMap((e) => (e.reused_from ? [e] : (e.votes ?? [])).map((x) => ({ from: x.reused_from, usd: paid(x.cost) }))),
+  ];
+  const by = new Map<string, number>();
+  for (const { from, usd } of parts) if (from && usd > 0) by.set(from, (by.get(from) ?? 0) + usd);
+  return by;
+}
+
+/** What a run paid itself: its ledger total less what it reused. */
+export function newSpend(totalUsd: number, reusedUsd = 0): number {
+  return Math.max(0, round(totalUsd - reusedUsd));
+}
+
 export function buildLedger(
   trials: readonly TrialRow[],
   evaluations: readonly EvaluationRow[],

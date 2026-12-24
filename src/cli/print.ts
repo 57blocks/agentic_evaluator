@@ -8,7 +8,8 @@
 
 import { SCORECARD_PICK } from "../report-format.js";
 import type { RunEvent, RunEventSink, StepPlan } from "../core/events.js";
-import { summaryLines } from "./summary.js";
+import { reusedSuffix, summaryLines } from "./summary.js";
+import { newSpend } from "../canon/cost.js";
 import { haltCause } from "../canon/halt.js";
 import { describePairing } from "../canon/pairing.js";
 
@@ -115,9 +116,10 @@ export function formatEvent(e: RunEvent): string[] {
           gated: e.gated,
           ledgerTotal: e.ledgerTotal,
           ledgerSource: e.ledgerSource,
+          reusedUsd: e.reusedUsd,
           pairing: e.pairing,
         }),
-        `✔ ${e.dir}/ — ${e.trials} trials, ${e.evaluations} evaluator rows, ${e.traceEvents} trace events, ledger total ${usd(e.ledgerTotal)} (${e.ledgerSource}), ${e.firmness === "scorecard" ? SCORECARD_PICK : `recommend ${e.chosen ?? (e.closest ? `none, closest ${e.closest}` : "none")} (${e.firmness})`}${e.html ? ", report.html" : ""}`,
+        `✔ ${e.dir}/ — ${e.trials} trials, ${e.evaluations} evaluator rows, ${e.traceEvents} trace events, ledger total ${usd(e.ledgerTotal)} (${e.ledgerSource}${e.reusedUsd ? `, ${usd(newSpend(e.ledgerTotal, e.reusedUsd))} of it new` : ""}), ${e.firmness === "scorecard" ? SCORECARD_PICK : `recommend ${e.chosen ?? (e.closest ? `none, closest ${e.closest}` : "none")} (${e.firmness})`}${e.html ? ", report.html" : ""}`,
       ];
     case "e2e.arm.start":
       return [`\n▶ ${e.armId} — ${Object.entries(e.assignment).map(([s, c]) => `${s}:${c}`).join(" → ")}`];
@@ -135,7 +137,7 @@ export function formatEvent(e: RunEvent): string[] {
         ? ` · end-to-end judge: combination ${j.wins.proposed}, control ${j.wins.control}, tie ${j.wins.tie}${j.notJudged > 0 ? `, ${j.notJudged} not judged` : ""} (informs, does not decide)`
         : "";
       return [
-        `✔ ${e.dir}/ — ${e.steps.length} ${e.chained ? "chained" : "independent"} steps · ${picks}${judged} · total ${usd(e.totalUsd)}${e.html ? ", report.html" : ""}`,
+        `✔ ${e.dir}/ — ${e.steps.length} ${e.chained ? "chained" : "independent"} steps · ${picks}${judged} · total ${usd(e.totalUsd)}${reusedSuffix(e.totalUsd, e.reusedUsd)}${e.html ? ", report.html" : ""}`,
       ];
     }
   }

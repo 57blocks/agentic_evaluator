@@ -8,6 +8,7 @@
 
 import fs from "node:fs/promises";
 import { listTasks } from "../../demo/catalog.js";
+import { carriedOf } from "../../demo/spend.js";
 import { findWorkspace, tasksDir, workspaceAt } from "../../core/workspace.js";
 import { EXIT, type ExitCode } from "../exit-codes.js";
 import { rejectUnknown, stringFlag, type ParsedArgs } from "../args.js";
@@ -27,6 +28,11 @@ const SAMPLE_PREFIX = "fixture:";
 
 function money(n: number | null): string {
   return n === null ? "     —" : `$${n.toFixed(4)}`;
+}
+
+/** Part of a task's spend can be known only from runs that reused a run not listed: deleted, or cut off. */
+function carried(usd: number): string {
+  return usd > 0 ? ` (${money(usd)} of it by runs not listed, whose results these reuse)` : "";
 }
 
 export async function cmdLs(args: ParsedArgs, io: Io): Promise<ExitCode> {
@@ -58,7 +64,7 @@ export async function cmdLs(args: ParsedArgs, io: Io): Promise<ExitCode> {
   const width = Math.max(0, ...tasks.map((t) => t.name.length));
   for (const t of tasks) {
     const budget = t.budgetUsd === null ? "no budget" : `budget $${t.budgetUsd}`;
-    const runs = t.runs.length === 0 ? "never run" : `${t.runs.length} run(s), spent ${money(t.spentUsd)}`;
+    const runs = t.runs.length === 0 ? "never run" : `${t.runs.length} run(s), spent ${money(t.spentUsd)}${carried(carriedOf(t.runs))}`;
     io.out(`  ${t.name.padEnd(width)}  ${budget.padEnd(12)}  ${runs}\n`);
     const latest = t.runs[0];
     if (latest) {

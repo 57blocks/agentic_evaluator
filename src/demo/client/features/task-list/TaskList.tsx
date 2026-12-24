@@ -65,7 +65,7 @@ function TaskRow({ task }: { task: TaskView }) {
           </span>
         )}
       </TableCell>
-      <TableCell className="whitespace-nowrap text-right tabular-nums">
+      <TableCell className="min-w-72 whitespace-normal text-right tabular-nums">
         {spend ? (
           <span className={cn(spend.over && "font-semibold text-bad")}>{spend.text}</span>
         ) : (

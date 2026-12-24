@@ -8,7 +8,13 @@
  */
 
 import type { RunEvent } from "../../../../core/events.js";
-import { SCORECARD_PICK } from "../../../../report-format.js";
+import { newSpendNote, SCORECARD_PICK } from "../../../../report-format.js";
+
+/** After a total that includes reused results: what this run paid itself. */
+const reused = (totalUsd: number, reusedUsd?: number): string => {
+  const note = newSpendNote(totalUsd, reusedUsd);
+  return note === "" ? "" : ` (${note})`;
+};
 
 export function eventLine(event: RunEvent): string {
   switch (event.type) {
@@ -39,7 +45,7 @@ export function eventLine(event: RunEvent): string {
     case "integrity.gaps":
       return `⚠ The trace has ${event.gaps} long gap(s); this run's durations are unreliable`;
     case "step.done":
-      return `✔ ${event.step} — ${event.trials} trial(s), ledger $${event.ledgerTotal.toFixed(4)}, ${event.firmness === "scorecard" ? SCORECARD_PICK : `recommended ${event.chosen ?? "none"} (${event.firmness})`}`;
+      return `✔ ${event.step} — ${event.trials} trial(s), ledger $${event.ledgerTotal.toFixed(4)}${reused(event.ledgerTotal, event.reusedUsd)}, ${event.firmness === "scorecard" ? SCORECARD_PICK : `recommended ${event.chosen ?? "none"} (${event.firmness})`}`;
     case "e2e.arm.start":
       return `▶ ${event.armId}`;
     case "e2e.arm.done":
@@ -47,7 +53,7 @@ export function eventLine(event: RunEvent): string {
     case "e2e.validated":
       return `✔ End-to-end validation: ${event.verdict} (${event.firmness}) — ${event.reason}`;
     case "run.done":
-      return `✔ Done — total $${event.totalUsd.toFixed(4)}`;
+      return `✔ Done — total $${event.totalUsd.toFixed(4)}${reused(event.totalUsd, event.reusedUsd)}`;
     case "preview.only":
       return "Preview only.";
     case "workflow.planned":

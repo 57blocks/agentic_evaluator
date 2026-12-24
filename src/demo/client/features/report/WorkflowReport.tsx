@@ -8,7 +8,8 @@
 import { Tag } from "@/components/tag";
 import type { WorkflowReport as Model } from "../../../../report-model.js";
 import type { WorkflowArm } from "../../../../canon/workflow.js";
-import { e2eScoreLine, NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
+import { newSpend } from "../../../../canon/cost.js";
+import { e2eScoreLine, newSpendNote, NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -164,7 +165,7 @@ function Ledger({ report }: { report: Model }) {
           ))}
         </TableBody>
       </Table>
-      <Note>End-to-end validation is an extra run, listed separately and not double-counted with the steps.</Note>
+      <Note>End-to-end validation is an extra run, listed separately and not double-counted with the steps.{report.digest && report.digest.reusedUsd > 0 && ` Of the total, ${newSpendNote(l.total, report.digest.reusedUsd)}.`}</Note>
     </Section>
   );
 }
@@ -246,7 +247,7 @@ export function WorkflowReport({ report, runId, dir }: Props) {
             </dd>
           </div>
           <div className="flex gap-1.5"><dt className="text-muted-foreground">Sample</dt><dd>{plural(inputs, "input")} per step × {plural(d.trialsPer ?? "—", "trial")} each</dd></div>
-          <div className="flex gap-1.5"><dt className="text-muted-foreground">Total spend</dt><dd className="font-mono">{usd(d.totalUsd)}</dd></div>
+          <div className="flex gap-1.5"><dt className="text-muted-foreground">Total spend</dt><dd className="font-mono">{usd(newSpend(d.totalUsd, d.reusedUsd))}{d.reusedUsd > 0 && ` + ${usd(d.reusedUsd)} reused`}</dd></div>
         </dl>
       )}
 

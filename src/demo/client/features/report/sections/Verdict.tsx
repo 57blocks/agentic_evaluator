@@ -69,7 +69,7 @@ export function Verdict({ verdict: v, eligible, total }: Props) {
             ? <Stat label="Candidates compared" value={String(total)} hint="no gate applied" />
             : <Stat label="Passed every gate" value={`${eligible.length} / ${total}`} hint="candidates" />
         )}
-        <Stat label="Total spend of this run" value={fmtUsd(v.spend)} hint="generation, judging and scoring" />
+        <Stat label="Total spend of this run" value={fmtUsd(v.spend)} hint={v.reused > 0 ? `plus ${fmtUsd(v.reused)} reused from earlier runs, not paid again` : "generation, judging and scoring"} />
       </div>
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">

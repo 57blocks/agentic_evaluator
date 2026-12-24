@@ -12,7 +12,7 @@ import { SECTION_CARD, SECTION_TITLE } from "@/components/section-style";
 import type { RunStepView, RunView } from "../../catalog.js";
 import { navigate } from "@/app/routes";
 import { Evidence } from "@/features/evidence/Evidence";
-import { runStamp } from "@/lib/format";
+import { newMoney, runStamp } from "@/lib/format";
 import { firmnessTone } from "@/lib/tone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,6 +55,7 @@ function StepCard({ step, runId }: { step: RunStepView; runId: string }) {
         <p className="text-xs text-muted-foreground">
           {step.operatingMode}
           {step.ledgerTotal != null && ` · $${step.ledgerTotal.toFixed(4)}`}
+          {step.reusedUsd !== undefined && ` (${newMoney(step.ledgerTotal, step.reusedUsd)})`}
         </p>
         <Button
           variant="outline"
