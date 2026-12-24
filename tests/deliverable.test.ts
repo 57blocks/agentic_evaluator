@@ -69,6 +69,13 @@ test("judge.show narrows an agent's files to the ones the judge reads", () => {
   assert.equal(text, renderArtifacts([PROJECT[0]!, PROJECT[2]!]));
 });
 
+test("judge.show leaves out what the fixture already held unchanged, in one order on every machine", () => {
+  const files = [{ path: "b.md", content: "b" }, { path: "a.md", content: "a" }, { path: "Z.md", content: "z" }];
+
+  assert.equal(deliverableText("agent-cli", "", files, ["*.md"], new Set(["b.md"])), renderArtifacts([files[2]!, files[1]!]));
+  assert.match(deliverableText("agent-cli", "", files, ["b.md"], new Set(["b.md"])), /every file left that matches judge\.show is as the fixture had it/);
+});
+
 test("no judge.show, or an empty one, keeps every file", () => {
   assert.equal(deliverableText("agent-cli", "", PROJECT), renderArtifacts(PROJECT));
   assert.equal(deliverableText("agent-cli", "", PROJECT, []), renderArtifacts(PROJECT));

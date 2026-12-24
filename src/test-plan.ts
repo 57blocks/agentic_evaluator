@@ -245,7 +245,7 @@ export function planFromRun(b: RunBundle): PlanStep {
     judge: methods.length > 0 ? { model: m.judge.model, methods, dimensions: dims } : null,
     scale: {
       generations: b.trials.length,
-      judgeCalls: b.evaluations.filter((e) => e.subject.kind === "pair").length * 2,
+      judgeCalls: b.evaluations.filter((e) => e.subject.kind === "pair").reduce((n, e) => n + (e.votes?.length ?? 1) * 2, 0),
       scoreCalls: b.evaluations.filter((e) => e.evaluator === "absolute-1-5").length,
     },
   };

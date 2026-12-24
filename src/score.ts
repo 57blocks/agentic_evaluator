@@ -16,6 +16,7 @@ import { complete, LlmError, type LlmTrace } from "./llm.js";
 import type { ModelEndpoint } from "./providers/types.js";
 import { capMessage, stoppedAtCap, type EvaluatorSettings } from "./evaluator-settings.js";
 import { sha256 } from "./canon/hash.js";
+import { verdictKey } from "./canon/verdict-key.js";
 import {
   attemptFrom,
   EvaluatorCallError,
@@ -39,7 +40,7 @@ export interface AbsoluteScore {
 }
 
 /** A grade plus what it cost to obtain (all attempts). */
-export type ScoredOutput = AbsoluteScore & { usage: EvaluatorUsage };
+export type ScoredOutput = AbsoluteScore & { usage: EvaluatorUsage; /** The question asked (canon/verdict-key.ts). */ verdictKey: string };
 
 /** Hash of the scorer prompt template with the rubric — part of the evaluator version. */
 export function scorePromptTemplateSha(rubric: string, dimensions: readonly string[]): string {
@@ -164,6 +165,21 @@ const MAX_ATTEMPTS = 3;
 /** Tokens one grade may take unless the spec says. */
 const SCORE_MAX_TOKENS = 4000;
 
+type ScoreQuestion = Pick<Parameters<typeof scoreOne>[0], "judgeModel" | "judgeEndpoint" | "settings" | "rubric" | "dimensions" | "text">;
+
+/** The key of the question `scoreOne` asks. */
+export function scoreVerdictKey(q: ScoreQuestion): string {
+  return verdictKey({
+    kind: "score",
+    prompt: buildPrompt(q.rubric, q.dimensions, q.text),
+    model: q.judgeModel,
+    route: q.judgeEndpoint?.route,
+    baseUrl: q.judgeEndpoint?.baseUrl,
+    maxTokens: q.settings?.maxTokens ?? SCORE_MAX_TOKENS,
+    reasoningEffort: q.settings?.reasoningEffort,
+  });
+}
+
 /**
  * Grade one output 1–5 per dimension + overall. Retries on parse failure.
  * Throws `EvaluatorCallError` (with every billed attempt) when all attempts fail.
@@ -202,7 +218,7 @@ export async function scoreOne(params: {
       try {
         const graded = parse(r.text, params.dimensions);
         attempts.push(attemptFrom(r, r.ms, true));
-        return { ...graded, usage: summarizeAttempts(attempts) };
+        return { ...graded, usage: summarizeAttempts(attempts), verdictKey: scoreVerdictKey(params) };
       } catch (parseErr) {
         attempts.push(attemptFrom(r, r.ms, false));
         lastErr = parseErr;

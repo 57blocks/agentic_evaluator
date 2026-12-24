@@ -19,9 +19,9 @@ export function eventLine(event: RunEvent): string {
     case "trial":
       return trialLine(event);
     case "judge":
-      return `  judge ${event.a} vs ${event.b} · ${event.input}${event.ok ? "" : ` — failed: ${event.error ?? ""}`}`;
+      return `  judge ${event.a} vs ${event.b} · ${event.input}${event.reusedFrom ? ` — reused from ${event.reusedFrom}` : event.ok ? "" : ` — failed: ${event.error ?? ""}`}`;
     case "score":
-      return `  score ${event.candidate} · ${event.input} · t${event.trial}${event.ok ? "" : ` — failed: ${event.error ?? ""}`}`;
+      return `  score ${event.candidate} · ${event.input} · t${event.trial}${event.reusedFrom ? ` — reused from ${event.reusedFrom}` : event.ok ? "" : ` — failed: ${event.error ?? ""}`}`;
     case "budget.stopped":
       return `⚠ Budget reached at $${event.spentUsd.toFixed(4)}; this run is incomplete`;
     case "run.cancelled":

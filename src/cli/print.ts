@@ -20,7 +20,7 @@ function planLines(p: StepPlan): string[] {
   const scheme = p.pairing ? `, ${describePairing(p.pairing)}` : "";
   // A tournament's count is a ceiling: rematches are skipped, absent outputs sit out.
   const upTo = p.pairing && p.pairing.scheme !== "reference" ? "up to " : "";
-  const pairwise = p.pairs > 0 ? `${upTo}${p.pairs} pairs${scheme} (${upTo}${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
+  const pairwise = p.pairs > 0 ? `${upTo}${p.pairs} pairs${scheme}${p.votes ? ` × ${p.votes} votes` : ""} (${upTo}${p.judgeCalls} judge calls, up to 3 attempts each)` : "off";
   const absolute = p.scoreCalls > 0 ? `${p.scoreCalls} calls` : "off";
   return [
     `\n▶ ${p.suiteId} / ${p.step} [${p.producer}] — ${p.candidates} candidates × ${p.inputs} inputs × ${p.trials} trials`,
@@ -67,10 +67,12 @@ export function formatEvent(e: RunEvent): string[] {
       return [`  ${e.state.padEnd(8)} ${who} (${secs}${cost})${why}${check}`];
     }
     case "judge":
+      if (e.reusedFrom) return [`  reuse  judge ${e.a} vs ${e.b} · ${e.input}  ← ${e.reusedFrom}`];
       return e.ok
         ? [`  judge  ${e.a} vs ${e.b} · ${e.input}`]
         : [`  judge EVALUATOR_ERROR  ${e.a} vs ${e.b} · ${e.input}: ${e.error ?? ""}`];
     case "score":
+      if (e.reusedFrom) return [`  reuse  score ${e.candidate} · ${e.input} · t${e.trial}  ← ${e.reusedFrom}`];
       return e.ok
         ? [`  score  ${e.candidate} · ${e.input} · t${e.trial}`]
         : [`  score EVALUATOR_ERROR  ${e.candidate} · ${e.input} · t${e.trial}: ${e.error ?? ""}`];

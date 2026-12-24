@@ -19,8 +19,9 @@ import { silentSink, type RunEventSink } from "./events.js";
 import { e2eChain, methodsOf, planE2e, planStep, resolveConcurrency } from "./plan.js";
 import { describeMissingKey, missingE2eKeys, missingModelKeys } from "./model-keys.js";
 import { hideAnswerKey } from "./answer-key.js";
-import { noteEvidenceIncomplete, readInput, runAll, safeName, type PromptTemplate } from "./generate.js";
+import { noteEvidenceIncomplete, readInput, reusableStepDirs, runAll, safeName, type PromptTemplate } from "./generate.js";
 import { judgeAll, scoreAll } from "./evaluate.js";
+import { loadVerdicts } from "./verdict-reuse.js";
 import { maybeRunE2eValidation } from "./e2e-arms.js";
 import { CODEGEN_PREAMBLE } from "../producers/code-gen.js";
 import { sha256, short } from "../canon/hash.js";
@@ -203,9 +204,10 @@ async function executeSuite(params: {
     : undefined;
   const records = await runAll({ suite, ws: params.ws, emit: params.emit, signal: params.signal, producer, promptTpl, promptTemplateSha, candidatePrompts, inputTextBySlug, outDir, limit, runId, reuse, trace: trace.emit, budget, stopper, halt });
   const methods = methodsOf(suite);
+  const recorded = reuse && (methods.pairwise || methods.absolute) ? await loadVerdicts(await reusableStepDirs(suite.step, runId, params.ws, suite.taskRoot)) : undefined;
   params.emit({ type: "phase", step: suite.step, phase: "judging", declared: methods.pairwise });
   const judged = methods.pairwise
-    ? await judgeAll(suite, rubric, records, limit, trace.emit, budget, params.emit, halt, params.signal)
+    ? await judgeAll(suite, rubric, records, limit, trace.emit, budget, params.emit, halt, params.signal, recorded)
     : { judgements: [], failures: [], skipped: [], cut: [] };
   params.emit({ type: "phase", step: suite.step, phase: "scoring", declared: methods.absolute });
   const scored: ScoredRecord[] = [];
@@ -222,6 +224,7 @@ async function executeSuite(params: {
         onScored: (s) => scored.push(s),
         onFailure: (f) => scoreFailures.push(f),
         signal: params.signal,
+        recorded,
       },
       budget,
       halt,

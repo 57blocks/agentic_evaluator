@@ -14,9 +14,13 @@ import { nonZeroExitReason } from "./states.js";
 import type { CheckCell, DimensionDetail, EvaluationRow, TrialRow } from "./rows.js";
 import type { EvaluatorUsage } from "./usage.js";
 import type { SuccessCriteria } from "./types.js";
+import { voteDetail } from "./votes.js";
 
 export interface ScoredRecord extends ScoreRecord {
   usage: EvaluatorUsage;
+  /** The question asked (canon/verdict-key.ts), and the run its answer was taken from when it was not asked again. */
+  verdictKey?: string;
+  reusedFrom?: string;
 }
 
 export interface PairFailure {
@@ -160,12 +164,40 @@ export function toTrialRows(input: AdaptInput): TrialRow[] {
   });
 }
 
+/** What `--reuse` matches a judge row on, and where a reused one came from. */
+export const verdictSource = (v: { verdictKey?: string; reusedFrom?: string }): Pick<EvaluationRow, "verdict_key" | "reused_from"> => ({
+  ...(v.verdictKey ? { verdict_key: v.verdictKey } : {}),
+  ...(v.reusedFrom ? { reused_from: v.reusedFrom } : {}),
+});
+
 const costOf = (u: EvaluatorUsage): EvaluationRow["cost"] => ({
   usd: u.costUsd,
   retry_usd: u.retryCostUsd,
   source: u.costSource,
   calls: u.calls,
 });
+
+/** A judged pair as its row, for a run and `agenteval judge` alike. */
+export function pairRow(j: JudgedPair, base: Pick<EvaluationRow, "run" | "step" | "evaluator" | "version">): EvaluationRow {
+  const detail = Object.entries(j.dimensions).map(([k, v]): [string, DimensionDetail] => [
+    k,
+    { forward: v.forward, reverse: v.reverse, resolved: v.resolved, ...(v.reason ? { reason: v.reason } : {}) },
+  ]);
+  return {
+    ...base,
+    state: "pass",
+    subject: { kind: "pair", a: j.a, b: j.b, input: j.inputSlug },
+    dimensions: Object.fromEntries(detail.map(([k, d]) => [k, d.resolved])),
+    dimension_detail: Object.fromEntries(detail),
+    overall: j.overall.resolved,
+    overall_detail: { forward: j.overall.forward, reverse: j.overall.reverse, resolved: j.overall.resolved },
+    ...(j.votes ? { votes: j.votes.map(voteDetail) } : {}),
+    ...verdictSource(j),
+    evidence: j.overall.reason,
+    cost: costOf(j.usage),
+    ms: j.usage.ms,
+  };
+}
 
 export function toEvaluationRows(input: AdaptInput): EvaluationRow[] {
   const base = { run: input.runId, step: input.step };
@@ -186,31 +218,9 @@ export function toEvaluationRows(input: AdaptInput): EvaluationRow[] {
   }
 
   for (const j of input.judgements) {
-    const dimensions: Record<string, Winner> = {};
-    const dimensionDetail: Record<string, DimensionDetail> = {};
-    for (const [k, v] of Object.entries(j.dimensions)) {
-      dimensions[k] = v.resolved;
-      dimensionDetail[k] = {
-        forward: v.forward,
-        reverse: v.reverse,
-        resolved: v.resolved,
-        ...(v.reason ? { reason: v.reason } : {}),
-      };
-    }
-    rows.push({
-      ...base,
-      evaluator: input.pairwiseId,
-      version: input.versions.pairwise,
-      state: "pass",
-      subject: { kind: "pair", a: j.a, b: j.b, input: j.inputSlug },
-      dimensions,
-      dimension_detail: dimensionDetail,
-      overall: j.overall.resolved,
-      evidence: j.overall.reason,
-      cost: costOf(j.usage),
-      ms: j.usage.ms,
-    });
+    rows.push(pairRow(j, { ...base, evaluator: input.pairwiseId, version: input.versions.pairwise }));
   }
+
   for (const f of input.judgeFailures) {
     rows.push({
       ...base,
@@ -250,6 +260,7 @@ export function toEvaluationRows(input: AdaptInput): EvaluationRow[] {
         }),
       ),
       overall: s.overall,
+      ...verdictSource(s),
       ...(s.reasons?.overall ? { reason: s.reasons.overall } : {}),
       cost: costOf(s.usage),
       ms: s.usage.ms,

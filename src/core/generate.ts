@@ -16,7 +16,7 @@ import { adapterIdOf, samplingOf } from "../adapters/types.js";
 import { endpointOf } from "../providers/index.js";
 import { activityOf, type AgentActivity, type AgentTrace } from "../canon/agent-trace.js";
 import type { ArtifactFile } from "../adapters/types.js";
-import { fixturePath, inputIdentity } from "./fixture.js";
+import { fixturePath, inputIdentity, untouchedFiles } from "./fixture.js";
 import { applyTraceRules } from "./trace-check.js";
 import { killProcessesUnder } from "../proc.js";
 import { finishForCompletion } from "./exit-policy.js";
@@ -258,17 +258,18 @@ async function regradeIfChanged(
 }
 
 /**
- * What the judge reads of a reused agent trial: the files it left, through the
- * step's `judge.show` as it is now. The text recorded when the trial ran was
- * cut by the `show` of that day; one declared or narrowed since would leave
- * the judge the whole work tree. Null when the recorded text stands: no
- * `show`, no kept files, or none of them shown.
+ * What the judge reads of a reused agent trial, when the text recorded with it
+ * does not stand: the files it left, through the step's `judge.show` as it is
+ * now. A `show` declared or narrowed since would otherwise leave the judge the
+ * whole work tree. Null when the recorded text stands: no `show`, the same one
+ * as when it was recorded, no kept files, or none of them shown.
  */
 export async function reusedJudgeText(suite: Suite, fromRun: string, t: { candidate: string; inputSlug: string; trial: number }): Promise<string | null> {
   if (!suite.judgeShow || suite.judgeShow.length === 0) return null;
   const kept = path.join(fromRun, "checks", `${safeName(t.candidate)}__${t.inputSlug}__t${t.trial}`);
   if (!(await fs.stat(kept).then((s) => s.isDirectory(), () => false))) return null;
-  const { answerText } = await import("./judge-run.js");
+  const { answerText, recordedText } = await import("./judge-run.js");
+  if ((await recordedText(fromRun, path.basename(kept), suite.judgeShow)) !== null) return null;
   const text = await answerText(kept, suite.judgeShow, fixturePath(suite, t.inputSlug));
   return text.trim() === "" ? null : text;
 }
@@ -366,7 +367,7 @@ async function generateIn(workDir: string, params: Parameters<typeof generateOne
   );
   const out: GenOutput = {
     ...result,
-    text: deliverableText(adapter.id, result.text, result.artifacts, suite.judgeShow),
+    text: deliverableText(adapter.id, result.text, result.artifacts, suite.judgeShow, await untouchedFiles(result.artifacts, suite.judgeShow?.length ? params.fixtureDir ?? null : null)),
     parsedUnits: parsedUnitsFor(adapter.id, result.artifacts, checkReads(suite.check?.kind), result.printedToStdout === true),
     noUnitsReason: noUnitsReasonFor(adapter.id, checkReads(suite.check?.kind)),
   };
@@ -453,6 +454,23 @@ export function reuseFromOnly(env: NodeJS.ProcessEnv = process.env): Set<string>
 }
 
 /**
+ * Where a step's reusable evidence may be, trials and judge verdicts alike,
+ * newest run first.
+ *
+ * EVAL_REUSE_FROM names the only runs to reuse from (`run --reuse-from`): a
+ * script resuming its own round must not pick up a committed run's evidence
+ * and report it as new.
+ */
+export async function reusableStepDirs(step: string, currentRunId: string, ws: Workspace, taskRoot: string): Promise<string[]> {
+  const only = reuseFromOnly();
+  const candidates = (await reusableRunDirs(ws, taskRoot))
+    .filter((e) => e.name !== currentRunId && (only === null || only.has(e.name)))
+    .sort((a, b) => b.name.localeCompare(a.name));
+  // A multi-step run keeps each step under runs/<run>/<step>/.
+  return candidates.flatMap(({ dir }) => [dir, path.join(dir, step)]);
+}
+
+/**
  * Find a prior generation with the SAME trial hash (producer, prompt template,
  * input, model, sampling, trial) so nothing is regenerated when only judges or
  * evaluators changed — see EVAL_REUSE.
@@ -480,16 +498,7 @@ async function loadReusable(
   // is only true when a task's run_name happens to begin with its step id —
   // `codegen-w38/codegen` matched, `smoke-local/codegen` never did, and reuse
   // silently did nothing there.
-  // EVAL_REUSE_FROM names the only runs to reuse from (`run --reuse-from`):
-  // a script resuming its own round must not pick up a committed run's
-  // trials and report them as new.
-  const only = reuseFromOnly();
-  const candidates = (await reusableRunDirs(ws, taskRoot))
-    .filter((e) => e.name !== currentRunId && (only === null || only.has(e.name)))
-    .sort((a, b) => b.name.localeCompare(a.name));
-
-  // A multi-step run keeps each step under runs/<run>/<step>/.
-  const dirs = candidates.flatMap(({ dir }) => [dir, path.join(dir, step)]);
+  const dirs = await reusableStepDirs(step, currentRunId, ws, taskRoot);
   for (const dir of dirs) {
     const hit = await findTrialRow(dir, step, hash, timeoutMs);
     if (!hit) {

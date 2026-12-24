@@ -164,7 +164,7 @@ function usageFromTrace(cli: AgentCliConfig, reported: ReportedUsage & { cachedT
 }
 
 /** Past this a file is not read back: a deliverable is source and docs, not logs or dumps. */
-const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
+export const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
 /** How much of a file is sniffed for a NUL byte, which text never has. */
 const BINARY_SNIFF_BYTES = 8192;
 

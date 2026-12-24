@@ -8,8 +8,11 @@
  */
 
 import { isTransportFailure, type LlmTrace } from "../llm.js";
-import { judgePair, type JudgedPair } from "../judge.js";
-import { scoreOne } from "../score.js";
+import { judgePair, pairVerdictKey, type JudgedPair } from "../judge.js";
+import { scoreOne, scoreVerdictKey } from "../score.js";
+import { askVotes } from "./judge-votes.js";
+import { tally } from "../canon/votes.js";
+import type { VerdictReuse } from "./verdict-reuse.js";
 import { mapWithConcurrency } from "./generate.js";
 import { runPairing, type PairingCut } from "./pairing-run.js";
 import type { RunEventSink } from "./events.js";
@@ -64,6 +67,8 @@ export async function judgeAll(
   halt?: ProviderErrorHalt,
   /** Cancelled: pairs not yet dispatched are skipped, like a budget stop. */
   signal?: AbortSignal,
+  /** Verdicts earlier runs recorded (`--reuse`); absent, every pair is asked. */
+  recorded?: VerdictReuse,
 ): Promise<JudgeOutcome> {
   const texts = new Map<string, string | null>();
   const textOf = (candidate: string, inputSlug: string): string | null => {
@@ -73,6 +78,14 @@ export async function judgeAll(
   };
   const skipped: SkippedPair[] = [];
   const failures: PairFailure[] = [];
+  const want = suite.judgeVotes ?? 1;
+  // Read-only on purpose: `allows` counts a skip each time it says no.
+  const goOn = (): boolean => {
+    if (signal?.aborted || halt?.tripped) return false;
+    if (!budget.exhausted) return true;
+    budget.markStopped();
+    return false;
+  };
   const run = await runPairing<JudgedPair>({
     pairing: suite.judgePairing,
     candidates: suite.candidates,
@@ -80,53 +93,57 @@ export async function judgeAll(
     available: (c, input) => textOf(c, input) !== null,
     limit,
     winnerOf: (j) => j.overall.resolved,
-    // A tournament's later rounds are not even scheduled once judging has
-    // stopped. Read-only on purpose: `allows` counts a skip each time it says no.
-    proceed: () => {
-      if (signal?.aborted || halt?.tripped) return false;
-      if (!budget.exhausted) return true;
-      budget.markStopped();
-      return false;
-    },
+    // A tournament's later rounds are not even scheduled once judging has stopped.
+    proceed: goOn,
     judge: async (task): Promise<JudgedPair | null> => {
-      if (signal?.aborted) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: "run cancelled before this pair was judged" });
-        return null;
+      const question = {
+        judgeModel: suite.judge,
+        judgeEndpoint: suite.judgeEndpoint,
+        settings: suite.judgeSettings,
+        rubric,
+        dimensions: suite.dimensions ?? [],
+        aText: textOf(task.a, task.input)!,
+        bText: textOf(task.b, task.input)!,
+      };
+      // Before the budget and the halt, like a reused trial: it costs nothing
+      // now and says nothing about the link.
+      const known = (recorded?.pair(pairVerdictKey(question), { inputSlug: task.input, a: task.a, b: task.b }) ?? []).slice(0, want);
+      if (known.length === want) {
+        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true, reusedFrom: known[0]!.reusedFrom });
+        return tally(known, want);
       }
-      if (!budget.allows("judging")) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: "budget limit reached before this pair was judged" });
+      // Stopped before a call: what earlier runs answered still stands.
+      const stopped = (reason: string): JudgedPair | null => {
+        if (known.length > 0) return tally(known, want);
+        skipped.push({ input: task.input, a: task.a, b: task.b, reason });
         return null;
-      }
-      if (halt && !halt.allows("judging")) {
-        skipped.push({ input: task.input, a: task.a, b: task.b, reason: `run halted on ${haltCause(halt.trippedBy)} before this pair was judged` });
-        return null;
-      }
+      };
+      if (signal?.aborted) return stopped("run cancelled before this pair was judged");
+      if (!budget.allows("judging")) return stopped("budget limit reached before this pair was judged");
+      if (halt && !halt.allows("judging")) return stopped(`run halted on ${haltCause(halt.trippedBy)} before this pair was judged`);
       emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: true });
-      try {
-        const judged = await judgePair({
-          judgeModel: suite.judge,
-          judgeEndpoint: suite.judgeEndpoint,
-          settings: suite.judgeSettings,
-          timeoutMs: suite.timeoutMs ?? 240_000,
-          rubric,
-          dimensions: suite.dimensions ?? [],
-          inputSlug: task.input,
-          a: task.a,
-          aText: textOf(task.a, task.input)!,
-          b: task.b,
-          bText: textOf(task.b, task.input)!,
-          trace,
-        });
-        budget.add((judged.usage?.costUsd ?? 0) + (judged.usage?.retryCostUsd ?? 0));
-        halt?.record("answered");
-        return judged;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        const failureUsage = usageOfError(err);
-        budget.add(failureUsage.costUsd + failureUsage.retryCostUsd);
+      const failed = (err: unknown): EvaluatorUsage => {
+        const usage = usageOfError(err);
+        budget.add(usage.costUsd + usage.retryCostUsd);
         halt?.record(evaluatorOutcome(err));
-        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: false, error: message });
-        failures.push({ input: task.input, a: task.a, b: task.b, message, usage: usageOfError(err) });
+        emit({ type: "judge", step: suite.step, a: task.a, b: task.b, input: task.input, ok: false, error: err instanceof Error ? err.message : String(err) });
+        return usage;
+      };
+      try {
+        return await askVotes({
+          want,
+          known,
+          goOn,
+          onLost: failed,
+          ask: async () => {
+            const vote = await judgePair({ ...question, timeoutMs: suite.timeoutMs ?? 240_000, inputSlug: task.input, a: task.a, b: task.b, trace });
+            budget.add((vote.usage?.costUsd ?? 0) + (vote.usage?.retryCostUsd ?? 0));
+            halt?.record("answered");
+            return vote;
+          },
+        });
+      } catch (err) {
+        failures.push({ input: task.input, a: task.a, b: task.b, message: err instanceof Error ? err.message : String(err), usage: failed(err) });
         return null;
       }
     },
@@ -147,6 +164,8 @@ export interface ScoreHooks {
   emit?: RunEventSink;
   /** Cancelled: outputs not yet dispatched are not scored. */
   signal?: AbortSignal;
+  /** Grades earlier runs recorded (`--reuse`); absent, every output is graded. */
+  recorded?: VerdictReuse;
 }
 
 /**
@@ -171,17 +190,19 @@ export async function scoreAll(
   const oks = records.filter((r) => r.status === "ok" && r.text.trim());
   await mapWithConcurrency(oks, limit, async (r): Promise<void> => {
     if (hooks.signal?.aborted) return;
+    const question = { judgeModel: suite.judge, judgeEndpoint: suite.judgeEndpoint, settings: suite.judgeSettings, rubric, dimensions, text: r.text };
+    const known = hooks.recorded?.score(scoreVerdictKey(question), { candidate: r.candidate, inputSlug: r.inputSlug, trial: r.trial });
+    if (known) {
+      hooks.emit?.({ type: "score", step: suite.step, candidate: r.candidate, input: r.inputSlug, trial: r.trial, ok: true, reusedFrom: known.reusedFrom });
+      hooks.onScored?.(known);
+      return;
+    }
     if (budget && !budget.allows("scoring")) return;
     if (halt && !halt.allows("scoring")) return;
     hooks.emit?.({ type: "score", step: suite.step, candidate: r.candidate, input: r.inputSlug, trial: r.trial, ok: true });
     try {
       const s = await scoreOne({
-        judgeModel: suite.judge,
-        judgeEndpoint: suite.judgeEndpoint,
-        settings: suite.judgeSettings,
-        rubric,
-        dimensions,
-        text: r.text,
+        ...question,
         timeoutMs: suite.timeoutMs ?? 240_000,
         trace: hooks.trace,
         traceContext: { candidate: r.candidate, input: r.inputSlug, trial: r.trial },
@@ -194,6 +215,7 @@ export async function scoreAll(
         overall: s.overall,
         reasons: s.reasons,
         usage: s.usage,
+        verdictKey: s.verdictKey,
       };
       budget?.add(s.usage.costUsd + s.usage.retryCostUsd);
       halt?.record("answered");

@@ -551,7 +551,7 @@ export function renderRunReport(b: RunBundle): string {
 
   ${renderSideBySide(sideBySideOf(b.outputs, views.map((v) => v.id)), promptComparison !== null)}
 
-  ${renderDuels(b.evaluations)}
+  ${renderDuels(b.evaluations, b.manifest.judge.votes)}
 
   ${renderTrials(b.trials)}
 

@@ -13,15 +13,16 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { renderArtifacts } from "../adapters/deliverable.js";
+import { MAX_ARTIFACT_BYTES } from "../adapters/agent-cli.js";
+import { judgedFiles, renderArtifacts } from "../adapters/deliverable.js";
 import type { ArtifactFile } from "../adapters/types.js";
+import { pairRow } from "../canon/adapt.js";
 import { buildLedger } from "../canon/cost.js";
 import { judgeDiscrimination } from "../canon/discrimination.js";
 import { short } from "../canon/hash.js";
 import type { RunManifest } from "../canon/manifest.js";
 import { directionality, ratesFor } from "../canon/rates.js";
-import type { DimensionDetail, EvaluationRow, TrialRow } from "../canon/rows.js";
-import { matchesShow } from "../canon/show.js";
+import type { EvaluationRow, TrialRow } from "../canon/rows.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
 import { endpointUnpriced } from "../providers/index.js";
 import { settingsForManifest } from "../evaluator-settings.js";
@@ -32,9 +33,10 @@ import { writeRunReport } from "../report-v2.js";
 import { ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { loadWorkflow } from "../spec/load-spec.js";
 import { writeWorkflowFromSteps } from "./combine.js";
-import { fixturePath } from "./fixture.js";
+import { fixturePath, untouchedFiles } from "./fixture.js";
 import { applyExitPolicy } from "./exit-policy.js";
 import { AGENT_LOG, safeName } from "./generate.js";
+import { askVotes } from "./judge-votes.js";
 import { runPairing } from "./pairing-run.js";
 import { describePairing, isCompleteDesign, type Match } from "../canon/pairing.js";
 import { runsRootFor } from "./workspace.js";
@@ -59,17 +61,24 @@ async function filesIn(root: string): Promise<Map<string, Buffer>> {
 
 /** What the judge reads of one trial: shown files, minus those the fixture already had unchanged. */
 export async function answerText(trialDir: string, show: readonly string[] | undefined, fixture: string | null): Promise<string> {
-  const files = await filesIn(trialDir);
-  const start = fixture ? await filesIn(fixture) : new Map<string, Buffer>();
-  const kept: ArtifactFile[] = [];
-  for (const [rel, bytes] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    if (show && show.length > 0 && !matchesShow(rel, show)) continue;
-    const before = start.get(rel);
-    if (before && before.equals(bytes)) continue;
-    if (bytes.subarray(0, 8192).includes(0)) continue;
-    kept.push({ path: rel, content: bytes.toString("utf-8") });
-  }
-  return renderArtifacts(kept);
+  // Left out as when the trial ran (agent-cli's collectFiles): binary files and dumps.
+  const files: ArtifactFile[] = [...(await filesIn(trialDir))]
+    .filter(([, bytes]) => bytes.length <= MAX_ARTIFACT_BYTES && !bytes.subarray(0, 8192).includes(0))
+    .map(([rel, bytes]) => ({ path: rel, content: bytes.toString("utf-8") }));
+  return renderArtifacts(judgedFiles(files, show && show.length > 0 ? show : ["**"], await untouchedFiles(files, fixture)));
+}
+
+/**
+ * The text recorded in `raw/` when the trial finished, if it was cut by the
+ * `judge.show` the step has now. It is what the agent left; the kept files are
+ * what the check left of that (one that copies held-out tests into the tree
+ * changes them). Null when the run used another `show`, or did not record one.
+ */
+export async function recordedText(stepDir: string, trialName: string, show: readonly string[] | undefined): Promise<string | null> {
+  if (!show || show.length === 0) return null;
+  const manifest = await fs.readFile(path.join(stepDir, "manifest.json"), "utf-8").then((t) => JSON.parse(t) as RunManifest, () => null);
+  if (JSON.stringify(manifest?.judge?.show) !== JSON.stringify(show)) return null;
+  return fs.readFile(path.join(stepDir, "raw", `${trialName}.txt`), "utf-8").catch(() => null);
 }
 
 async function readJsonl<T>(file: string): Promise<T[]> {
@@ -139,7 +148,9 @@ export async function judgeRun(
       if (byCandidate.has(t.candidate)) continue;
       const dir = await trialDirFor(runsRoot, stepDir, suite.step, t, provenance);
       if (!dir) continue;
-      const text = await answerText(dir, suite.judgeShow, fixturePath(suite, t.input));
+      const text =
+        (await recordedText(stepDir, `${safeName(t.candidate)}__${t.input}__t${t.trial}`, suite.judgeShow)) ??
+        (await answerText(dir, suite.judgeShow, fixturePath(suite, t.input)));
       if (text.trim() !== "") byCandidate.set(t.candidate, { text, trial: t.trial });
     }
     // The step's pairing picks the pairs, as a run's judging does; a pair
@@ -153,8 +164,10 @@ export async function judgeRun(
       limit: opts.concurrency ?? 4,
       winnerOf: (o) => o.j?.overall.resolved ?? null,
       judge: async (p): Promise<Outcome> => {
-        try {
-          const j = await judge({
+        // A failed call was still billed for its attempts; the row keeps that.
+        const usageOf = (err: unknown): EvaluatorUsage | undefined => (err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined);
+        const ask = (): Promise<JudgedPair> =>
+          judge({
             judgeModel: suite.judge,
             judgeEndpoint: suite.judgeEndpoint,
             settings: suite.judgeSettings,
@@ -168,10 +181,10 @@ export async function judgeRun(
             timeoutMs: 240_000,
             traceContext: { phase: "judge-run", step: suite.step },
           });
-          return { p, j };
+        try {
+          return { p, j: await askVotes({ want: suite.judgeVotes ?? 1, ask, onLost: (err) => usageOf(err) ?? summarizeAttempts([]) }) };
         } catch (err) {
-          // A failed call was still billed for its attempts; the row keeps that.
-          const usage = err instanceof EvaluatorCallError ? summarizeAttempts(err.attempts) : undefined;
+          const usage = usageOf(err);
           return { p, j: null, error: err instanceof Error ? err.message : String(err), ...(usage ? { usage } : {}) };
         }
       },
@@ -193,26 +206,7 @@ export async function judgeRun(
           ...(usage ? { cost: { usd: usage.costUsd, retry_usd: usage.retryCostUsd, source: usage.costSource, calls: usage.calls }, ms: usage.ms } : {}),
         };
       }
-      const dimensions: Record<string, "a" | "b" | "tie"> = {};
-      const detail: Record<string, DimensionDetail> = {};
-      for (const [k, v] of Object.entries(j.dimensions)) {
-        dimensions[k] = v.resolved;
-        detail[k] = { forward: v.forward, reverse: v.reverse, resolved: v.resolved, ...(v.reason ? { reason: v.reason } : {}) };
-      }
-      return {
-        run,
-        step: suite.step,
-        evaluator: PAIRWISE_EVALUATOR_ID,
-        version,
-        state: "pass",
-        subject: { kind: "pair", a: p.a, b: p.b, input: p.input },
-        dimensions,
-        dimension_detail: detail,
-        overall: j.overall.resolved,
-        evidence: j.overall.reason,
-        cost: { usd: j.usage.costUsd, retry_usd: j.usage.retryCostUsd, source: j.usage.costSource, calls: j.usage.calls },
-        ms: j.usage.ms,
-      };
+      return pairRow(j, { run, step: suite.step, evaluator: PAIRWISE_EVALUATOR_ID, version });
     });
 
     // Each judged output carries its record against the others.
@@ -254,6 +248,8 @@ export async function judgeRun(
         provider_route: manifest.judge.provider_route,
         methods,
         ...(suite.judgePairing ? { pairing: suite.judgePairing } : {}),
+        ...(suite.judgeVotes ? { votes: suite.judgeVotes } : {}),
+        ...(manifest.judge.show ? { show: manifest.judge.show } : {}),
         ...(suite.judgeSettings ? { generation_settings: settingsForManifest(suite.judgeSettings) } : {}),
       },
       evaluators: { ...manifest.evaluators, rubric_sha256: sha256(rubric), judge_template_sha256: judgePromptTemplateSha(rubric, dims) },

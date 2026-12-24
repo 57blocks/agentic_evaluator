@@ -801,7 +801,8 @@ stderr is kept in the log, never read as the answer. It must exit 0: a non-zero 
 exit code as the reason), even if it left files behind. Relative paths resolve
 against the task directory. The judge reads every file it left; when that is
 a whole project, `evaluators.judge.show` (globs such as `[README.md, "src/**"]`)
-narrows what the judge reads, and what the report shows, to those files. The
+narrows what the judge reads, and what the report shows, to those files, minus
+any the input's fixture already held and the command left as they were. The
 check still gets every file. Use `x-harness: { producer: codegen }`. Add
 `image:` to run it in Docker (see [Safety](#safety)); `agenteval init` and the
 `custom-check` sample are working examples.
@@ -1359,7 +1360,7 @@ In the other modes the score does not decide, but a combination adopted with a
 lower one is reported as such.
 
 Steps differ in what to judge and how hard they are to run. A step can carry
-its own `judge` block (`rubric_file`, `methods`, `pairing`, `show`,
+its own `judge` block (`rubric_file`, `methods`, `pairing`, `votes`, `show`,
 `dimensions`; the judge model stays `evaluators.judge.model`) and its own
 `concurrency`. `--concurrency` on the command line overrides both.
 
@@ -1451,10 +1452,28 @@ compares, an upper bound when a candidate has no output on an input or a
 Swiss round skips a rematch.
 `agenteval judge` uses the same pairing.
 
+A judge asked the same question twice does not always give the same answer: on
+our recorded runs about 6% of repeats changed the overall verdict, always
+between a win and a tie, never to the opposite winner. `votes: 3` beside `pairing` (1, 3, 5, 7 or 9;
+default 1) judges every pair that many times. A candidate wins the pair, or a
+dimension, with more than half of the votes; anything less is a tie. It
+multiplies the pairwise bill by the same number, and `plan` counts it. The
+report and `GAPS.md` then say how often the judge gave the same answer every
+time, moved between a win and a tie, or named both candidates, and each duel
+shows its votes. With one vote they say this was not measured. Raising `votes`
+and running `--reuse` asks only for the votes still missing.
+
 A long run that dies part way is resumed with `agenteval run <task> --yes
 --reuse`: every trial is journaled the moment it finishes
 (`trials.partial.jsonl`), and `--reuse` takes finished trials from there as
-well as from completed runs, so only the unfinished ones run again.
+well as from completed runs, so only the unfinished ones run again. The
+judge's verdicts and 1–5 grades are kept the same way: one is reused when the
+judge was already asked the same question, meaning the same outputs, rubric and
+dimensions put to the same model, endpoint and settings, and it is asked again
+when any of those changed or the judge failed. A reused row names its run in
+`reused_from`, and `GAPS.md` counts them. Runs recorded before this have no key
+to match on, so their pairs are judged once more. To get a second opinion
+instead, `agenteval judge <task> <run>` always asks the pairs again.
 
 ### How much to trust a result
 

@@ -72,6 +72,7 @@ export interface StepJudge {
   rubric_file?: string;
   methods?: string[];
   pairing?: PairingDecl;
+  votes?: number;
   show?: string[];
   dimensions?: string[];
 }
@@ -122,6 +123,7 @@ export interface EvalSpec {
       rubric_file: string;
       methods?: string[];
       pairing?: PairingDecl;
+      votes?: number;
       show?: string[];
       generation_settings?: { max_tokens?: number; reasoning_effort?: ReasoningEffort };
     };
@@ -482,6 +484,12 @@ function compilePairing(spec: EvalSpec, specPath: string, step: EvalStep, decl: 
  * billed a full judging pass on a step that had asked for none, and left no
  * way to declare a check-only step.
  */
+/** How often each pair is judged; once, the default, is left out so an older suite reads the same. */
+function votesOf(spec: EvalSpec, step: EvalStep): Pick<Suite, "judgeVotes"> {
+  const votes = step.judge?.votes ?? spec.evaluators.judge?.votes ?? 1;
+  return votes > 1 ? { judgeVotes: votes } : {};
+}
+
 function judgeMethodsOf(spec: EvalSpec, own?: StepJudge): JudgeMethod[] {
   // No judge declared: there is nobody to run either method.
   if (!spec.evaluators.judge) return [];
@@ -641,6 +649,7 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
     ...judgeSettingsOf(spec),
     judgeMethods: judgeMethodsOf(spec, step.judge),
     ...pairingOf(spec, specPath, step),
+    ...votesOf(spec, step),
     ...((step.judge?.show ?? spec.evaluators.judge?.show)?.length ? { judgeShow: step.judge?.show ?? spec.evaluators.judge?.show } : {}),
     inputs: [...inputsOf(step)],
     trials: spec.execution.trials_per_case,

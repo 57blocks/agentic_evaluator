@@ -29,6 +29,7 @@ import type { RunPromptsAbout } from "./canon/about.js";
 import { itemStats } from "./canon/item-stats.js";
 import { percentile } from "./canon/rates.js";
 import { judgeDiscrimination } from "./canon/discrimination.js";
+import { judgeStability, stabilityLine } from "./canon/votes.js";
 import { humanRecord, judgeAgreement, reviewQueue, type Agreement, type HumanRecord } from "./canon/review.js";
 import { dimensionKeys, profiles, scoreDistribution, scoreSummary, type CandidateProfile, type ScoreBlock, type SummaryRow } from "./report-charts.js";
 import type { RawOutput } from "./report-evidence.js";
@@ -722,6 +723,8 @@ export interface StepReport {
   scoreSummary: SummaryRow[];
   preference: PreferenceTable | null;
   duels: EvaluationRow[];
+  /** How steady the judge was (canon/votes.ts); null when no pair was judged. */
+  judgeStability: string | null;
   trials: TrialRow[];
   outputs: RawOutput[];
   gaps: GapLine[];
@@ -826,6 +829,7 @@ export function buildStepReport(b: RunBundle): StepReport {
     scoreSummary: scoreSummary(b.trials, distribution),
     preference: dimensionPreference(b.evaluations, judgeFit(b)),
     duels: b.evaluations.filter((r) => r.subject.kind === "pair"),
+    judgeStability: stabilityLine(judgeStability(b.evaluations, b.manifest.judge.votes)),
     agentActivity: agentActivityRows(b.trials, views.map((v) => v.id)),
     trials: b.trials,
     outputs: b.outputs,

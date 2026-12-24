@@ -108,6 +108,16 @@ export interface ScoreDetail {
   reason?: string;
 }
 
+/** One of several verdicts on a pair (`judge.votes`). */
+export interface VoteDetail {
+  overall: DimensionDetail;
+  dimensions: Record<string, DimensionDetail>;
+  cost: NonNullable<EvaluationRow["cost"]>;
+  ms: number;
+  /** The run directory this vote was taken from; absent when asked in this run. */
+  reused_from?: string;
+}
+
 export interface EvaluationRow {
   run: string;
   step: string;
@@ -131,6 +141,17 @@ export interface EvaluationRow {
    */
   score_detail?: Record<string, ScoreDetail>;
   overall?: Winner | number;
+  /** Pairwise only: both rounds behind `overall` (its reason is `evidence`). Absent on older rows. */
+  overall_detail?: DimensionDetail;
+  /** Pairwise only: every vote when `judge.votes` is above 1. The row's own fields are then their majority. */
+  votes?: VoteDetail[];
+  /**
+   * Judge rows: the question this answers (canon/verdict-key.ts), which is
+   * what `--reuse` matches on. Absent on older rows, which are never reused.
+   */
+  verdict_key?: string;
+  /** The run directory this verdict was taken from (`--reuse`); `cost` is then what it cost when it was asked. Absent when asked in this run. */
+  reused_from?: string;
   evidence?: string;
   reason?: string;
   cost?: { usd: number; retry_usd: number; source: CostSource; calls: number };

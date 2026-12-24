@@ -22,6 +22,7 @@ import { INFRA_COMPLETION_STATES } from "./states.js";
 import { budgetGap, type BudgetState } from "./budget.js";
 import { haltGap, type HaltState } from "./halt.js";
 import { transportGap, type TransportGateState } from "../transport-gate.js";
+import { judgeStability, stabilityLine } from "./votes.js";
 import { judgeDiscrimination, saturationGap, type JudgeDiscrimination } from "./discrimination.js";
 import { itemGaps, itemStats } from "./item-stats.js";
 import { earlyStopGaps, type EarlyStopRecord } from "./early-stop.js";
@@ -123,6 +124,19 @@ function selfReportedCostGap(trials: readonly TrialRow[], selfReporting: readonl
   return `- generation cost: **self-reported** by ${reported.join(", ")} through \`.eval-usage.json\` (the spec declares \`cli.reports_usage\`). Recorded as \`estimated\`; not verified by the harness, so it is only as trustworthy as the command that wrote it.`;
 }
 
+/** A reused verdict is one draw of the judge carried forward, not a second opinion that agreed. */
+function reusedVerdictsGap(evaluations: readonly EvaluationRow[]): string | null {
+  const verdicts = evaluations.filter((e) => e.verdict_key !== undefined);
+  const reused = verdicts.filter((e) => e.reused_from !== undefined);
+  const partly = verdicts.filter((e) => e.reused_from === undefined && e.votes?.some((v) => v.reused_from !== undefined));
+  if (reused.length + partly.length === 0) return null;
+  const from = [...new Set([...reused, ...partly].flatMap((e) => [e.reused_from, ...(e.votes ?? []).map((v) => v.reused_from)]).filter((f): f is string => f !== undefined))].sort();
+  return (
+    `- judge verdicts: ${reused.length} of ${verdicts.length} were taken from earlier runs (${from.join(", ")}) because the judge had already answered the same question, and were not asked again.${partly.length > 0 ? ` ${partly.length} more kept the votes already cast and asked only for the missing ones.` : ""} ` +
+    "Their cost in the ledger is what they cost when they were asked, as for a reused trial; nothing was billed for them in this run. `agenteval judge <task> <run>` asks the pairs again."
+  );
+}
+
 export function buildGaps(
   trials: readonly TrialRow[],
   evaluations: readonly EvaluationRow[],
@@ -140,6 +154,8 @@ export function buildGaps(
   pairing?: Pairing,
   /** Tournaments stopped with rounds left to play. */
   pairingCut: ReadonlyArray<{ input: string; rounds_played: number }> = [],
+  /** Verdicts asked for on each pair (`judge.votes`). */
+  judgeVotes = 1,
 ): string {
   const lines: string[] = [
     "# GAPS — fields the protocol wants that this run did not observe",
@@ -194,6 +210,8 @@ export function buildGaps(
       ? `- evaluator errors: ${evaluatorErrors} evaluator invocation(s) failed and are recorded as evaluator_error rows (excluded from candidate rates).`
       : "- evaluator errors: none in this run.",
   );
+  const reused = reusedVerdictsGap(evaluations);
+  if (reused !== null) lines.push(reused);
   if (judgeMethods && !judgeMethods.includes("absolute-1-5")) {
     lines.push(
       "- absolute 1–5 scoring: **not run** — the spec declares `methods` without `absolute-1-5`. Magnitude is therefore not observed at all in this run; the empty score columns are a declaration, not a failure.",
@@ -202,6 +220,8 @@ export function buildGaps(
   if (judgeMethods && !judgeMethods.includes("pairwise-swap")) {
     lines.push("- pairwise judging: **not run** — the spec declares `methods` without `pairwise-swap`. No preference direction is observed in this run.");
   }
+  const steady = stabilityLine(judgeStability(evaluations, judgeVotes));
+  if (steady !== null) lines.push(`- judge stability: ${steady}`);
   const saturation = saturationGap(judgeDiscrimination(trials));
   if (saturation !== null) lines.push(saturation);
   lines.push(...itemGaps(itemStats(trials)));
@@ -239,6 +259,7 @@ export function gapsFor(bundle: { manifest: RunManifest; trials: readonly TrialR
     bundle.summary.transport,
     bundle.manifest.judge.pairing,
     bundle.summary.pairing_cut ?? [],
+    bundle.manifest.judge.votes,
   );
 }
 
