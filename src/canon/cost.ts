@@ -31,6 +31,40 @@ export interface CostLedger {
 
 const round = (n: number): number => Math.round(n * 1e6) / 1e6;
 
+/** One result that cost money: a trial, or one verdict of the judge. */
+export interface CostedResult {
+  /** The same in every run that carries this result, however many reuses away from the run that paid. */
+  id: string;
+  usd: number;
+  /** An earlier run paid for it. */
+  reused: boolean;
+}
+
+/**
+ * What a run's evidence cost, result by result. A reused row names the run it
+ * was copied from, which may have copied it too; what stays the same along the
+ * way is the question asked, the price and the time it took.
+ */
+export function costedResults(trials: readonly TrialRow[], evaluations: readonly EvaluationRow[]): CostedResult[] {
+  const paid = (c: EvaluationRow["cost"]): number => (c?.usd ?? 0) + (c?.retry_usd ?? 0);
+  const parts = [
+    ...trials.map((t) => ({ of: ["trial", t.step, t.trial_hash, t.ms], usd: t.cost.generation + (t.cost.retry ?? 0), reused: Boolean(t.reused_from) })),
+    ...evaluations.flatMap((e) =>
+      (e.votes?.length ? e.votes : [e]).map((x) => ({ of: [e.evaluator, e.verdict_key, x.ms], usd: paid(x.cost), reused: Boolean(e.reused_from ?? x.reused_from) })),
+    ),
+  ];
+  // Two votes on one pair can agree on all of that; within a run they are told apart by order.
+  const seen = new Map<string, number>();
+  return parts
+    .filter((p) => p.usd > 0)
+    .map(({ of, usd, reused }) => {
+      const same = JSON.stringify([...of, usd]);
+      const nth = (seen.get(same) ?? 0) + 1;
+      seen.set(same, nth);
+      return { id: `${same}#${nth}`, usd, reused };
+    });
+}
+
 /**
  * How much of a run's ledger earlier runs had already paid: reused trials, and
  * the judge verdicts, grades and votes taken from them. The ledger keeps their
@@ -39,20 +73,11 @@ const round = (n: number): number => Math.round(n * 1e6) / 1e6;
  * holds for runs recorded before anything asked.
  */
 export function reusedCost(trials: readonly TrialRow[], evaluations: readonly EvaluationRow[]): number {
-  return round([...reusedBySource(trials, evaluations).values()].reduce((s, usd) => s + usd, 0));
+  return reusedOf(costedResults(trials, evaluations));
 }
 
-/** `reusedCost` by the run directory each part was taken from, as the rows name it. */
-export function reusedBySource(trials: readonly TrialRow[], evaluations: readonly EvaluationRow[]): Map<string, number> {
-  const paid = (c: EvaluationRow["cost"]): number => (c?.usd ?? 0) + (c?.retry_usd ?? 0);
-  // A judge row is reused whole when every vote is; else only the votes that say so are.
-  const parts = [
-    ...trials.map((t) => ({ from: t.reused_from, usd: t.cost.generation + (t.cost.retry ?? 0) })),
-    ...evaluations.flatMap((e) => (e.reused_from ? [e] : (e.votes ?? [])).map((x) => ({ from: x.reused_from, usd: paid(x.cost) }))),
-  ];
-  const by = new Map<string, number>();
-  for (const { from, usd } of parts) if (from && usd > 0) by.set(from, (by.get(from) ?? 0) + usd);
-  return by;
+export function reusedOf(results: readonly CostedResult[]): number {
+  return round(results.reduce((s, r) => s + (r.reused ? r.usd : 0), 0));
 }
 
 /** What a run paid itself: its ledger total less what it reused. */

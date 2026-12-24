@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { newSpend, reusedCost } from "../src/canon/cost.js";
+import { costedResults, newSpend, reusedCost } from "../src/canon/cost.js";
 import type { EvaluationRow, TrialRow } from "../src/canon/rows.js";
 import { buildWorkflowRecord } from "../src/canon/workflow.js";
 import { bufferIo } from "../src/cli/io.js";
@@ -19,7 +19,7 @@ import { formatEvent } from "../src/cli/print.js";
 import { workspaceAt } from "../src/core/workspace.js";
 import { listTasks, type RunView, type TaskView } from "../src/demo/catalog.js";
 import { runMeta, spendLabel } from "../src/demo/client/lib/format.js";
-import { carriedOf, ownSpend, runIdOf, spendOf, withCarried } from "../src/demo/spend.js";
+import { carriedOf, ownSpend, spendOf, withCarried } from "../src/demo/spend.js";
 import { buildStepReport } from "../src/report-model.js";
 import { loadBundle, renderRunReport } from "../src/report-v2.js";
 import { renderWorkflowReport } from "../src/report-workflow.js";
@@ -96,24 +96,39 @@ test("when the run that paid is gone, its cost stays in the total, with the run 
   assert.match(io.stdout, /spent \$0\.0099 \(\$0\.0099 of it by runs not listed/);
 });
 
-test("a missing run's cost is counted once however many runs carry it, and never when its run is listed in another task", () => {
-  const view = (id: string, totalUsd: number, reusedFrom: Record<string, number> = {}, combinedFrom: string[] | null = null): RunView =>
-    ({ id, totalUsd, combinedFrom, reusedFrom, reusedUsd: Object.values(reusedFrom).reduce((n, x) => n + x, 0) }) as unknown as RunView;
-  const runs = withCarried([
-    view("a", 5, { gone: 4 }),
-    view("b", 8, { gone: 6, probe: 1 }),
-    view("probe", 1),
-    view("both", 9, { gone: 9 }, ["a", "b"]),
-  ]);
+test("each result counts once, however many runs carry it and whichever run it was copied from", () => {
+  const row = (id: string, usd: number, reused_from: string | null = null): TrialRow =>
+    ({ step: "s", trial_hash: id, ms: 7, cost: { generation: usd, source: "provider-reported" }, reused_from }) as TrialRow;
+  const loaded = (id: string, trials: TrialRow[], combinedFrom: string[] | null = null) => ({
+    view: { id, startedAt: id, combinedFrom, totalUsd: trials.reduce((n, x) => n + x.cost.generation, 0), reusedUsd: reusedCost(trials, []) } as unknown as RunView,
+    results: costedResults(trials, []),
+  });
+  // r2 is gone. It had copied `a` from r1 and paid for `b`, so r3's rows name r2 for both.
+  const r1 = loaded("r1", [row("a", 4)]);
+  const r3 = loaded("r3", [row("a", 4, "runs/r2"), row("b", 2, "runs/r2"), row("c", 1)]);
+  const r4 = loaded("r4", [row("a", 4, "runs/r3"), row("b", 2, "runs/r3")]);
+  const both = loaded("r5", [row("b", 2, "runs/r2"), row("z", 9, "runs/r0")], ["r3", "r4"]);
 
-  assert.deepEqual(runs.map((r) => r.carriedUsd), [undefined, 6, undefined, undefined], "the largest carrier, combined runs aside");
-  assert.equal(spendOf(runs), 1 + (1 + 6) + 1);
-  assert.equal(carriedOf(runs), 6);
-  assert.equal(spendLabel({ budgetUsd: null, runs, spentUsd: spendOf(runs) } as unknown as TaskView)?.text, "$9.00 over 3 runs · $6.00 from unlisted runs · 1 combined run not counted");
+  const runs = withCarried([both, r4, r3, r1]);
+  assert.deepEqual(runs.map((r) => [r.id, r.carriedUsd]), [["r5", undefined], ["r4", undefined], ["r3", 2], ["r1", undefined]]);
+  assert.equal(spendOf(runs), 4 + 2 + 1);
+  assert.equal(carriedOf(runs), 2);
+  assert.equal(
+    spendLabel({ budgetUsd: null, runs, spentUsd: spendOf(runs) } as unknown as TaskView)?.text,
+    "$7.00 over 3 runs · $2.00 from unlisted runs · 1 combined run not counted",
+  );
 
-  assert.equal(runIdOf("tasks/t/runs/r-1"), "r-1");
-  assert.equal(runIdOf("/home/runs/ws/tasks/t/runs/r-1/runs"), "r-1", "a step may be called runs, and so may a folder above");
-  assert.equal(runIdOf("tasks\\t\\runs\\r-1\\plan"), "r-1");
+  const cutOff = { ...r1, view: { ...r1.view, totalUsd: null } };
+  assert.equal(spendOf(withCarried([cutOff, r3])), 7, "a run listed without a ledger counts nothing, so its results count where they were reused");
+});
+
+test("votes that look alike are still counted apart", () => {
+  const vote = (reused_from?: string) => ({ cost: cost(0.5), ms: 3, ...(reused_from ? { reused_from } : {}) });
+  const row = (votes: object[]) => verdict({ evaluator: "judge", verdict_key: "k", cost: cost(0.5 * votes.length), votes: votes as EvaluationRow["votes"] });
+  const first = costedResults([], [row([vote(), vote(), vote()])]);
+  const later = costedResults([], [row([vote("runs/r1"), vote("runs/r1"), vote("runs/r1"), vote(), vote()])]);
+  assert.equal(new Set(first.map((r) => r.id)).size, 3);
+  assert.deepEqual(later.filter((r) => r.reused).map((r) => r.id), first.map((r) => r.id));
 });
 
 test("a run says what it paid and what it reused: terminal, dashboard report and offline page", async (t) => {

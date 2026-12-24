@@ -14,7 +14,7 @@
  *
  * Pure, so the client and the server count the same way.
  */
-import { newSpend } from "../canon/cost.js";
+import { newSpend, type CostedResult } from "../canon/cost.js";
 import type { RunView } from "./catalog.js";
 
 /** A run built from other runs' trials, which spent nothing of its own. */
@@ -27,31 +27,26 @@ export function ownSpend(run: Pick<RunView, "totalUsd" | "combinedFrom" | "reuse
   return isCombined(run) || run.totalUsd === null ? null : newSpend(run.totalUsd, run.reusedUsd);
 }
 
-/** The run id in a row's `reused_from`: `tasks/<task>/runs/<run>[/<step>]`, absolute or not. */
-export function runIdOf(reusedFrom: string): string {
-  const parts = reusedFrom.split(/[\\/]+/).filter((p) => p !== "");
-  const at = parts.lastIndexOf("runs", parts.length - 2);
-  return parts[at + 1] ?? reusedFrom;
-}
-
 /**
- * The runs, each with what it carries for a run that is not among them
- * (`carriedUsd`). Several runs can carry the same missing run's results; only
- * the one carrying most of them counts it, so the sum is a floor and never a
- * double count. Give it every run of the workspace: a payer may sit in another
- * task.
+ * The run views, each with what it carries for runs that are not listed
+ * (`carriedUsd`): results it reused that no listed run paid for. Of several
+ * runs carrying the same result, the earliest counts it. Give it every run of
+ * the workspace: the one that paid may sit in another task.
  */
-export function withCarried(runs: readonly RunView[]): RunView[] {
-  const listed = new Set(runs.map((r) => r.id));
-  const claims = runs
-    .filter((r) => !isCombined(r))
-    .flatMap((r) => Object.entries(r.reusedFrom ?? {}).map(([source, usd]) => ({ source, usd, run: r.id })))
-    .filter((c) => !listed.has(c.source));
-  const largest = new Map<string, { run: string; usd: number }>();
-  for (const c of claims) if (c.usd > (largest.get(c.source)?.usd ?? 0)) largest.set(c.source, c);
+export function withCarried(runs: readonly { view: RunView; results: readonly CostedResult[] }[]): RunView[] {
+  const spent = runs
+    .filter(({ view }) => !isCombined(view) && view.totalUsd !== null)
+    .sort((a, b) => (a.view.startedAt ?? "").localeCompare(b.view.startedAt ?? ""));
+  const counted = new Set(spent.flatMap(({ results }) => results.filter((r) => !r.reused).map((r) => r.id)));
   const carried = new Map<string, number>();
-  for (const c of largest.values()) carried.set(c.run, (carried.get(c.run) ?? 0) + c.usd);
-  return runs.map((r) => (carried.has(r.id) ? { ...r, carriedUsd: carried.get(r.id)! } : r));
+  for (const { view, results } of spent) {
+    for (const { id, usd } of results) {
+      if (counted.has(id)) continue;
+      counted.add(id);
+      carried.set(view.id, (carried.get(view.id) ?? 0) + usd);
+    }
+  }
+  return runs.map(({ view }) => (carried.has(view.id) ? { ...view, carriedUsd: carried.get(view.id)! } : view));
 }
 
 type Spending = Pick<RunView, "totalUsd" | "combinedFrom" | "reusedUsd" | "carriedUsd">;
