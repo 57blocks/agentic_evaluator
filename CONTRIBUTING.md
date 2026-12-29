@@ -26,8 +26,8 @@ runs/<runId>/
 ```
 
 A multi-step spec writes each step under `runs/<runId>/<stepId>/` plus, at the
-root, `workflow.json` (per-step recommendations, the whole-workflow ledger and
-the validation verdict), a workflow `GAPS.md` collected from the steps, and
+root, `workflow.json` (per-step recommendations, the whole-workflow ledger, the
+validation verdict and, per arm, the step its cases stopped at), a workflow `GAPS.md` collected from the steps, and
 `report.html` — the workflow page, the only view of the §8 verdict, both arms
 and what was not compared. When steps declare `input_from`, the run also
 validates the workflow end to end (protocol §8):

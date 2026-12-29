@@ -12,6 +12,7 @@
  */
 
 import type { CostLedger } from "./cost.js";
+import { chainBreaks, type ChainBreak } from "./chain-breaks.js";
 import type { E2eCase, E2eValidation, StepAssignment } from "./e2e.js";
 import type { CostSource, EvaluationState } from "./types.js";
 import { mergeCostSource } from "./usage.js";
@@ -56,6 +57,8 @@ export interface WorkflowArm {
   cost_usd: number;
   /** What graded each case's end product; absent on records written before it existed. */
   final_checks?: WorkflowArmCheck[];
+  /** Where the cases that did not succeed stopped, and why; absent when the arm's cases are not at hand. */
+  breaks?: ChainBreak[];
 }
 
 /** One case's last graded step: the chain's end product, or the step the case stopped at. */
@@ -106,6 +109,7 @@ export function workflowArm(kind: WorkflowArm["kind"], arm: ArmSource, candidate
     undetermined: arm.totals.undetermined,
     cost_usd: arm.totals.cost_usd,
     final_checks: finalChecks(arm.cases),
+    breaks: chainBreaks(arm.chain, arm.cases),
   };
 }
 

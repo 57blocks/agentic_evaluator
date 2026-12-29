@@ -18,6 +18,7 @@ import { ReportHeader } from "./sections/Header";
 import { Gaps } from "./sections/Evidence";
 import { Code, Fold, Note, Section } from "./Section";
 import { Duels } from "./sections/Duels";
+import { ChainBreaks } from "./workflow/ChainBreaks";
 import { Findings } from "./workflow/Findings";
 import { Overview, Swatch } from "./workflow/Overview";
 import { StepSection } from "./workflow/StepSection";
@@ -255,6 +256,7 @@ export function WorkflowReport({ report, runId, dir }: Props) {
       {d && <Overview steps={d.steps} candidates={d.candidates} unseparated={d.unseparated} />}
       {d?.steps.map((s, i) => <StepSection key={s.id} step={s} index={i} runId={runId} root={dir} colorOf={colorOf} />)}
       <Chain report={report} />
+      <ChainBreaks record={record} />
       <Arms report={report} />
       {d && d.advice.length > 0 && <Advice rows={d.advice} />}
 

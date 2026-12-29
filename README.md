@@ -1359,6 +1359,13 @@ smaller gap in the score keeps the control.
 In the other modes the score does not decide, but a combination adopted with a
 lower one is reported as such.
 
+The report's **Where the chains stopped** section says which step to look at:
+for each arm, how many cases passed every step, and the rest grouped by the
+step they stopped at and the reason its check gave. A check that prints a
+short `"reason"` naming the mistake, not the case, makes those groups useful.
+It is where a chain stopped, not always the cause: what a step's own check
+misses shows up at a later step.
+
 Steps differ in what to judge and how hard they are to run. A step can carry
 its own `judge` block (`rubric_file`, `methods`, `pairing`, `votes`, `show`,
 `dimensions`; the judge model stays `evaluators.judge.model`) and its own
