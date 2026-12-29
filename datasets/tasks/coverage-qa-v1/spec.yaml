@@ -81,6 +81,10 @@ evaluators:
   human:
     # A person compares two candidates' answers blind, on the judge's
     # dimensions and rubric; the report sets their verdicts beside the judge's.
+    instructions: >-
+      A member asks whether their health plan covers something, and two answers
+      were written from the same policy. Both reached the right decision.
+      Which explanation would you rather have a member services agent read out?
     rubric_file: rubrics/qa.md
     method: pairwise
 

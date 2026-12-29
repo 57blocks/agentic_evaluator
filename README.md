@@ -748,7 +748,9 @@ right answers is better. For that, review a run blind, in the dashboard:
 ```yaml
 evaluators:
   human:
-    rubric_file: rubrics/review.md          # what the reviewer reads
+    instructions: >-                        # what you ask of them, in plain words
+      Two plans for the same product. Which would you rather hand to your team?
+    rubric_file: rubrics/review.md          # what each point means, and the full rules
     show: [".ab/tasks.json", "*.md"]        # files to compare, in each trial's work dir
     dimensions: [coverage, granularity]     # optional; defaults to judged_dimensions
 ```
@@ -757,17 +759,32 @@ evaluators:
 agenteval review <run>                      # opens the dashboard on the review page
 ```
 
-The page shows one pair per screen: the input, then two candidates' answers
-as **Left** and **Right**. Model names, cost, time and check results are not
-shown, and the server does not send them until you reveal. For each pair you
-give an overall verdict (left, right, tie or both bad), optional verdicts per
+The page is written for someone who has never seen this tool. It opens with
+your `instructions` and how to review, then shows one pair per screen: what
+was asked, and two candidates' answers as **Left** and **Right**. Model names,
+cost, time, check results and the input's name are not shown, and the server
+does not send candidate names until you reveal. For each pair the reviewer
+gives an overall verdict (left, right, tie or both bad), optional verdicts per
 dimension, and a note. Shortcuts: `a`/`b`/`t`/`x`, Enter to save, `j`/`k`
-to move between pairs.
+to move between pairs. The page stands alone, without the dashboard's links to
+the run, and its own words are in the language of your `instructions` (English
+or Chinese).
 
-Each verdict is saved as you give it, to `runs/<run>/reviews/<you>.jsonl`. A
-reload resumes where you stopped. Pairs where one side failed its check are
-hidden unless you tick the box. **Reveal** shows which candidate was which,
-and makes your verdicts read-only.
+- Write `instructions` in the reviewer's language, one or two sentences: what
+  the two answers are, and the question to decide. Do not name the candidates
+  or say what you expect. Rewording them later keeps earlier verdicts
+  comparable; editing the rubric starts a new rubric version.
+- Beside each dimension the page shows what the rubric says about it, from a
+  `1. **Name** — …` item or a `## name` section. A rubric in another language
+  can keep the dimension's key in brackets: `1. **分类正确（grouping）** — …`
+  shows as 分类正确. `check-task` warns when a dimension has no such text, or
+  when `instructions` is missing.
+
+Each verdict is saved as you give it, to `runs/<run>/reviews/<you>-<hash>.jsonl`,
+one file per reviewer (the hash is of the name). A reload resumes where
+you stopped. Pairs where one side failed its check are hidden unless you tick
+the box. **Show who wrote what** names the candidates, and makes your verdicts
+read-only.
 
 The review page offers every pair, whatever the judge's `pairing`: a judge
 that compared only some pairs is checked against you on those it did compare.

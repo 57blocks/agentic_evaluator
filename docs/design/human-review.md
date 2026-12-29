@@ -41,6 +41,7 @@ A new optional block, next to `judge`:
 ```yaml
 evaluators:
   human:
+    instructions: Two plans for the same product. Which would you rather hand to your team?
     rubric_file: rubrics/breakdown.md   # numbered **dimension** items, like the judge's
     method: pairwise                    # v1: pairwise only
     show: [".ab/tasks.json", "UI_CONTRACT.md"]   # globs, relative to the trial's work dir
@@ -50,6 +51,9 @@ evaluators:
   from (the PRD, the contracts). Without it the reviewer reads the inputs, not
   the answers. When it is omitted, the page shows `output.txt` (the
   deliverable text).
+- `instructions` (optional, added 2026-12-29) is the first thing on the page:
+  what the two answers are and what to decide, in the reviewer's language. It
+  is not part of the rubric, so it does not enter the verdict's `version`.
 - `dimensions` (optional) defaults to the step's `judged_dimensions`, which is
   where the judge's come from too. If the step also has a judge, sharing the
   rubric and dimensions is what makes the agreement number mean something.
@@ -80,7 +84,13 @@ brings them back.
 
 - The input on top (the input text, plus a link to the fixture files), then
   the two answers side by side as **A** and **B**.
-- No candidate ids, no model names, no cost, no time, no check result.
+- No candidate ids, no model names, no cost, no time, no check result, and
+  not the input's name, which can say what the case is testing.
+- The page explains itself to someone who has never seen the tool: the task's
+  `instructions`, how to review, and beside each dimension what the rubric
+  says it means (`src/canon/review-guide.ts`). Its own words are in the
+  language of the instructions, and it stands alone: no link to the run, which
+  names the candidates.
 - Which candidate is A is randomised per pair and per reviewer, with a fixed
   seed stored with the verdict. The same reviewer sees the same layout on
   resume.
@@ -102,7 +112,7 @@ The run directory is evidence and its existing files are never rewritten. The
 reviews go in a new subdirectory:
 
 ```
-runs/<run>/reviews/<reviewer>.jsonl
+runs/<run>/reviews/<reviewer>-<hash>.jsonl
 ```
 
 One line per verdict, in the existing `EvaluationRow` shape so the report

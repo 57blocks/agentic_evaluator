@@ -131,6 +131,8 @@ export interface ReviewSession {
   reviewer: string;
   rubric: { file: string; text: string; sha: string };
   dimensions: string[];
+  instructions: string | null;
+  guides: Record<string, { name: string; text: string }>;
   pairs: Array<{
     id: string;
     input: { slug: string; text: string };

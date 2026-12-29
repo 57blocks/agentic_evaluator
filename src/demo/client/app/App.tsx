@@ -91,6 +91,11 @@ export function App() {
   const route = useRoute();
   const { catalog, overview, error, reload } = useWorkspace();
 
+  // A reviewer gets the review and nothing else: the crumbs lead to the run,
+  // which names the candidates, and the site's own words are not for them.
+  if (route.view === "review" && !isSnapshot()) {
+    return <main className="mx-auto w-full max-w-6xl px-6 py-8"><ReviewPage runId={route.runId} reviewer={route.reviewer} /></main>;
+  }
   if (error) return <Shell crumbs={[]}><Notice title="Cannot read this workspace" detail={error} /></Shell>;
   if (!catalog) return <Shell crumbs={[]}><Notice title="Loading…" /></Shell>;
 
@@ -120,7 +125,7 @@ export function App() {
       ) : run && route.view === "report" ? (
         <ReportPage run={run} dir={route.dir} />
       ) : run && route.view === "review" ? (
-        isSnapshot() ? <Notice title="Blind review is not available here" detail={READ_ONLY} /> : <ReviewPage runId={run.id} reviewer={route.reviewer} />
+        <Notice title="Blind review is not available here" detail={READ_ONLY} />
       ) : run && route.view === "run" ? (
         <RunPage run={run} previous={previousRun(runs, run)} />
       ) : (

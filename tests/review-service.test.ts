@@ -57,6 +57,23 @@ test("a pair carries the input and both answers' shown files, and no candidate i
   assert.doesNotMatch(JSON.stringify(session), /careful|sloppy/);
 });
 
+test("the session carries the instructions and what each dimension means, still without a candidate id", async () => {
+  const run = await reviewedTaskRun(HUMAN.replace("    show:", "    instructions: Which notes would you publish?\n    show:"));
+
+  const session = await loadReviewSession(run, "xing", { includeFailed: true });
+
+  assert.equal(session.instructions, "Which notes would you publish?");
+  // The sample's rubric explains clarity; completeness is graded by its check.
+  assert.deepEqual(Object.keys(session.guides), ["clarity"]);
+  assert.doesNotMatch(JSON.stringify(session), /careful|sloppy/);
+});
+
+test("without instructions the session says so, and the page falls back to its own", async () => {
+  const session = await loadReviewSession(await reviewedTaskRun(), "xing");
+
+  assert.equal(session.instructions, null);
+});
+
 test("a verdict is stored unblinded, and the session shows it back as the reviewer gave it", async () => {
   const run = await reviewedTaskRun();
   const [pair] = (await loadReviewSession(run, "xing", { includeFailed: true })).pairs;
@@ -71,6 +88,30 @@ test("a verdict is stored unblinded, and the session shows it back as the review
   const row = JSON.parse((await fs.readFile(path.join(run, "reviews", files[0]), "utf-8")).trim());
   assert.equal(row.evaluator, "human-pairwise");
   assert.ok(["careful", "sloppy"].includes(row.shown_as.left));
+});
+
+test("rewording the instructions keeps a reviewer's verdicts and their version; the rubric's text changes it", async () => {
+  const run = await reviewedTaskRun();
+  const task = path.resolve(run, "..", "..");
+  const spec = path.join(task, "spec.yaml");
+  const bare = await fs.readFile(spec, "utf-8");
+  const instruct = (words: string) => fs.writeFile(spec, bare.replace("    show:", `    instructions: ${words}\n    show:`));
+  const [pair] = (await loadReviewSession(run, "xing", { includeFailed: true })).pairs;
+  const give = async () => (await recordVerdict(run, { reviewer: "xing", pairId: pair.id, overall: "left" })).version;
+
+  const without = await give();
+  await instruct("Which notes would you publish?");
+  assert.equal((await loadReviewSession(run, "xing", { includeFailed: true })).done, 1);
+  const first = await give();
+  await instruct("Pick the notes you would send to users.");
+  assert.equal((await loadReviewSession(run, "xing", { includeFailed: true })).done, 1);
+  const reworded = await give();
+  await fs.appendFile(path.join(task, "rubrics", "notes.md"), "\nOne more rule.\n");
+  const newRubric = await give();
+
+  assert.deepEqual([first, reworded], [without, without]);
+  assert.notEqual(newRubric, without);
+  assert.equal((await fs.readdir(path.join(run, "reviews"))).length, 1);
 });
 
 test("bad verdicts are refused", async () => {

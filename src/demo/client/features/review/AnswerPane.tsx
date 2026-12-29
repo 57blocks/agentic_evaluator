@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import type { ReviewCopy } from "./copy";
 import { parseTaskPlan } from "./taskPlan";
 import { TaskPlanView } from "./TaskPlanView";
 
@@ -25,7 +26,10 @@ function readable(file: ShownFile): string {
   }
 }
 
-export function AnswerPane({ label, files, revealedAs }: { label: string; files: ShownFile[]; revealedAs?: string }) {
+/** The deliverable text of an answer that left no files; its name tells a reviewer nothing. */
+const PLAIN_OUTPUT = "output.txt";
+
+export function AnswerPane({ copy, label, files, revealedAs }: { copy: ReviewCopy; label: string; files: ShownFile[]; revealedAs?: string }) {
   const [active, setActive] = useState(0);
   const [raw, setRaw] = useState(false);
   const file = files[Math.min(active, files.length - 1)];
@@ -37,7 +41,7 @@ export function AnswerPane({ label, files, revealedAs }: { label: string; files:
         {revealedAs && <span className="font-mono text-xs text-brand">{revealedAs}</span>}
       </div>
       {files.length === 0 ? (
-        <p className="p-3 text-sm text-muted-foreground">This answer left none of the files under review.</p>
+        <p className="p-3 text-sm text-muted-foreground">{copy.noFiles}</p>
       ) : (
         <>
           {files.length > 1 && (
@@ -54,20 +58,20 @@ export function AnswerPane({ label, files, revealedAs }: { label: string; files:
               ))}
             </div>
           )}
-          {files.length === 1 && <div className="border-b px-3 py-1 font-mono text-xs text-muted-foreground">{file.path}</div>}
+          {files.length === 1 && file.path !== PLAIN_OUTPUT && <div className="border-b px-3 py-1 font-mono text-xs text-muted-foreground">{file.path}</div>}
           {plan && (
             <div className="flex justify-end border-b px-2 py-1">
               <button type="button" onClick={() => setRaw((r) => !r)} className="text-xs text-muted-foreground underline-offset-2 hover:underline">
-                {raw ? "Show as plan" : "Show raw JSON"}
+                {raw ? copy.asPlan : copy.asJson}
               </button>
             </div>
           )}
           {plan && !raw ? (
-            <div className="max-h-[70vh] overflow-auto"><TaskPlanView plan={plan} /></div>
+            <div className="max-h-[70vh] overflow-auto"><TaskPlanView copy={copy.plan} plan={plan} /></div>
           ) : (
             <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-relaxed">{readable(file)}</pre>
           )}
-          {file.truncated && <p className="border-t px-3 py-1.5 text-xs text-warn">Truncated for review: the file is larger than shown.</p>}
+          {file.truncated && <p className="border-t px-3 py-1.5 text-xs text-warn">{copy.truncated}</p>}
         </>
       )}
     </div>

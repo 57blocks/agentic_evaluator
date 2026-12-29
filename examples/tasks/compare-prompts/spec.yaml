@@ -82,6 +82,15 @@ evaluators:
     provider_route: openrouter
     rubric_file: rubrics/notes.md
     methods: [pairwise-swap]
+  human:
+    # agenteval review <run>: a person compares the same pairs blind, and the
+    # report says how often the judge agreed. The judge alone picks here, so
+    # this is the check on it.
+    instructions: >-
+      Two versions of the release notes for one software update, written from
+      the same list of changes. Which one would you rather publish for the
+      people who use the software?
+    rubric_file: rubrics/notes.md
 
 execution:
   trials_per_case: 2

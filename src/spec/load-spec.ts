@@ -127,7 +127,7 @@ export interface EvalSpec {
       show?: string[];
       generation_settings?: { max_tokens?: number; reasoning_effort?: ReasoningEffort };
     };
-    human?: { rubric_file: string; method?: "pairwise"; show?: string[]; dimensions?: string[] };
+    human?: { rubric_file: string; instructions?: string; method?: "pairwise"; show?: string[]; dimensions?: string[] };
   };
   execution: {
     trials_per_case: number;
@@ -665,6 +665,7 @@ function compileOneStep(spec: EvalSpec, specPath: string, specSha: string, taskR
           method: spec.evaluators.human.method ?? "pairwise",
           show: spec.evaluators.human.show ?? [],
           dimensions: spec.evaluators.human.dimensions ?? step.judged_dimensions ?? [],
+          ...(spec.evaluators.human.instructions ? { instructions: spec.evaluators.human.instructions.trim() } : {}),
         }
       : undefined,
 

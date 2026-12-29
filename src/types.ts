@@ -103,6 +103,8 @@ export interface HumanReviewConfig {
   show: string[];
   /** Dimensions to give a verdict on; defaults to the step's judged_dimensions. */
   dimensions: string[];
+  /** What this review asks, in the task author's words. Not part of the rubric, so rewording it keeps earlier verdicts comparable. */
+  instructions?: string;
 }
 
 /** `Suite.judge` of a spec that declares no judge: its steps are decided by their checks. */

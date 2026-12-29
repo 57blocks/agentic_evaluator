@@ -37,6 +37,17 @@ test("declared dimensions win over judged_dimensions", async () => {
   assert.equal(suite.human?.method, "pairwise");
 });
 
+test("instructions are loaded, and check-task warns when they or a dimension's meaning are missing", async () => {
+  const told = await sampleWith("  human:\n    rubric_file: rubrics/notes.md\n    instructions: |\n      Which notes would you publish?\n    dimensions: [clarity]");
+  const bare = await sampleWith("  human:\n    rubric_file: rubrics/notes.md\n    dimensions: [clarity, tone]");
+  const findings = async (spec: string) =>
+    (await preflightTask(spec)).steps.flatMap((s) => s.findings).filter((f) => f.code.startsWith("review.")).map((f) => `${f.severity}:${f.code}`);
+
+  assert.equal((await loadWorkflow(told))[0].human?.instructions, "Which notes would you publish?");
+  assert.deepEqual(await findings(told), []);
+  assert.deepEqual(await findings(bare), ["warning:review.dimension-unexplained", "warning:review.instructions-missing"]);
+});
+
 test("an unknown review method is rejected by the schema", async () => {
   const spec = await sampleWith("  human:\n    rubric_file: rubrics/notes.md\n    method: vibes");
 

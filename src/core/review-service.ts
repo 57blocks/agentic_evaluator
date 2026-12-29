@@ -28,6 +28,7 @@ import {
   type ReviewRow,
   type ScreenVerdict,
 } from "../canon/review.js";
+import { dimensionGuides, type DimensionGuide } from "../canon/review-guide.js";
 import { taskInputPath } from "../paths.js";
 import { loadWorkflow } from "../spec/load-spec.js";
 import type { HumanReviewConfig } from "../types.js";
@@ -63,6 +64,10 @@ export interface ReviewSession {
   reviewer: string;
   rubric: { file: string; text: string; sha: string };
   dimensions: string[];
+  /** What the task author asks of the reviewer; null when the spec says nothing. */
+  instructions: string | null;
+  /** Dimension → its name and meaning in the rubric; a dimension it does not explain is absent. */
+  guides: Record<string, DimensionGuide>;
   pairs: ReviewPair[];
   done: number;
   /** Pairs left out because one side failed its required check. */
@@ -235,6 +240,8 @@ export async function loadReviewSession(
     reviewer,
     rubric: ctx.rubric,
     dimensions: ctx.human.dimensions,
+    instructions: ctx.human.instructions ?? null,
+    guides: dimensionGuides(ctx.rubric.text, ctx.human.dimensions),
     pairs,
     done: pairs.filter((p) => p.verdict !== null).length,
     hiddenFailed: all.length - items.length,
