@@ -116,8 +116,9 @@ export function workflowArm(kind: WorkflowArm["kind"], arm: ArmSource, candidate
 
 /**
  * Total system cost (protocol §3): the steps' independent evaluation plus the
- * end-to-end arms. Arm cost is kept separate because those trials are extra
- * generations, not a re-count of the step evidence.
+ * end-to-end arms and the judge on what they delivered. Arm cost is kept
+ * separate because those trials are extra generations, not a re-count of the
+ * step evidence.
  */
 export interface WorkflowLedger {
   generation: number;
@@ -126,7 +127,10 @@ export interface WorkflowLedger {
   checks: number;
   retries: number;
   steps_total: number;
+  /** Both end-to-end arms. */
   e2e_total: number;
+  /** The judge on the arms' deliveries (`workflow.e2e.judge`); absent on records from before it was counted. */
+  e2e_judging?: number;
   total: number;
   source: CostSource;
 }
@@ -149,11 +153,13 @@ const round = (n: number): number => Math.round(n * 1e6) / 1e6;
 export function workflowLedger(
   steps: readonly { ledger: CostLedger }[],
   arms: readonly WorkflowArm[],
+  judgingUsd = 0,
 ): WorkflowLedger {
   const sum = (pick: (l: CostLedger) => number): number =>
     round(steps.reduce((s, x) => s + pick(x.ledger), 0));
   const stepsTotal = sum((l) => l.total);
   const e2eTotal = round(arms.reduce((s, a) => s + a.cost_usd, 0));
+  const e2eJudging = round(judgingUsd);
   return {
     generation: sum((l) => l.generation),
     judging: sum((l) => l.judging),
@@ -162,7 +168,8 @@ export function workflowLedger(
     retries: sum((l) => l.retries),
     steps_total: stepsTotal,
     e2e_total: e2eTotal,
-    total: round(stepsTotal + e2eTotal),
+    e2e_judging: e2eJudging,
+    total: round(stepsTotal + e2eTotal + e2eJudging),
     source: mergeCostSource(steps.map((s) => s.ledger.source)),
   };
 }
@@ -175,6 +182,8 @@ export function buildWorkflowRecord(input: {
   control: WorkflowArm | null;
   proposed: WorkflowArm | null;
   validation: E2eValidation | null;
+  /** What the judge on the arms' deliveries cost. */
+  e2eJudgingUsd?: number;
 }): WorkflowRecord {
   const steps: WorkflowStepRecord[] = input.steps.map((s) => ({
     id: s.id,
@@ -195,11 +204,34 @@ export function buildWorkflowRecord(input: {
     run_name: input.runName,
     handoff: input.control !== null,
     steps,
-    ledger: workflowLedger(input.steps, arms),
+    ledger: workflowLedger(input.steps, arms, input.e2eJudgingUsd),
     e2e_control: input.control,
     e2e_proposed: input.proposed,
     e2e_validation: input.validation,
   };
+}
+
+const PICKS_CHANGED = "judged again since the arms ran: ";
+
+/**
+ * The end-to-end verdict of a run one of whose steps was judged again. It
+ * still says what the arms showed, but when a pick has moved since they ran it
+ * is not about today's picks, and its first reason says so. The picks they ran
+ * on are kept with it, since the next judging finds only today's in the record.
+ */
+export function validationAfterJudging(
+  recorded: Pick<WorkflowRecord, "e2e_validation" | "e2e_control"> & { steps: readonly { id: string; chosen: string | null }[] },
+  steps: readonly { id: string; chosen: string | null }[],
+): E2eValidation | null {
+  if (!recorded.e2e_validation) return null;
+  const { picks_when_run, ...validation } = recorded.e2e_validation;
+  const then = picks_when_run ?? Object.fromEntries(recorded.steps.map((s) => [s.id, s.chosen]));
+  const chain = new Set(recorded.e2e_control?.chain ?? []);
+  const moved = steps.filter((s) => chain.has(s.id) && s.id in then && then[s.id] !== s.chosen);
+  const reasons = validation.reasons.filter((r) => !r.startsWith(PICKS_CHANGED));
+  if (moved.length === 0) return { ...validation, reasons };
+  const changes = moved.map((s) => `${s.id} picked ${then[s.id] ?? "nobody"} then and ${s.chosen ?? "nobody"} now`).join("; ");
+  return { ...validation, picks_when_run: then, reasons: [`${PICKS_CHANGED}${changes}. Whether today's picks work together was not checked`, ...reasons] };
 }
 
 /** Bullet lines of a GAPS.md, without the leading marker. */
@@ -255,6 +287,8 @@ export function workflowGaps(
     );
   } else {
     lines.push(`- verdict \`${validation.verdict}\` is ${validation.firmness}; rule ${validation.rule_version ?? "unrecorded"}.`);
+    const changed = validation.reasons.find((r) => r.startsWith(PICKS_CHANGED));
+    if (changed !== undefined) lines.push(`- **end-to-end verdict out of date**: ${changed}.`);
     const lost = validation.lost ? lostSummary(validation.lost) : null;
     if (lost !== null) {
       lines.push(`- **end-to-end cases without a result**: ${lost}. They count against neither arm; what they leave open is in the verdict's reasons. \`run --reuse\` keeps the steps' results and runs both arms again.`);

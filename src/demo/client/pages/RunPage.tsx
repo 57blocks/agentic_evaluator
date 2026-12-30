@@ -12,7 +12,7 @@ import { SECTION_CARD, SECTION_TITLE } from "@/components/section-style";
 import type { RunStepView, RunView } from "../../catalog.js";
 import { navigate } from "@/app/routes";
 import { Evidence } from "@/features/evidence/Evidence";
-import { newMoney, runStamp } from "@/lib/format";
+import { newMoney, runMoney, runStamp } from "@/lib/format";
 import { firmnessTone } from "@/lib/tone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -121,6 +121,12 @@ export function RunPage({ run, previous }: { run: RunView; previous: RunView | n
           {run.sample && " · repository sample"}
         </p>
         {run.e2e && <E2eLine e2e={run.e2e} />}
+        {run.e2eUsd !== undefined && run.totalUsd !== null && (
+          <p className="text-xs text-muted-foreground">
+            This run cost <span className="font-mono">{runMoney(run.totalUsd)}</span>: <span className="font-mono">{runMoney(run.totalUsd - run.e2eUsd)}</span> for the steps below,{" "}
+            <span className="font-mono">{runMoney(run.e2eUsd)}</span> for the end-to-end runs
+          </p>
+        )}
       </header>
 
       <ReportLinks run={run} />

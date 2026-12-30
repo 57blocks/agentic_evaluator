@@ -23,6 +23,7 @@ import { short } from "../canon/hash.js";
 import type { RunManifest } from "../canon/manifest.js";
 import { directionality, ratesFor } from "../canon/rates.js";
 import type { EvaluationRow, TrialRow } from "../canon/rows.js";
+import type { WorkflowRecord } from "../canon/workflow.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
 import { endpointUnpriced } from "../providers/index.js";
 import { settingsForManifest } from "../evaluator-settings.js";
@@ -274,8 +275,8 @@ export async function judgeRun(
   }
 
   if (nested && result.steps.length > 0) {
-    const record = JSON.parse(await fs.readFile(path.join(root, "workflow.json"), "utf-8")) as { run_name?: string; run_id?: string };
-    await writeWorkflowFromSteps(root, suites, record.run_id ?? path.basename(root), record.run_name ?? suites[0]!.runName ?? "", opts.html === true);
+    const record = JSON.parse(await fs.readFile(path.join(root, "workflow.json"), "utf-8")) as WorkflowRecord;
+    await writeWorkflowFromSteps(root, suites, record.run_id ?? path.basename(root), record.run_name ?? suites[0]!.runName ?? "", opts.html === true, record);
   }
   return result;
 }

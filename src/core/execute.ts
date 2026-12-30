@@ -496,6 +496,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
         control: control ? workflowArm("control", control, control.candidate) : null,
         proposed: e2e?.proposed ? workflowArm("proposed", e2e.proposed) : null,
         validation: e2e?.validation ?? null,
+        e2eJudgingUsd: e2e?.judge?.cost_usd ?? 0,
       });
       await fs.writeFile(path.join(root, "workflow.json"), JSON.stringify(record, null, 2), "utf-8");
       const skipped =

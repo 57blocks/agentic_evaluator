@@ -284,6 +284,8 @@ export interface E2eValidation {
   not_compared: readonly string[];
   /** Cases without a result in each arm; absent when there are none, and on records from before v3. */
   lost?: { proposed: LostCases | null; control: LostCases };
+  /** Each step's pick when the arms ran; set once a later judging (`agenteval judge`) moved one. */
+  picks_when_run?: Readonly<Record<string, string | null>>;
   reasons: string[];
 }
 

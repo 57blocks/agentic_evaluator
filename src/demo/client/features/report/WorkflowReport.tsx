@@ -152,7 +152,9 @@ function Ledger({ report }: { report: Model }) {
   const l = report.record.ledger;
   const rows: Array<[string, number, boolean?]> = [
     ["Candidate generation", l.generation], ["Pairwise judging", l.judging], ["Absolute scoring", l.scoring], ["Deterministic checks", l.checks], ["Retries", l.retries],
-    ["Steps subtotal", l.steps_total], ["End-to-end validation", l.e2e_total], ["Total", l.total, true],
+    ["Steps subtotal", l.steps_total], ["End-to-end validation", l.e2e_total],
+    ...(l.e2e_judging ? [["Judge on the end-to-end deliveries", l.e2e_judging] as [string, number]] : []),
+    ["Total", l.total, true],
   ];
   return (
     <Section title="Spend" hint={`Source: ${l.source}`}>
