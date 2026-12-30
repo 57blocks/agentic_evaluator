@@ -12,6 +12,7 @@ import path from "node:path";
 import { AdapterError, agentCliAdapter, trialAdapterFields } from "../src/adapters/resolve.js";
 import type { CandidateRequest } from "../src/adapters/types.js";
 import type { CandidateDef } from "../src/canon/types.js";
+import { MAX_TRACE_BYTES } from "../src/traces/index.js";
 
 const FIXTURE = path.resolve("tests/fixtures/agent-traces/atif-terminus-fix-git.json");
 
@@ -90,7 +91,8 @@ test("a trace that is a symlink, or over the size cap, is refused unread", async
     assert.doesNotMatch(linked.traceError ?? "", /answer key/);
 
     const big = await agentCliAdapter.execute(
-      request("require('fs').writeFileSync('.eval-trace.json', '[' + '1,'.repeat(1_100_000) + '1]'); require('fs').writeFileSync('out.txt', 'x')"),
+      // Sparse: the size is claimed, nothing is written.
+      request(`require('fs').writeFileSync('.eval-trace.json', '['); require('fs').truncateSync('.eval-trace.json', ${MAX_TRACE_BYTES + 1}); require('fs').writeFileSync('out.txt', 'x')`),
       { workDir: await fs.mkdtemp(path.join(os.tmpdir(), "trace-")), taskRoot: workDir },
     );
     assert.match(big.traceError ?? "", /over \d+/);

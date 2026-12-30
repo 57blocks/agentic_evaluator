@@ -14,7 +14,7 @@ import { LlmError, type LlmTrace } from "../llm.js";
 import { AdapterError, adapterFor, modelRefOf, trialAdapterFields } from "../adapters/resolve.js";
 import { adapterIdOf, samplingOf } from "../adapters/types.js";
 import { endpointOf } from "../providers/index.js";
-import { activityOf, type AgentActivity, type AgentTrace } from "../canon/agent-trace.js";
+import { activityOf, TRACE_FORMATS, type AgentActivity, type AgentTrace } from "../canon/agent-trace.js";
 import type { ArtifactFile } from "../adapters/types.js";
 import { fixturePath, inputIdentity, untouchedFiles } from "./fixture.js";
 import { applyTraceRules } from "./trace-check.js";
@@ -511,7 +511,7 @@ async function loadReusable(
       if (await fs.stat(path.join(dir, "scores.jsonl")).then(() => true, () => false)) continue;
       const journaled = await findJournaled(dir, hash, timeoutMs);
       // The journal is the second record of the same trial: a refused agent is not reusable from it either.
-      if (journaled && (await keptTraceSaysRefused(dir, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial, agent: journaled.agent }))) continue;
+      if (journaled && (await keptTraceSaysRefused(dir, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial, agent: journaled.agent, agent_error: journaled.traceError }))) continue;
       if (journaled && (await haltBlamed(dir, journaled.completionState, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial }))) return null;
       if (journaled) return { record: journaled, from: displayPath(dir), dir };
       continue;
@@ -640,15 +640,19 @@ async function findTrialRow(dir: string, step: string, hash: string, timeoutMs: 
  * refused the agent. Read again with today's parser, because a run made
  * before that was recognised recorded such a trial as the agent's own
  * (finished, or a non-zero exit): reusing it would keep an answer that never
- * came. False when the trial kept no trace or it does not parse.
+ * came. A trace that run could not read (it was over the size cap of its day)
+ * left no format on the row, so each is tried. False when the trial kept no
+ * trace or it does not parse.
  */
-async function keptTraceSaysRefused(runDir: string, t: { candidate: string; input: string; trial: number; agent?: AgentActivity | null }): Promise<boolean> {
+async function keptTraceSaysRefused(runDir: string, t: { candidate: string; input: string; trial: number; agent?: AgentActivity | null; agent_error?: string }): Promise<boolean> {
   if (t.agent?.ended === "provider_error") return true;
-  const format = t.agent?.format;
-  if (format === undefined) return false;
+  const formats = t.agent ? [t.agent.format] : t.agent_error !== undefined ? TRACE_FORMATS : [];
   const kept = path.join(runDir, "checks", `${safeName(t.candidate)}__${t.input}__t${t.trial}`);
-  const read = await readTraceFile(kept, format).catch(() => null);
-  return read !== null && "trace" in read && read.trace.ended === "provider_error";
+  for (const format of formats) {
+    const read = await readTraceFile(kept, format).catch(() => null);
+    if (read !== null && "trace" in read && read.trace.ended === "provider_error") return true;
+  }
+  return false;
 }
 
 /** A reused failure: the state, the time and spend it took, no output and no check. */

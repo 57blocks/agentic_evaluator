@@ -123,6 +123,30 @@ test("a row an older harness recorded as completed is not reused when the trace 
   assert.equal(second!.completion_state, "success");
 });
 
+test("a trace the earlier run found too large to read is read before its trial is reused", async () => {
+  // Arrange — a refused run, then its row as a harness with a smaller size cap left it: no agent, only an error.
+  const { spec, switchTo } = await tracedTask();
+  await switchTo(LIMITED);
+  const first = await runSuite(spec, false, { yes: true, onEvent: () => {} });
+  const [row] = await rowsOf(first!.dir);
+  const { agent: _agent, error: _error, ...kept } = row!;
+  const check = Object.keys(row!.checks)[0]!;
+  const asRecordedBefore = {
+    ...kept, completion_state: "success", task_outcome: "success", legacy_status: "ok", error: null,
+    agent_error: ".eval-trace.jsonl is 3000000 bytes, over 2097152; not read as claude-code",
+    checks: { [check]: { ...row!.checks[check]!, state: "pass" } },
+  };
+  await fs.writeFile(path.join(first!.dir, "scores.jsonl"), `${JSON.stringify(asRecordedBefore)}\n`);
+
+  // Act
+  await switchTo(FINISHED);
+  const again = await withReuse(() => runSuite(spec, false, { yes: true, onEvent: () => {} }));
+
+  // Assert
+  const [second] = await rowsOf(again!.dir);
+  assert.equal(second!.reused_from, null, "the refusal is found, and the trial runs again");
+});
+
 test("a wrapper of another agent says so in its ATIF trace, and the trial is treated the same", async () => {
   // Arrange — the provider failed it after it had spent something, and the wrapper exited 1.
   const { spec, task, switchTo } = await tracedTask("atif");

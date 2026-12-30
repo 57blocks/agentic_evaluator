@@ -82,7 +82,7 @@ function unobservedCostGap(trials: readonly TrialRow[]): string | null {
   const unobserved = trials.filter((t) => t.cost.source === "none");
   if (unobserved.length === 0) return null;
   const candidates = [...new Set(unobserved.map((t) => t.candidate))].sort().join(", ");
-  return `- generation cost: **not observed** for ${unobserved.length} trial(s) (${candidates}). These candidates' spend was not reported to the harness, so their cost per success is undefined (null, not $0); ledger \`generation\` and \`total\` are lower bounds, and \`cost_per_success\` / \`cost_per_attempt\` are null.`;
+  return `- generation cost: **not observed** for ${unobserved.length} trial(s) (${candidates}). These candidates' spend was not reported to the harness, or only in part, so their cost per success is undefined (null, not $0); ledger \`generation\` and \`total\` are lower bounds, and \`cost_per_success\` / \`cost_per_attempt\` are null.`;
 }
 
 /** Trials the provider, transport or harness lost: undetermined, never the candidate's failure. */

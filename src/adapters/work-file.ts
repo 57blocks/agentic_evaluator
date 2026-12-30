@@ -12,6 +12,8 @@ import path from "node:path";
 
 /** Past this a self-reported file is not read: the same cap as a deliverable's. */
 export const MAX_WORK_FILE_BYTES = 2 * 1024 * 1024;
+/** Read in pieces, so a small file under a large cap does not cost the cap in memory. */
+const READ_CHUNK_BYTES = 1024 * 1024;
 
 export type WorkFileRead = { text: string } | { refused: string } | null;
 
@@ -44,15 +46,17 @@ export async function readWorkFile(workDir: string, name: string, maxBytes = MAX
     const stat = await handle.stat();
     if (!stat.isFile()) return { refused: `${name} is not a regular file` };
     if (stat.size > maxBytes) return { refused: `${name} is ${stat.size} bytes, over ${maxBytes}` };
-    const buffer = Buffer.alloc(maxBytes + 1);
+    const chunks: Buffer[] = [];
     let filled = 0;
-    while (filled < buffer.length) {
-      const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
+    while (filled <= maxBytes) {
+      const chunk = Buffer.alloc(Math.min(READ_CHUNK_BYTES, maxBytes + 1 - filled));
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, filled);
       if (bytesRead === 0) break;
+      chunks.push(chunk.subarray(0, bytesRead));
       filled += bytesRead;
     }
     if (filled > maxBytes) return { refused: `${name} grew past ${maxBytes} bytes while being read` };
-    return { text: buffer.subarray(0, filled).toString("utf-8") };
+    return { text: Buffer.concat(chunks).toString("utf-8") };
   } catch {
     return { refused: `${name} could not be read` };
   } finally {

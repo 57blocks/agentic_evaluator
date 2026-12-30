@@ -61,7 +61,9 @@ export function formatEvent(e: RunEvent): string[] {
       if (e.state === "skipped" && (e.skipReason === "provider-errors" || e.skipReason === "timeouts" || e.skipReason === "check-errors")) return [];
       if (e.state === "skipped") return [`  skip   ${who} — budget limit reached`];
       if (e.error) return [`  ${e.state.padEnd(8)} ${who}: ${e.error}`];
-      const cost = e.costUsd === undefined ? "" : `, ${usd(e.costUsd)} ${e.costSource ?? ""}`;
+      // Part of the spend was seen, not all of it: a lower bound, as in the summary table.
+      const isFloor = e.costSource === "none" && (e.costUsd ?? 0) > 0;
+      const cost = e.costUsd === undefined ? "" : isFloor ? `, ≥${usd(e.costUsd)}` : `, ${usd(e.costUsd)} ${e.costSource ?? ""}`;
       const secs = e.ms === undefined ? "" : `${(e.ms / 1000).toFixed(1)}s`;
       const check = e.check === undefined ? "" : ` · check ${e.check}`;
       const why = e.reason ? ` — ${e.reason}` : "";

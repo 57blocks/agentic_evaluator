@@ -928,16 +928,23 @@ needed; its cost is claude's own estimate, recorded as `estimated`. The
 deployment label comes from the stream too: `cli/anthropic-subscription`
 for a subscription login, `cli/anthropic` for an API key.
 
+One stream can hold several closing results: a session its background
+subagents wake again prints one each time, and a command can run several
+sessions. Each session's last total counts, and the sessions add up. When the
+agent went on working after its last total (it was stopped, or crashed), what
+is known is kept as a lower bound and the cost source is `none`. A trace over
+64 MB is not read.
+
 An agent its provider refused or failed (a usage limit, an outage) did not
 fail the task: the trial is a `provider_error`, as for a model candidate. It
 is not graded, does not count against the candidate, and runs again on
 `--reuse`, also when the command then hung until its time limit. Claude's
 stream says so by itself; a request the API rejected as malformed or too
 large (400, 413, 422) stays the agent's own failure, since it may have built
-it that way. A trace over 2 MB is not read, so a refusal in it is not seen. ATIF v1 has no field for how a
-run ended, so a wrapper says it in the document's root `extra`: `ended`
-(`finished`, `max_turns`, `max_budget`, `error` or `provider_error`) and,
-with the last one, `provider_error` with the provider's words.
+it that way. ATIF v1 has no field for how a run ended, so a wrapper says it
+in the document's root `extra`: `ended` (`finished`, `max_turns`,
+`max_budget`, `error` or `provider_error`) and, with the last one,
+`provider_error` with the provider's words.
 
 `prompt_tokens` is input not read from or written to a cache. A step's
 `max_cost_per_trial_usd` is handed to the command as `{{max_cost_usd}}` and
@@ -1607,8 +1614,9 @@ Words you will meet:
   Every pair by default; see [Comparing fewer pairs](#comparing-fewer-pairs).
 - **cost source**: `provider-reported` is what OpenRouter billed.
   `estimated` is priced from tokens, or self-reported by a command through
-  `reports_usage`. `none` means not observed: a command candidate that
-  reports nothing. Its cost per success is undefined, never $0.
+  `reports_usage` or its trace. `none` means not observed: a command
+  candidate that reports nothing, or whose trace covers only part of the
+  work. Its cost per success is undefined, never $0.
 
 | file | holds |
 |---|---|
