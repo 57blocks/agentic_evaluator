@@ -12,7 +12,9 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import { CHAIN_BREAKS_NOTE, chainBreakLine, chainBreakRows, chainBreaks, type ChainBreakRow } from "./canon/chain-breaks.js";
 import type { CostLedger } from "./canon/cost.js";
+import type { E2eCase } from "./canon/e2e.js";
 import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, type WorkflowStepRecord } from "./canon/workflow.js";
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
@@ -86,6 +88,31 @@ function renderArms(record: WorkflowRecord): string {
     </table></div>
     ${delta}
     ${renderFinalChecks(record)}
+  </section>`;
+}
+
+function breakRow(label: string, b: ChainBreakRow): string {
+  const example = b.example === null ? "—" : `${escapeHtml(b.example.input)} · t${b.example.trial}${b.example.evidence ? `<span class="sub">${escapeHtml(b.example.evidence)}</span>` : ""}`;
+  return `<tr><td class="cand">${label}</td><td>${escapeHtml(b.step)}<span class="sub">${escapeHtml(b.candidate)}</span></td><td>${escapeHtml(b.outcome)}</td><td>${escapeHtml(b.what)}</td><td class="num">${b.cases}</td><td class="num">${b.inputs ?? "—"}</td><td>${example}</td></tr>`;
+}
+
+/** Which step the chains stopped at and what was wrong there; nothing for an arm whose cases are gone. */
+function renderBreaks(record: WorkflowRecord): string {
+  const arms = ([["control", record.e2e_control], ["proposed", record.e2e_proposed]] as const).flatMap(([label, arm]) =>
+    arm?.breaks ? [{ ...arm, label, breaks: arm.breaks }] : [],
+  );
+  if (arms.length === 0) return "";
+  const lines = arms.map((a) => `<li><b>${a.label}</b>: ${escapeHtml(chainBreakLine(a))}</li>`).join("");
+  const rows = arms.flatMap((a) => chainBreakRows(a.breaks).map((b) => breakRow(a.label, b)));
+  const table = rows.length === 0 ? "" : `<div class="table-wrap"><table>
+      <thead><tr><th>Arm</th><th>Stopped at</th><th>Outcome</th><th>What was wrong</th><th class="num">Cases</th><th class="num">Inputs</th><th>Example</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table></div>
+    <p class="note">${CHAIN_BREAKS_NOTE}</p>`;
+  return `<section class="card">
+    <h2>Where the chains stopped <span class="hint">by step and reason</span></h2>
+    <ul>${lines}</ul>
+    ${table}
   </section>`;
 }
 
@@ -286,6 +313,7 @@ export function renderWorkflowReport(
   ${renderSteps(record, (matrix?.steps ?? []).filter((s) => s.report && !qualitySeparates(s)).map((s) => s.id))}
   ${matrix ? renderMatrix(matrix.steps, matrix.candidates) : ""}
   ${renderChain(record)}
+  ${renderBreaks(record)}
   ${renderArms(record)}
   ${renderStepTable(record)}
   ${renderLedger(record, matrix?.reusedUsd ?? 0)}
@@ -304,13 +332,31 @@ export async function isWorkflowRun(dir: string): Promise<boolean> {
 }
 
 /**
+ * An arm recorded before `breaks` existed, with them derived from the arm's own
+ * file. Left as it is when that file is gone or unreadable: "not known" must
+ * not read as "nothing stopped".
+ */
+async function withBreaks(root: string, arm: WorkflowArm | null): Promise<WorkflowArm | null> {
+  if (!arm || arm.breaks) return arm;
+  const id = `e2e-${arm.kind}`;
+  try {
+    const kept = JSON.parse(await fs.readFile(path.join(root, id, `${id}.json`), "utf-8")) as { chain: string[]; cases: E2eCase[] };
+    return { ...arm, breaks: chainBreaks(kept.chain, kept.cases) };
+  } catch {
+    return arm;
+  }
+}
+
+/**
  * Read `workflow.json`, filling in what a run written before the workflow
  * ledger existed does not carry. Missing cost is read back from each step's
  * `ledger.json` — never invented — and a step whose file is gone is left out
  * of the total rather than counted as zero.
  */
 export async function loadWorkflowRecord(root: string): Promise<WorkflowRecord> {
-  const raw = JSON.parse(await fs.readFile(path.join(root, "workflow.json"), "utf-8")) as WorkflowRecord;
+  const written = JSON.parse(await fs.readFile(path.join(root, "workflow.json"), "utf-8")) as WorkflowRecord;
+  const [control, proposed] = await Promise.all([withBreaks(root, written.e2e_control ?? null), withBreaks(root, written.e2e_proposed ?? null)]);
+  const raw: WorkflowRecord = { ...written, e2e_control: control, e2e_proposed: proposed };
   if (raw.ledger && raw.steps.every((s) => s.ledger)) return raw;
 
   const steps: WorkflowStepRecord[] = [];
