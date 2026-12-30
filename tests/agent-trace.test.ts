@@ -64,6 +64,21 @@ test("ATIF: a trace with no step metrics has null turn tokens and cost, not zero
   assert.deepEqual(trace.tool_calls, [{ name: "ls", ms: null, failed: null }]);
 });
 
+test("ATIF: how the run ended is what the writer put in the root `extra`, and null otherwise", () => {
+  const endOf = (extra: unknown) => {
+    const { ended, provider_error } = parseAtif({ schema_version: "ATIF-v1.6", agent: { name: "x" }, steps: [], extra });
+    return { ended, provider_error };
+  };
+  assert.deepEqual(endOf({ ended: "max_budget" }), { ended: "max_budget", provider_error: undefined });
+  assert.deepEqual(endOf({ ended: "provider_error", provider_error: " HTTP 503: overloaded " }), { ended: "provider_error", provider_error: "HTTP 503: overloaded" });
+  assert.deepEqual(endOf({ ended: "provider_error" }), { ended: "provider_error", provider_error: "the provider failed the request" });
+  // What the provider said means nothing with any other ending, and only the harness can call a run killed.
+  assert.deepEqual(endOf({ ended: "finished", provider_error: "HTTP 503" }), { ended: "finished", provider_error: undefined });
+  for (const none of [undefined, null, "x", {}, { ended: "killed" }, { ended: "done" }, { ended: 1 }]) {
+    assert.deepEqual(endOf(none), { ended: null, provider_error: undefined }, JSON.stringify(none));
+  }
+});
+
 test("ATIF: a file that is not a trajectory is a TraceError", () => {
   for (const bad of [null, "x", {}, { schema_version: "ATIF-v1.8" }, { schema_version: "other", steps: [] }, { schema_version: "ATIF-v1.8", steps: "no" }]) {
     assert.throws(() => parseAtif(bad), TraceError, JSON.stringify(bad));

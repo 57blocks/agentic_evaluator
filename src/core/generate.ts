@@ -28,7 +28,8 @@ import type { RunEventSink } from "./events.js";
 import type { EarlyStop } from "./early-stop.js";
 import { CODEGEN_PRODUCER_VERSION } from "../producers/code-gen.js";
 import { sha256, trialHash } from "../canon/hash.js";
-import { classifyCompletion } from "../canon/states.js";
+import { classifyCompletion, type CompletionVerdict } from "../canon/states.js";
+import { readTraceFile } from "../traces/index.js";
 import { BudgetGuard } from "../canon/budget.js";
 import { haltSkipReason, isHaltedTimeout, type HaltState, type HaltTrial, type ProviderErrorHalt } from "../canon/halt.js";
 import type { CandidateDef, CostSource, EvaluationState,
@@ -509,6 +510,8 @@ async function loadReusable(
       // journal of one was once reused as the other's trials.
       if (await fs.stat(path.join(dir, "scores.jsonl")).then(() => true, () => false)) continue;
       const journaled = await findJournaled(dir, hash, timeoutMs);
+      // The journal is the second record of the same trial: a refused agent is not reusable from it either.
+      if (journaled && (await keptTraceSaysRefused(dir, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial, agent: journaled.agent }))) continue;
       if (journaled && (await haltBlamed(dir, journaled.completionState, { candidate: journaled.candidate, input: journaled.inputSlug, trial: journaled.trial }))) return null;
       if (journaled) return { record: journaled, from: displayPath(dir), dir };
       continue;
@@ -623,11 +626,29 @@ async function findTrialRow(dir: string, step: string, hash: string, timeoutMs: 
       continue;
     }
     if (row.step !== step || row.trial_hash !== hash) continue;
+    // A row written before provider refusals were read from the trace may call a refused agent finished.
+    if (await keptTraceSaysRefused(dir, row)) continue;
     if (row.legacy_status === "ok") return row;
     const own = isCandidatesOwnFailure({ state: row.completion_state, ms: row.ms, promptTokens: row.tokens.prompt, costUsd: row.cost.generation }, timeoutMs);
     failed ??= own ? row : null;
   }
   return failed;
+}
+
+/**
+ * True when the raw trace a trial kept beside its files says the provider
+ * refused the agent. Read again with today's parser, because a run made
+ * before that was recognised recorded such a trial as the agent's own
+ * (finished, or a non-zero exit): reusing it would keep an answer that never
+ * came. False when the trial kept no trace or it does not parse.
+ */
+async function keptTraceSaysRefused(runDir: string, t: { candidate: string; input: string; trial: number; agent?: AgentActivity | null }): Promise<boolean> {
+  if (t.agent?.ended === "provider_error") return true;
+  const format = t.agent?.format;
+  if (format === undefined) return false;
+  const kept = path.join(runDir, "checks", `${safeName(t.candidate)}__${t.input}__t${t.trial}`);
+  const read = await readTraceFile(kept, format).catch(() => null);
+  return read !== null && "trace" in read && read.trace.ended === "provider_error";
 }
 
 /** A reused failure: the state, the time and spend it took, no output and no check. */
@@ -770,6 +791,22 @@ async function copyTrace(fromDir: string, outDir: string, t: { candidate: string
   const dest = tracePath(outDir, t);
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.copyFile(src, dest);
+}
+
+/** What became of a generation that returned, for a step's trial and an end-to-end arm's alike. */
+export function completionOf(
+  def: CandidateDef,
+  g: { finishReason?: string; refusal?: string; parsedUnits?: number; noUnitsReason?: string; trace?: AgentTrace },
+  suite: Suite,
+): CompletionVerdict {
+  return classifyCompletion({
+    finishReason: finishForCompletion(def, g.finishReason, suite),
+    refusal: g.refusal,
+    parsedUnits: g.parsedUnits,
+    noUnitsReason: g.noUnitsReason,
+    agentEnded: g.trace?.ended,
+    agentProviderError: g.trace?.provider_error,
+  });
 }
 
 export function errorRecord(task: GenTask, err: unknown): RunRecord {
@@ -968,7 +1005,9 @@ export async function runAll(params: {
         fixtureDir: fixturePath(suite, inputSlug),
       });
       budget.add(g.costUsd + (g.retryCostUsd ?? 0));
-      const verdict = classifyCompletion({ finishReason: finishForCompletion(def, g.finishReason, suite), refusal: g.refusal, parsedUnits: g.parsedUnits, noUnitsReason: g.noUnitsReason });
+      const verdict = completionOf(def, g, suite);
+      // The provider refused the agent: there is no answer, so what the check made of the leftover files is not kept.
+      const refused = verdict.state === "provider_error";
       params.emit({
         type: "trial",
         step: suite.step,
@@ -976,11 +1015,11 @@ export async function runAll(params: {
         input: inputSlug,
         trial,
         state: verdict.state,
-        ...(verdict.state === "success" ? {} : { reason: verdict.reason }),
+        ...(refused ? { error: verdict.reason } : verdict.state === "success" ? {} : { reason: verdict.reason }),
         ms: g.ms,
         costUsd: g.costUsd,
         costSource: g.costSource,
-        check: g.checkState,
+        check: refused ? "not_evaluated" : g.checkState,
       });
       const record: RunRecord = {
         candidate,
@@ -995,14 +1034,18 @@ export async function runAll(params: {
         transportRetries: g.transportRetries,
         costSource: g.costSource,
         ms: g.ms,
-        status: "ok",
-        checkPassed: g.checkPassed,
-        checkOutput: g.checkOutput,
-        checkReason: g.checkReason,
-        checkScore: g.checkScore,
-        checkMeasures: g.checkMeasures,
-        checkParts: g.checkParts,
-        checkState: g.checkState,
+        ...(refused
+          ? { status: "error" as const, error: verdict.reason, checkState: "not_evaluated" as const, checkReason: "the agent's provider refused it: no answer to grade" }
+          : {
+              status: "ok" as const,
+              checkPassed: g.checkPassed,
+              checkOutput: g.checkOutput,
+              checkReason: g.checkReason,
+              checkScore: g.checkScore,
+              checkMeasures: g.checkMeasures,
+              checkParts: g.checkParts,
+              checkState: g.checkState,
+            }),
         checkVersion: g.checkVersion,
         modelRef: modelRefOf(def),
         deploymentRef: deploymentRef(def, g.provider),

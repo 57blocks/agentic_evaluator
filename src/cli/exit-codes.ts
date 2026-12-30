@@ -15,7 +15,8 @@ export const EXIT = {
   usage: 2,
   /**
    * It ran, and the evidence is incomplete: the budget stopped it early,
-   * consecutive provider errors halted it (canon/halt.ts), or the trace
+   * consecutive provider errors halted it (canon/halt.ts), the provider left
+   * inputs without an answer or cut end-to-end cases short, or the trace
    * shows wall-clock gaps that make every duration in it unreliable.
    * The outputs are real and worth keeping; they are not a whole run.
    */

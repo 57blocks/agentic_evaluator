@@ -60,7 +60,9 @@ export const RUN_HELP = `agenteval run <task> [options]
 
   Exits 0 when the run completed, 3 when it completed but the budget stopped
   it early, consecutive provider errors or timeouts halted it (fix the
-  network, then --reuse) or its durations are unreliable, 1 on failure, 2 on a usage error.`;
+  network, then --reuse), the provider left a candidate without any answer on
+  an input or cut an end-to-end case short (--reuse, once it is back), or its
+  durations are unreliable, 1 on failure, 2 on a usage error.`;
 
 export const PLAN_HELP = `agenteval plan <task> [options]
 
@@ -118,7 +120,8 @@ export async function cmdRun(args: ParsedArgs, io: Io): Promise<ExitCode> {
   // Watch for the things that make a finished run less than a whole one.
   let partial = false;
   const watch = (e: RunEvent): void => {
-    if (e.type === "budget.stopped" || e.type === "integrity.gaps" || e.type === "run.halted") partial = true;
+    if (e.type === "budget.stopped" || e.type === "integrity.gaps" || e.type === "run.halted" || e.type === "trials.unanswered") partial = true;
+    if (e.type === "e2e.arm.done" && (e.lost ?? 0) > 0) partial = true;
   };
   const write = (line: string): void => io.out(`${line}\n`);
   const live = wantsLiveView(args, io) ? liveView() : null;

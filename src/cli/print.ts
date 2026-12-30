@@ -97,6 +97,10 @@ export function formatEvent(e: RunEvent): string[] {
       return [
         `⚠ halted ${e.step} after ${e.consecutive} ${haltCause(e.reason)} — skipped ${e.skipped.generation} generation(s), ${e.skipped.judging} judgement(s), ${e.skipped.scoring} scoring call(s); this run is partial (see GAPS.md); fix the network and run --reuse`,
       ];
+    case "trials.unanswered":
+      return [
+        `⚠ ${e.step}: no answer from the provider for ${e.candidates.map((c) => `${c.candidate} on ${c.unanswered} of ${e.inputs} input(s)`).join(", ")} — not counted against them, but the comparison misses those inputs; this run is partial, run --reuse to fill them in`,
+      ];
     case "integrity.gaps":
       return [
         `⚠ ${e.gaps} wall-clock gap(s) > ${e.thresholdMs / 60000} min in the trace — host suspended? durations unreliable (see GAPS.md)`,
@@ -125,7 +129,7 @@ export function formatEvent(e: RunEvent): string[] {
       return [`\n▶ ${e.armId} — ${Object.entries(e.assignment).map(([s, c]) => `${s}:${c}`).join(" → ")}`];
     case "e2e.arm.done":
       return [
-        `✔ ${e.armId}${e.candidate ? ` ${e.candidate}` : ""}: ${e.success} success / ${e.failure} failure / ${e.undetermined} undetermined`,
+        `✔ ${e.armId}${e.candidate ? ` ${e.candidate}` : ""}: ${e.success} success / ${e.failure} failure / ${e.undetermined} undetermined${e.lost ? ` — ${e.lost} cut short by the provider or the run stopping: this run is partial (see GAPS.md)` : ""}`,
       ];
     case "e2e.validated":
       return [`✔ e2e validation: ${e.verdict} (${e.firmness}) — ${e.reason}`];

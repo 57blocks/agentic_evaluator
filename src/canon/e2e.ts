@@ -12,13 +12,18 @@
 
 import { SCORE_EPSILON, type InputSigns, type PairedScores } from "./e2e-score.js";
 import { directionality, percentile, rate, type Rate } from "./rates.js";
+import type { CutShort, LostCases, RateBounds } from "./e2e-lost.js";
+import { INFRA_COMPLETION_STATES } from "./states.js";
 import { fmtP, signTestP, SIGNIFICANCE } from "./stats.js";
 import type { EvaluationResult, EvaluationState, OperatingMode, TaskOutcome } from "./types.js";
 
-/** v2: in highest-assurance, arms level on reliability are compared on the last check's score. */
-export const VALIDATE_RULE_VERSION = "e2e-validate-v2" as const;
+/**
+ * v2: in highest-assurance, arms level on reliability are compared on the last check's score.
+ * v3: a case the provider or a stopped run cut short is no longer the arm's failure (e2e-lost.ts).
+ */
+export const VALIDATE_RULE_VERSION = "e2e-validate-v3" as const;
 /** What a recorded verdict may carry: records keep the rule they were decided by. */
-export type ValidateRuleVersion = "e2e-validate-v1" | typeof VALIDATE_RULE_VERSION;
+export type ValidateRuleVersion = "e2e-validate-v1" | "e2e-validate-v2" | typeof VALIDATE_RULE_VERSION;
 
 /**
  * §8 step 3 also asks for every single-configuration workflow and the current
@@ -94,6 +99,15 @@ export interface E2eCase {
   aborted: boolean;
 }
 
+/**
+ * A case with no result that the arm did not cause: a step's provider refused
+ * or failed it, or the run stopped before the step started. A failure before
+ * that point is still a failure; a check that could not grade is not this.
+ */
+export function isLost(c: Pick<E2eCase, "outcome" | "steps">): boolean {
+  return c.outcome === "undetermined" && c.steps.some((s) => INFRA_COMPLETION_STATES.has(s.completion_state));
+}
+
 /** One workflow-level assignment measured over the same cases as every other arm. */
 export interface ArmRates {
   cases: number;
@@ -101,6 +115,7 @@ export interface ArmRates {
   failure: number;
   undetermined: number;
   task_success_rate: Rate;
+  /** Successes over every case but the lost ones (`isLost`), as a step's reliability leaves out provider errors. */
   reliability: Rate;
   required_check_pass_rate: Rate;
   total_cost_usd: number;
@@ -120,7 +135,8 @@ export function armRates(cases: readonly E2eCase[]): ArmRates {
     checks.filter((c) => c.state === state).length;
 
   const totalCost = cases.reduce((sum, c) => sum + c.steps.reduce((s, x) => s + x.cost_usd, 0), 0);
-  const durations = cases
+  const settled = cases.filter((c) => !isLost(c));
+  const durations = settled
     .map((c) => c.steps.reduce((s, x) => s + x.ms, 0))
     .sort((a, b) => a - b);
 
@@ -130,7 +146,7 @@ export function armRates(cases: readonly E2eCase[]): ArmRates {
     failure,
     undetermined,
     task_success_rate: rate(success, success + failure),
-    reliability: rate(success, cases.length),
+    reliability: rate(success, settled.length),
     required_check_pass_rate: rate(counted("pass"), counted("pass") + counted("fail")),
     total_cost_usd: totalCost,
     cost_per_success: success > 0 ? totalCost / success : null,
@@ -266,6 +282,8 @@ export interface E2eValidation {
   deltas: ValidationDeltas | null;
   /** Comparisons the protocol asks for that this run did not execute. */
   not_compared: readonly string[];
+  /** Cases without a result in each arm; absent when there are none, and on records from before v3. */
+  lost?: { proposed: LostCases | null; control: LostCases };
   reasons: string[];
 }
 
@@ -277,6 +295,9 @@ export interface DecideValidationInput {
   inputs: number;
   control: ValidationArm | null;
   proposed: ValidationArm | null;
+  /** What is left to decide on when either arm lost cases; null when every case has a result. */
+  cut?: CutShort | null;
+  /** Over the cases both arms settled, as `scores`. */
   pairs?: PairedCounts;
   scores?: PairedScores | null;
   /** The proposed arm was not run because it is the control (verdict: keep-control). */
@@ -310,6 +331,18 @@ function gateFailures(rates: ArmRates, t: ValidationThresholds): string[] {
     }
   }
   return out;
+}
+
+/**
+ * Whether an arm passes the gates. With cases lost it does only if it would
+ * had they all failed, and fails only if it would had they all succeeded;
+ * otherwise the question is open.
+ */
+function gateState(rates: ArmRates, bounds: RateBounds | undefined, t: ValidationThresholds): { state: "pass" | "fail" | "open"; failures: string[] } {
+  const failures = gateFailures(rates, t);
+  if (!bounds) return { state: failures.length > 0 ? "fail" : "pass", failures };
+  if (gateFailures(bounds.best, t).length > 0) return { state: "fail", failures };
+  return { state: gateFailures(bounds.worst, t).length > 0 ? "open" : "pass", failures: [] };
 }
 
 type RateMetric = Exclude<ValidationDeltas["metric"], "check_score">;
@@ -417,6 +450,13 @@ function decideAssurance(deltas: ValidationDeltas, scores: PairedScores | null, 
  * difference. Anything weaker keeps the control.
  */
 export function decideValidation(input: DecideValidationInput): E2eValidation {
+  const decided = decide(input);
+  const summary = input.cut?.summary;
+  if (summary === undefined || decided.reasons.some((r) => r.includes(summary))) return decided;
+  return { ...decided, reasons: [...decided.reasons, `${summary}; those cases are left out of the comparison`] };
+}
+
+function decide(input: DecideValidationInput): E2eValidation {
   const mode = asMode(typeof input.mode === "string" ? input.mode : null);
   const base = shell(input, mode);
   const stop = (
@@ -439,12 +479,15 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   }
 
   const reasons: string[] = [];
-  const proposedFails = gateFailures(input.proposed.rates, input.thresholds);
-  const controlFails = gateFailures(input.control.rates, input.thresholds);
+  const cut = input.cut ?? null;
+  const proposedGate = gateState(input.proposed.rates, cut?.proposed, input.thresholds);
+  const controlGate = gateState(input.control.rates, cut?.control, input.thresholds);
+  const proposedFails = proposedGate.failures;
+  const controlFails = controlGate.failures;
 
   const metric = metricFor(mode);
-  const p = readMetric(input.proposed.rates, metric);
-  const c = readMetric(input.control.rates, metric);
+  const p = readMetric(cut?.settled.proposed ?? input.proposed.rates, metric);
+  const c = readMetric(cut?.settled.control ?? input.control.rates, metric);
   const improvement =
     p === null || c === null ? null : metric === "reliability" ? p - c : c - p;
   const paired = input.pairs ?? null;
@@ -453,10 +496,20 @@ export function decideValidation(input: DecideValidationInput): E2eValidation {
   const worseScore = lowerScoreNote(input.scores ?? null, mode);
 
   const sample = directionality(input.inputs, input.mmd);
-  const firmness: ValidationFirmness = sample.directional ? "directional" : "firm";
+  // What is missing could have gone either way, so nothing said without it is settled.
+  const firmness: ValidationFirmness = sample.directional || cut ? "directional" : "firm";
 
   if (proposedFails.length > 0 && controlFails.length > 0) {
     reasons.push(`neither arm passes the workflow eligibility gates (proposed: ${proposedFails.join("; ")}; control: ${controlFails.join("; ")})`);
+    return { ...base, verdict: "not-validated", firmness: "needs-review", deltas, reasons };
+  }
+  const open = [proposedGate.state === "open" ? "the combination" : null, controlGate.state === "open" ? "the control" : null].filter((w) => w !== null);
+  if (cut && open.length > 0) {
+    reasons.push(`${cut.summary}, and whether ${open.join(" and ")} would pass the workflow eligibility gates depends on them`);
+    return { ...base, verdict: "not-validated", firmness: "needs-review", deltas, reasons };
+  }
+  if (cut && cut.settled.proposed.cases === 0) {
+    reasons.push(`${cut.summary}: no case has a result in both`);
     return { ...base, verdict: "not-validated", firmness: "needs-review", deltas, reasons };
   }
   if (proposedFails.length > 0) {

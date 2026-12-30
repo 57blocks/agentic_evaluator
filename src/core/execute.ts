@@ -15,7 +15,7 @@ import { requiredCheckVersion, TSC_CHECK_ID } from "../check.js";
 import { loadWorkflow, restoreAnswerKeyOf } from "../spec/load-spec.js";
 import { displayPath, readRubric, resolveTaskAsset } from "../paths.js";
 import { runsRootFor, workspaceForSpec, type Workspace } from "./workspace.js";
-import { silentSink, type RunEventSink } from "./events.js";
+import { silentSink, type RunEvent, type RunEventSink } from "./events.js";
 import { e2eChain, methodsOf, planE2e, planStep, resolveConcurrency } from "./plan.js";
 import { describeMissingKey, missingE2eKeys, missingModelKeys } from "./model-keys.js";
 import { hideAnswerKey } from "./answer-key.js";
@@ -28,8 +28,9 @@ import { sha256, short } from "../canon/hash.js";
 import { openTrace, traceIntegrity } from "../canon/trace.js";
 import { buildManifest, type RunPrompts } from "../canon/manifest.js";
 import { buildLedger, reusedCost, type CostLedger } from "../canon/cost.js";
-import { BudgetGuard } from "../canon/budget.js";
-import { DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS, DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS, DEFAULT_MAX_CONSECUTIVE_TIMEOUTS, haltStreak, ProviderErrorHalt } from "../canon/halt.js";
+import { BudgetGuard, budgetGap } from "../canon/budget.js";
+import { unansweredInputs } from "../canon/unanswered.js";
+import { DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS, DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS, DEFAULT_MAX_CONSECUTIVE_TIMEOUTS, haltGap, haltStreak, ProviderErrorHalt } from "../canon/halt.js";
 import { DEFAULT_MAX_PAUSE_MS, transportGate } from "../transport-gate.js";
 import { buildWorkflowRecord, workflowArm, workflowGaps, type WorkflowStepInput } from "../canon/workflow.js";
 import { directionality, ratesFor } from "../canon/rates.js";
@@ -123,6 +124,29 @@ function haltFor(suite: Suite): ProviderErrorHalt {
     suite.maxConsecutiveTimeouts === undefined ? DEFAULT_MAX_CONSECUTIVE_TIMEOUTS : suite.maxConsecutiveTimeouts,
     suite.maxConsecutiveEvaluatorErrors === undefined ? DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS : suite.maxConsecutiveEvaluatorErrors,
   );
+}
+
+function budgetStopped(budget: BudgetGuard): RunEvent {
+  const st = budget.state();
+  return { type: "budget.stopped", limitUsd: st.limit_usd ?? null, spentUsd: st.spent_usd, skipped: st.skipped };
+}
+
+function runHalted(halt: ProviderErrorHalt, step: string): RunEvent {
+  const st = halt.state();
+  return { type: "run.halted", step, reason: st.reason ?? "provider_errors", consecutive: haltStreak(st), skipped: st.skipped };
+}
+
+/**
+ * The limit or the halt, when it was the end-to-end arms that reached it: the
+ * steps had already said what they knew, so it is announced here, and the
+ * lines returned go into the workflow's GAPS.md.
+ */
+function stoppedInArms(before: { budget: boolean; halt: boolean }, budget: BudgetGuard, halt: ProviderErrorHalt, emit: RunEventSink): string[] {
+  const overBudget = budget.stoppedEarly && !before.budget;
+  const halted = halt.tripped && !before.halt;
+  if (overBudget) emit(budgetStopped(budget));
+  if (halted) emit(runHalted(halt, "end-to-end"));
+  return [overBudget ? budgetGap(budget.state()) : null, halted ? haltGap(halt.state()) : null].filter((l) => l !== null);
 }
 
 async function executeSuite(params: {
@@ -275,14 +299,10 @@ async function executeSuite(params: {
     judge_discrimination: judgeDiscrimination(trials),
     evaluation_coverage: evaluationCoverage(evaluations),
   };
-  if (budget.stoppedEarly) {
-    const st = budget.state();
-    params.emit({ type: "budget.stopped", limitUsd: st.limit_usd ?? null, spentUsd: st.spent_usd, skipped: st.skipped });
-  }
-  if (halt.tripped) {
-    const st = halt.state();
-    params.emit({ type: "run.halted", step: suite.step, reason: st.reason ?? "provider_errors", consecutive: haltStreak(st), skipped: st.skipped });
-  }
+  if (budget.stoppedEarly) params.emit(budgetStopped(budget));
+  if (halt.tripped) params.emit(runHalted(halt, suite.step));
+  const unanswered = unansweredInputs(trials);
+  if (unanswered.length > 0) params.emit({ type: "trials.unanswered", step: suite.step, inputs: suite.inputs.length, candidates: unanswered });
   if (integrity.gaps_over_threshold > 0) {
     params.emit({ type: "integrity.gaps", gaps: integrity.gaps_over_threshold, thresholdMs: integrity.threshold_ms });
   }
@@ -464,7 +484,9 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
       const chosenByStep = Object.fromEntries(steps.map((s) => [s.id, s.chosen]));
       // Cancelled before the arms: they would be two more chained generations, billed in full.
       const cancelledBeforeE2e = opts.signal?.aborted === true;
+      const stoppedBefore = { budget: budget.stoppedEarly, halt: halt.tripped };
       const e2e = opts.skipE2e || cancelledBeforeE2e ? null : await maybeRunE2eValidation({ suites, root, runId, chosenByStep, emit, budget, halt, signal: opts.signal });
+      const armStops = stoppedInArms(stoppedBefore, budget, halt, emit);
       const control = e2e?.control ?? null;
       const record = buildWorkflowRecord({
         protocolVersion: suites[0].protocolVersion ?? "0.3",
@@ -482,7 +504,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
           : cancelledBeforeE2e && planE2e(suites)
             ? "\n- **end-to-end validation not run**: the run was cancelled before the arms started. Each step's pick stands on its own inputs; whether they work as a combination was not checked.\n"
             : "";
-      await fs.writeFile(path.join(root, "GAPS.md"), workflowGaps(steps, record.e2e_validation) + skipped, "utf-8");
+      await fs.writeFile(path.join(root, "GAPS.md"), workflowGaps(steps, record.e2e_validation) + armStops.map((l) => `${l}\n`).join("") + skipped, "utf-8");
       if (html) await writeWorkflowReport(root);
       emit({
         type: "run.done",

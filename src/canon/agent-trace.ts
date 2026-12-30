@@ -16,7 +16,7 @@ export type TraceFormat = "atif" | "claude-code";
 export const TRACE_FORMATS: readonly TraceFormat[] = ["atif", "claude-code"];
 
 /** How the agent's run ended, as its trace or the harness saw it. */
-export type AgentEnd = "finished" | "max_turns" | "max_budget" | "error" | "killed";
+export type AgentEnd = "finished" | "max_turns" | "max_budget" | "error" | "killed" | "provider_error";
 
 export interface ToolCallRecord {
   name: string;
@@ -54,6 +54,12 @@ export interface AgentTrace {
   /** The trace's own cost figure, an estimate by the agent, not a bill. */
   cost_usd: number | null;
   ended: AgentEnd | null;
+  /**
+   * What the provider said when it refused or failed the agent (a usage
+   * limit, an outage), with its HTTP status when the trace has one. Set only
+   * with `ended: "provider_error"`: the agent did not get to answer.
+   */
+  provider_error?: string;
   /**
    * Who served the model, as the trace names it (`anthropic`,
    * `anthropic-subscription`); null when the format does not say.

@@ -81,3 +81,29 @@ test("a command candidate's deployment is labelled cli/, never openrouter/", () 
   assert.equal(deploymentRef(def, "local-cli"), "cli/local-cli");
   assert.equal(deploymentRef({ id: "m", model: "anthropic/claude-sonnet-5" }, "Anthropic"), "openrouter/anthropic");
 });
+
+test("a run the provider refused (a usage limit, HTTP 429) ended on a provider error, whatever its subtype says", async () => {
+  // Claude prints subtype "success" and puts the provider's message where the answer would be.
+  const t = parseClaudeCodeStream(await read("claude-code-usage-limit.jsonl"));
+  assert.equal(t.ended, "provider_error");
+  assert.equal(t.provider_error, "HTTP 429: You've hit your 5-hour limit · resets 7:40pm (Asia/Shanghai)");
+  // A finished run has none.
+  assert.equal(parseClaudeCodeStream(await read("claude-code-read.jsonl")).provider_error, undefined);
+});
+
+const INIT = { type: "system", subtype: "init", model: "claude-x" };
+const SPOKE = { type: "assistant", message: { id: "m1", model: "claude-x", content: [] } };
+const DONE = { type: "result", subtype: "success", terminal_reason: "completed", is_error: false, result: "done" };
+const refusal = (status: number | null) => ({ type: "result", subtype: "success", terminal_reason: "api_error", is_error: true, api_error_status: status, result: "API Error" });
+const endOf = (...events: object[]) => parseClaudeCodeStream(events.map((e) => JSON.stringify(e)).join("\n")).ended;
+
+test("with several results the last says how the run ended, and none does once the agent worked on after it", () => {
+  assert.equal(endOf(INIT, SPOKE, DONE, refusal(429)), "provider_error");
+  assert.equal(endOf(INIT, refusal(429), INIT, SPOKE, DONE), "finished", "a wrapper that waited and went on");
+  assert.equal(endOf(INIT, refusal(429), INIT, SPOKE), null);
+});
+
+test("an API error without a status is the provider's; a request the API rejected may be the agent's own doing", () => {
+  assert.equal(endOf(INIT, refusal(null)), "provider_error");
+  for (const status of [400, 413, 422]) assert.equal(endOf(INIT, refusal(status)), "error", String(status));
+});

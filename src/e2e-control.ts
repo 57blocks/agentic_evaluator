@@ -53,6 +53,8 @@ export interface E2eControlReport extends E2eArmReport {
 
 export interface E2eGeneration {
   completion_state: CompletionState;
+  /** Why it did not complete, when there is more to say than the state. */
+  completion_reason?: string;
   text: string;
   artifacts: ArtifactFile[];
   cost_usd: number;
@@ -144,6 +146,7 @@ export async function runChainArm(params: {
           criteria: step.successCriteria,
           requiredChecks: step.requiredChecks ?? [],
           completion: gen.completion_state,
+          ...(gen.completion_reason ? { completionReason: gen.completion_reason } : {}),
           checks: gen.checks,
         });
         const payload = handoffPayload(gen);

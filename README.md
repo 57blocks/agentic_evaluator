@@ -487,7 +487,9 @@ block; piped, redirected or with `--plain` it prints one line per event.
 counts calls; `models` gives per-token prices, and `budget_usd` is the ceiling.
 
 Exit codes: `0` done · `1` failed · `2` usage error · `3` finished but partial
-(the budget stopped it, or the machine slept and durations are unreliable).
+(the budget or a halt stopped it, the provider left a candidate without any
+answer on an input or cut an end-to-end case short, or the machine slept and
+durations are unreliable).
 
 ## Writing a task
 
@@ -925,6 +927,17 @@ its closing totals serve as the usage report, so `reports_usage` is not
 needed; its cost is claude's own estimate, recorded as `estimated`. The
 deployment label comes from the stream too: `cli/anthropic-subscription`
 for a subscription login, `cli/anthropic` for an API key.
+
+An agent its provider refused or failed (a usage limit, an outage) did not
+fail the task: the trial is a `provider_error`, as for a model candidate. It
+is not graded, does not count against the candidate, and runs again on
+`--reuse`, also when the command then hung until its time limit. Claude's
+stream says so by itself; a request the API rejected as malformed or too
+large (400, 413, 422) stays the agent's own failure, since it may have built
+it that way. A trace over 2 MB is not read, so a refusal in it is not seen. ATIF v1 has no field for how a
+run ended, so a wrapper says it in the document's root `extra`: `ended`
+(`finished`, `max_turns`, `max_budget`, `error` or `provider_error`) and,
+with the last one, `provider_error` with the provider's words.
 
 `prompt_tokens` is input not read from or written to a cache. A step's
 `max_cost_per_trial_usd` is handed to the command as `{{max_cost_usd}}` and
@@ -1376,6 +1389,14 @@ smaller gap in the score keeps the control.
 In the other modes the score does not decide, but a combination adopted with a
 lower one is reported as such.
 
+A chain cut short by the provider (a usage limit, an outage) or by the run
+stopping (budget, halt, cancel) is not the arm's failure. It is left out of
+reliability, and the arms are compared over the cases both of them finished.
+When the missing cases decide whether an arm passes the gates, the verdict is
+`not-validated`; otherwise it stands, but never as firm. Either way the run
+says how many cases are missing and why, and exits `3`. `run --reuse` keeps
+the steps' results and runs both arms again.
+
 The report's **Where the chains stopped** section says which step to look at:
 for each arm, how many cases passed every step, and the rest grouped by the
 step they stopped at and the reason its check gave. A check that prints a
@@ -1573,7 +1594,8 @@ Words you will meet:
 - **success / failure / undetermined** (a trial) — succeeded means every
   required check passed; with no check it is undetermined. A candidate that
   exits non-zero, times out or returns nothing failed to *complete*
-  (`malformed`, `timeout`, `refusal`, `provider_error`), which is also a failure.
+  (`malformed`, `timeout`, `refusal`), which is also a failure. One its
+  provider failed (`provider_error`) is undetermined, not a failure.
 - **evaluator error** — a check or the judge itself broke; never counted
   against the candidate.
 - **control candidate** — `control_candidate`: the baseline. In a single step
