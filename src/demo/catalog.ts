@@ -13,6 +13,7 @@ import { costedResults, reusedOf, type CostedResult } from "../canon/cost.js";
 import type { Recommendation } from "../canon/select.js";
 import { planFromSuites, type TestPlan } from "../test-plan.js";
 import { attributeFiles, type DefinitionFiles } from "./definition-files.js";
+import { e2eSpend, type RecordedE2e } from "../e2e-spend.js";
 import { spendOf, withCarried } from "./spend.js";
 import type { Suite } from "../types.js";
 
@@ -78,7 +79,10 @@ export interface RunView {
   sample: boolean;
   /** Every candidate is a scripted stand-in, not a real model: a smoke run, not evidence. */
   synthetic: boolean;
+  /** Every step's ledger, and the end-to-end pass of a chained run. */
   totalUsd: number | null;
+  /** Of `totalUsd`, what the end-to-end pass cost: both arms, and the judge on their deliveries. Absent when nothing. */
+  e2eUsd?: number;
   /** Of `totalUsd`, what earlier runs had paid. Absent when nothing. */
   reusedUsd?: number;
   /** Of `reusedUsd`, what counts here because the run that paid it is not listed (spend.ts). Set by `listRuns`. */
@@ -166,7 +170,7 @@ interface RunLocation {
   task: string | null;
 }
 
-interface WorkflowFile {
+interface WorkflowFile extends RecordedE2e {
   run_name?: string;
   handoff?: boolean;
   e2e_control?: {
@@ -175,6 +179,7 @@ interface WorkflowFile {
     success: number;
     failure: number;
     undetermined: number;
+    cost_usd: number;
   } | null;
   steps?: Array<{ id: string; dir: string; chosen: string | null; firmness: string }>;
 }
@@ -401,10 +406,15 @@ function totalUsdOf(steps: readonly RunStepView[]): number | null {
   return known.length > 0 ? known.reduce((a, b) => a + b, 0) : null;
 }
 
-/** `totalUsd` and the part of it the steps reused. */
-function costOf(steps: readonly RunStepView[]): Pick<RunView, "totalUsd" | "reusedUsd"> {
+/** `totalUsd` with its two named parts. The end-to-end arms always run anew, so none of theirs is reused. */
+function costOf(steps: readonly RunStepView[], e2eUsd = 0): Pick<RunView, "totalUsd" | "reusedUsd" | "e2eUsd"> {
   const reused = steps.reduce((n, s) => n + (s.reusedUsd ?? 0), 0);
-  return { totalUsd: totalUsdOf(steps), ...(reused > 0 ? { reusedUsd: reused } : {}) };
+  const ofSteps = totalUsdOf(steps);
+  return {
+    totalUsd: e2eUsd > 0 ? (ofSteps ?? 0) + e2eUsd : ofSteps,
+    ...(e2eUsd > 0 ? { e2eUsd } : {}),
+    ...(reused > 0 ? { reusedUsd: reused } : {}),
+  };
 }
 
 /** ISO timestamp suffix of a run directory name, for runs whose manifest does not carry one. */
@@ -566,7 +576,7 @@ async function loadUnfinishedWorkflowRun(loc: RunLocation): Promise<LoadedRun | 
     handoff: false,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
-    ...costOf(steps),
+    ...costOf(steps, await e2eSpend(loc.abs, null)),
     combinedFrom: runCombinedFrom(steps),
     unfinished: true,
     e2e: null,
@@ -597,7 +607,7 @@ async function loadWorkflowRun(loc: RunLocation): Promise<LoadedRun | null> {
     handoff: wf.handoff === true,
     sample: loc.sample,
     synthetic: isSynthetic(steps),
-    ...costOf(steps),
+    ...costOf(steps, await e2eSpend(loc.abs, wf)),
     combinedFrom: runCombinedFrom(steps),
     e2e: wf.e2e_control ?? null,
     steps,

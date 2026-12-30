@@ -24,7 +24,8 @@ import { judgeDiscrimination } from "../canon/discrimination.js";
 import type { RunManifest } from "../canon/manifest.js";
 import { directionality, ratesFor } from "../canon/rates.js";
 import type { EvaluationRow, TrialRow } from "../canon/rows.js";
-import { buildWorkflowRecord, workflowGaps, type WorkflowStepInput } from "../canon/workflow.js";
+import { buildWorkflowRecord, validationAfterJudging, workflowGaps, type WorkflowRecord, type WorkflowStepInput } from "../canon/workflow.js";
+import { deliveryJudgeCost } from "../e2e-spend.js";
 import { evaluationCoverage, writeCanonBundle, type CanonSummary } from "../canon/write.js";
 import { PAIRWISE_EVALUATOR_ID } from "../judge.js";
 import { ABSOLUTE_EVALUATOR_ID } from "../score.js";
@@ -151,6 +152,8 @@ export function combineStep(
 /**
  * workflow.json, its GAPS.md and report from the step dirs on disk: after a
  * run is combined, or a step is judged again, the workflow view follows.
+ * `recorded` is the record being rewritten: its end-to-end arms ran and were
+ * paid for, whatever a judge says of a step since. A combined run has none.
  */
 export async function writeWorkflowFromSteps(
   root: string,
@@ -158,6 +161,7 @@ export async function writeWorkflowFromSteps(
   runId: string,
   runName: string,
   html: boolean,
+  recorded: WorkflowRecord | null = null,
 ): Promise<void> {
   const steps: WorkflowStepInput[] = [];
   for (const suite of suites) {
@@ -183,9 +187,10 @@ export async function writeWorkflowFromSteps(
     runId,
     runName,
     steps,
-    control: null,
-    proposed: null,
-    validation: null,
+    control: recorded?.e2e_control ?? null,
+    proposed: recorded?.e2e_proposed ?? null,
+    validation: recorded ? validationAfterJudging(recorded, steps) : null,
+    e2eJudgingUsd: recorded?.e2e_control ? await deliveryJudgeCost(root) : 0,
   });
   await fs.writeFile(path.join(root, "workflow.json"), JSON.stringify(record, null, 2), "utf-8");
   await fs.writeFile(path.join(root, "GAPS.md"), workflowGaps(steps, record.e2e_validation), "utf-8");

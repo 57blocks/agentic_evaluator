@@ -15,6 +15,7 @@ import path from "node:path";
 import { CHAIN_BREAKS_NOTE, chainBreakLine, chainBreakRows, chainBreaks, type ChainBreakRow } from "./canon/chain-breaks.js";
 import type { CostLedger } from "./canon/cost.js";
 import type { E2eCase } from "./canon/e2e.js";
+import { deliveryJudgeCost } from "./e2e-spend.js";
 import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, type WorkflowStepRecord } from "./canon/workflow.js";
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
@@ -249,7 +250,7 @@ function renderLedger(record: WorkflowRecord, reusedUsd: number): string {
     <div class="table-wrap"><table class="ledger">
       <tbody>
         ${row("Generation", l.generation)}${row("Judging", l.judging)}${row("Scoring", l.scoring)}${row("Checks", l.checks)}${row("Retries", l.retries)}
-        ${row("All steps", l.steps_total)}${row("End-to-end arms", l.e2e_total)}${row("Total system cost", l.total, "total")}
+        ${row("All steps", l.steps_total)}${row("End-to-end arms", l.e2e_total)}${l.e2e_judging ? row("Judge on the arms' deliveries", l.e2e_judging) : ""}${row("Total system cost", l.total, "total")}
       </tbody>
     </table></div>
     <p class="note">The end-to-end arms are listed separately: they are extra generations, not a double count of the step evidence.${reusedUsd > 0 ? ` Of the total, ${newSpendNote(l.total, reusedUsd)}.` : ""}</p>
@@ -347,6 +348,14 @@ async function withBreaks(root: string, arm: WorkflowArm | null): Promise<Workfl
   }
 }
 
+/** A ledger from before the judge on the deliveries was counted in it, with that cost added. */
+async function withDeliveryJudging(root: string, record: WorkflowRecord): Promise<Partial<WorkflowRecord>> {
+  const l = record.ledger;
+  if (!l || l.e2e_judging !== undefined || !record.e2e_control) return {};
+  const judging = await deliveryJudgeCost(root);
+  return { ledger: { ...l, e2e_judging: judging, total: l.total + judging } };
+}
+
 /**
  * Read `workflow.json`, filling in what a run written before the workflow
  * ledger existed does not carry. Missing cost is read back from each step's
@@ -356,7 +365,7 @@ async function withBreaks(root: string, arm: WorkflowArm | null): Promise<Workfl
 export async function loadWorkflowRecord(root: string): Promise<WorkflowRecord> {
   const written = JSON.parse(await fs.readFile(path.join(root, "workflow.json"), "utf-8")) as WorkflowRecord;
   const [control, proposed] = await Promise.all([withBreaks(root, written.e2e_control ?? null), withBreaks(root, written.e2e_proposed ?? null)]);
-  const raw: WorkflowRecord = { ...written, e2e_control: control, e2e_proposed: proposed };
+  const raw: WorkflowRecord = { ...written, ...(await withDeliveryJudging(root, written)), e2e_control: control, e2e_proposed: proposed };
   if (raw.ledger && raw.steps.every((s) => s.ledger)) return raw;
 
   const steps: WorkflowStepRecord[] = [];
@@ -370,7 +379,7 @@ export async function loadWorkflowRecord(root: string): Promise<WorkflowRecord> 
   }
   const arms = [raw.e2e_control, raw.e2e_proposed].filter((a): a is WorkflowArm => a != null);
   const priced = steps.filter((s) => s.ledger);
-  return { ...raw, steps, ledger: raw.ledger ?? workflowLedger(priced, arms) };
+  return { ...raw, steps, ledger: raw.ledger ?? workflowLedger(priced, arms, raw.e2e_control ? await deliveryJudgeCost(root) : 0) };
 }
 
 /** Root GAPS.md, or — for a run written before it existed — rebuilt from the steps'. */
