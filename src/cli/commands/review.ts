@@ -26,7 +26,7 @@ export const REVIEW_HELP = `agenteval review <run> [options]
 
   Review a finished run blind, in the dashboard: two candidates' answers to
   one input side by side, names hidden, a verdict per pair. The task needs an
-  evaluators.human block (rubric_file, show, dimensions).
+  evaluators.human block (instructions, rubric_file, show, dimensions).
 
   <run>               a run id, or a path to a run directory
   --reviewer NAME     who is reviewing (default: git config user.name)

@@ -116,6 +116,9 @@ evaluators:
   human:
     # agenteval review <run>: compare two candidates' plans blind. The gates
     # above already decide right from wrong; this is which right plan is better.
+    instructions: >-
+      Two plans that split the same product into tasks for engineers to build.
+      Which plan would you rather hand to your team?
     rubric_file: rubrics/breakdown.md
     show: [".ab/tasks.json", "UI_CONTRACT.md"]
     dimensions: [granularity, ordering, clarity, domains]

@@ -399,6 +399,8 @@ export const SPEC_SCHEMA = {
           required: ["rubric_file"],
           properties: {
             rubric_file: { type: "string", minLength: 1 },
+            /** What the reviewer is asked to do, in plain words; the first thing the review page shows. */
+            instructions: { type: "string", minLength: 1 },
             method: { type: "string", enum: ["pairwise"] },
             show: { type: "array", items: { type: "string", minLength: 1 } },
             dimensions: { type: "array", items: { type: "string", minLength: 1 } },

@@ -26,6 +26,7 @@ import { directionality } from "../canon/rates.js";
 import { resolveEligibility, stepEligibility } from "../canon/select.js";
 import { inputsToClearGate, minDetectableGap, wilson } from "../canon/stats.js";
 import { matchesShow } from "../canon/review.js";
+import { dimensionGuides } from "../canon/review-guide.js";
 import { describeTraceRules, hasTraceRules } from "../canon/trace-rules.js";
 import { fixturePath, isDir } from "./fixture.js";
 import { e2eChain, e2eRootInputs } from "./plan.js";
@@ -259,8 +260,18 @@ async function reviewFindings(suite: Suite): Promise<Finding[]> {
   const human = suite.human;
   if (!human) return [];
   const out: Finding[] = [];
-  if (!existsSync(path.resolve(suite.taskRoot, human.rubricFile))) {
+  const rubricPath = path.resolve(suite.taskRoot, human.rubricFile);
+  if (!existsSync(rubricPath)) {
     out.push({ severity: "blocking", code: "review.rubric-missing", message: `human review rubric ${human.rubricFile} not found in ${suite.taskRoot}` });
+  } else {
+    const guides = dimensionGuides(await fs.readFile(rubricPath, "utf-8"), human.dimensions);
+    const bare = human.dimensions.filter((d) => guides[d] === undefined);
+    if (bare.length > 0) {
+      out.push({ severity: "warning", code: "review.dimension-unexplained", message: `${human.rubricFile} does not explain ${bare.join(", ")}: a reviewer would see the bare name. Add a "1. **${bare[0]}** — …" item or a "## ${bare[0]}" section` });
+    }
+  }
+  if (!human.instructions) {
+    out.push({ severity: "warning", code: "review.instructions-missing", message: "evaluators.human has no instructions: the review page cannot say what this task is about. Add one or two plain sentences" });
   }
   if (human.show.length > 0) {
     const files = (await referenceFilesOf(suite)).map((f) => f.rel);
