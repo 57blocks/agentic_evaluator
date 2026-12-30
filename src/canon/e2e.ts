@@ -10,20 +10,22 @@
  * Pure. Never calls a model; re-running on the same arms is idempotent.
  */
 
+import { decideOnFloors, unobservedSpend, type UnobservedSpend } from "./e2e-cost.js";
 import { SCORE_EPSILON, type InputSigns, type PairedScores } from "./e2e-score.js";
 import { directionality, percentile, rate, type Rate } from "./rates.js";
 import type { CutShort, LostCases, RateBounds } from "./e2e-lost.js";
 import { INFRA_COMPLETION_STATES } from "./states.js";
 import { fmtP, signTestP, SIGNIFICANCE } from "./stats.js";
-import type { EvaluationResult, EvaluationState, OperatingMode, TaskOutcome } from "./types.js";
+import type { CostSource, EvaluationResult, EvaluationState, OperatingMode, TaskOutcome } from "./types.js";
 
 /**
  * v2: in highest-assurance, arms level on reliability are compared on the last check's score.
  * v3: a case the provider or a stopped run cut short is no longer the arm's failure (e2e-lost.ts).
+ * v4: spend nobody observed is a gap, no longer $0 (e2e-cost.ts).
  */
-export const VALIDATE_RULE_VERSION = "e2e-validate-v3" as const;
+export const VALIDATE_RULE_VERSION = "e2e-validate-v4" as const;
 /** What a recorded verdict may carry: records keep the rule they were decided by. */
-export type ValidateRuleVersion = "e2e-validate-v1" | "e2e-validate-v2" | typeof VALIDATE_RULE_VERSION;
+export type ValidateRuleVersion = "e2e-validate-v1" | "e2e-validate-v2" | "e2e-validate-v3" | typeof VALIDATE_RULE_VERSION;
 
 /**
  * §8 step 3 also asks for every single-configuration workflow and the current
@@ -85,6 +87,8 @@ export interface E2eStepResult {
   task_outcome: TaskOutcome;
   outcome_reasons: string[];
   cost_usd: number;
+  /** "none": what it spent was not observed, or only in part. Absent on a step never started, and on older records. */
+  cost_source?: CostSource;
   ms: number;
   input_sha: string;
   output_sha: string;
@@ -118,9 +122,14 @@ export interface ArmRates {
   /** Successes over every case but the lost ones (`isLost`), as a step's reliability leaves out provider errors. */
   reliability: Rate;
   required_check_pass_rate: Rate;
+  /** What was observed: a lower bound when `cost_unobserved` is set. */
   total_cost_usd: number;
-  /** Whole-workflow cost divided by successful workflows; null when none succeeded. */
+  /** Whole-workflow cost divided by successful workflows; null when none succeeded, or when some of the spend was not observed. */
   cost_per_success: number | null;
+  /** The step runs whose spend was not observed; absent when there are none. */
+  cost_unobserved?: UnobservedSpend;
+  /** With `cost_unobserved`: cost per success is at least this. */
+  cost_per_success_floor?: number;
   p50_ms: number | null;
   p95_ms: number | null;
 }
@@ -135,6 +144,8 @@ export function armRates(cases: readonly E2eCase[]): ArmRates {
     checks.filter((c) => c.state === state).length;
 
   const totalCost = cases.reduce((sum, c) => sum + c.steps.reduce((s, x) => s + x.cost_usd, 0), 0);
+  const perSuccess = success > 0 ? totalCost / success : null;
+  const unobserved = unobservedSpend(cases);
   const settled = cases.filter((c) => !isLost(c));
   const durations = settled
     .map((c) => c.steps.reduce((s, x) => s + x.ms, 0))
@@ -149,7 +160,9 @@ export function armRates(cases: readonly E2eCase[]): ArmRates {
     reliability: rate(success, settled.length),
     required_check_pass_rate: rate(counted("pass"), counted("pass") + counted("fail")),
     total_cost_usd: totalCost,
-    cost_per_success: success > 0 ? totalCost / success : null,
+    cost_per_success: unobserved ? null : perSuccess,
+    ...(unobserved ? { cost_unobserved: unobserved } : {}),
+    ...(unobserved && perSuccess !== null ? { cost_per_success_floor: perSuccess } : {}),
     p50_ms: percentile(durations, 0.5),
     p95_ms: percentile(durations, 0.95),
   };
@@ -261,6 +274,8 @@ export interface ValidationDeltas {
   metric: "cost_per_success" | "p50_ms" | "reliability" | "check_score";
   proposed: number | null;
   control: number | null;
+  /** On cost, for an arm whose spend was not all observed: its figure is null, and at least this. */
+  floors?: { proposed?: number; control?: number };
   /** Positive means the combination is better on this metric. */
   improvement: number | null;
   mmd: number | null;
@@ -284,6 +299,8 @@ export interface E2eValidation {
   not_compared: readonly string[];
   /** Cases without a result in each arm; absent when there are none, and on records from before v3. */
   lost?: { proposed: LostCases | null; control: LostCases };
+  /** Step runs in each arm whose spend was not observed; absent when there are none, and on records from before v4. */
+  cost_unobserved?: { proposed: UnobservedSpend | null; control: UnobservedSpend | null };
   /** Each step's pick when the arms ran; set once a later judging (`agenteval judge`) moved one. */
   picks_when_run?: Readonly<Record<string, string | null>>;
   reasons: string[];
@@ -488,8 +505,9 @@ function decide(input: DecideValidationInput): E2eValidation {
   const controlFails = controlGate.failures;
 
   const metric = metricFor(mode);
-  const p = readMetric(cut?.settled.proposed ?? input.proposed.rates, metric);
-  const c = readMetric(cut?.settled.control ?? input.control.rates, metric);
+  const compared = { proposed: cut?.settled.proposed ?? input.proposed.rates, control: cut?.settled.control ?? input.control.rates };
+  const p = readMetric(compared.proposed, metric);
+  const c = readMetric(compared.control, metric);
   const improvement =
     p === null || c === null ? null : metric === "reliability" ? p - c : c - p;
   const paired = input.pairs ?? null;
@@ -523,6 +541,16 @@ function decide(input: DecideValidationInput): E2eValidation {
     return { ...base, verdict: "adopt-combination", firmness, deltas, reasons };
   }
 
+  const onFloors = metric === "cost_per_success" ? decideOnFloors(compared.proposed, compared.control, input.mmd) : null;
+  if (onFloors) {
+    const { reason, ...concluded } = onFloors;
+    const adopted = concluded.verdict === "adopt-combination";
+    const floors = {
+      ...(compared.proposed.cost_per_success_floor !== undefined ? { proposed: compared.proposed.cost_per_success_floor } : {}),
+      ...(compared.control.cost_per_success_floor !== undefined ? { control: compared.control.cost_per_success_floor } : {}),
+    };
+    return { ...base, ...concluded, firmness: concluded.verdict === "not-validated" ? "needs-review" : firmness, deltas: { ...deltas, floors }, reasons: [reason, ...(adopted ? worseScore : [])] };
+  }
   if (improvement === null) {
     reasons.push(`${metric} is undefined for the proposed combination or the control`);
     return { ...base, verdict: "not-validated", firmness: "needs-review", deltas, reasons };

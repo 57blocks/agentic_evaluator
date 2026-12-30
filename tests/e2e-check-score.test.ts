@@ -55,7 +55,7 @@ function decide(proposed: E2eCase[], control: E2eCase[], over: Partial<Parameter
 test("arms level on reliability: the higher check score adopts the combination (45/46 against 6/37)", () => {
   const v = decide(cases([45 / 46]), cases([6 / 37]));
 
-  assert.equal(v.rule_version, "e2e-validate-v3");
+  assert.equal(v.rule_version, "e2e-validate-v4");
   assert.equal(v.verdict, "adopt-combination");
   assert.equal(v.firmness, "directional", "one input settles nothing");
   assert.equal(v.deltas?.metric, "check_score");

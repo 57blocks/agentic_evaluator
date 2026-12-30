@@ -20,7 +20,7 @@ import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, ty
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
 import { workflowNoVerdictLine, workflowVerdictLine, workflowVerdictTone } from "./report-model.js";
-import { e2eScoreLine, fmtDuration, fmtPct, newSpendNote, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED, TIED_LEADERS } from "./report-format.js";
+import { e2eScoreLine, fmtDuration, fmtFigure, fmtPct, fmtSpend, newSpendNote, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED, TIED_LEADERS } from "./report-format.js";
 import { qualitySeparates, type CandidateMeta, type WorkflowStep } from "./workflow-report-model.js";
 import { FIRMNESS_LABEL, modeLabel } from "./report-copy.js";
 import { aboutOfWorkflow, stepDescriptionsOf, type RunAbout } from "./canon/about.js";
@@ -72,14 +72,14 @@ function renderChain(record: WorkflowRecord): string {
 
 function armRow(arm: WorkflowArm | null, label: string): string {
   if (arm === null) return `<tr><td>${escapeHtml(label)}</td><td colspan="5" class="note">not run</td></tr>`;
-  return `<tr><td class="cand">${escapeHtml(label)}</td><td class="num">${arm.cases ?? "—"}</td><td class="num">${arm.success}</td><td class="num">${arm.failure}</td><td class="num">${arm.undetermined}</td><td class="num">${usd(arm.cost_usd)}</td></tr>`;
+  return `<tr><td class="cand">${escapeHtml(label)}</td><td class="num">${arm.cases ?? "—"}</td><td class="num">${arm.success}</td><td class="num">${arm.failure}</td><td class="num">${arm.undetermined}</td><td class="num">${fmtSpend(arm.cost_usd, !arm.cost_unobserved)}</td></tr>`;
 }
 
 function renderArms(record: WorkflowRecord): string {
   if (!record.e2e_control && !record.e2e_proposed) return "";
   const deltas = record.e2e_validation?.deltas ?? null;
   const delta = deltas
-    ? `<p class="note">Decision metric <code>${escapeHtml(deltas.metric)}</code>: proposed ${num(deltas.proposed, 4)} vs control ${num(deltas.control, 4)}, improvement ${num(deltas.improvement, 4)}, minimum meaningful difference ${deltas.mmd === null ? "not declared" : deltas.mmd}. Paired: ${deltas.paired ? `${deltas.paired.compared} cases (both arms succeeded ${deltas.paired.both_success}, only proposed ${deltas.paired.proposed_only}, only control ${deltas.paired.control_only}, neither ${deltas.paired.neither})` : "none"}. ${escapeHtml(e2eScoreLine(deltas.scores))}</p>`
+    ? `<p class="note">Decision metric <code>${escapeHtml(deltas.metric)}</code>: proposed ${fmtFigure(deltas.proposed, deltas.floors?.proposed)} vs control ${fmtFigure(deltas.control, deltas.floors?.control)}, improvement ${num(deltas.improvement, 4)}, minimum meaningful difference ${deltas.mmd === null ? "not declared" : deltas.mmd}. Paired: ${deltas.paired ? `${deltas.paired.compared} cases (both arms succeeded ${deltas.paired.both_success}, only proposed ${deltas.paired.proposed_only}, only control ${deltas.paired.control_only}, neither ${deltas.paired.neither})` : "none"}. ${escapeHtml(e2eScoreLine(deltas.scores))}</p>`
     : `<p class="note">No metric comparison: the verdict does not depend on a difference.</p>`;
   return `<section class="card">
     <h2>End-to-end arms</h2>

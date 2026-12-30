@@ -14,6 +14,10 @@ export const newSpendNote = (totalUsd: number, reusedUsd = 0): string =>
   reusedUsd > 0 ? `${fmtUsd(newSpend(totalUsd, reusedUsd))} new, ${fmtUsd(reusedUsd)} reused from earlier runs` : "";
 /** A cost cell: "unobserved" when the spend was never reported, never "$0". */
 export const fmtCost = (v: number | null | undefined, observed: boolean): string => (observed ? fmtUsd(v) : "unobserved");
+/** A sum of spend: "≥$0.0700" when only part of it was seen, "unobserved" when none was. */
+export const fmtSpend = (v: number, observed: boolean): string => (observed ? fmtUsd(v) : v > 0 ? `≥${fmtUsd(v)}` : "unobserved");
+/** One arm's figure for the metric that decided: "≥0.0200" when all that is known is a lower bound. */
+export const fmtFigure = (v: number | null, floor?: number): string => (v !== null ? v.toFixed(4) : floor ? `≥${floor.toFixed(4)}` : "—");
 export const fmtPct = (v: number | null | undefined): string => (v == null ? "—" : `${v.toFixed(0)}%`);
 export const fmtScore = (v: number | null | undefined): string => (v == null ? "—" : v.toFixed(1));
 export const fmtSec = (ms: number | null | undefined): string => (ms == null ? "—" : `${(ms / 1000).toFixed(1)} s`);
