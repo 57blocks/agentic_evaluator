@@ -5,9 +5,13 @@
  * function on the offline page and in the dashboard.
  */
 
+import { newSpend } from "./canon/cost.js";
 import type { PairedScores } from "./canon/e2e-score.js";
 
 export const fmtUsd = (v: number | null | undefined): string => (v == null ? "—" : `$${v.toFixed(4)}`);
+/** Beside a cost that includes reused results: what this run paid itself. Empty when it reused nothing that cost anything. */
+export const newSpendNote = (totalUsd: number, reusedUsd = 0): string =>
+  reusedUsd > 0 ? `${fmtUsd(newSpend(totalUsd, reusedUsd))} new, ${fmtUsd(reusedUsd)} reused from earlier runs` : "";
 /** A cost cell: "unobserved" when the spend was never reported, never "$0". */
 export const fmtCost = (v: number | null | undefined, observed: boolean): string => (observed ? fmtUsd(v) : "unobserved");
 export const fmtPct = (v: number | null | undefined): string => (v == null ? "—" : `${v.toFixed(0)}%`);

@@ -17,7 +17,7 @@ import { workflowGaps, workflowLedger, type WorkflowArm, type WorkflowRecord, ty
 import { escapeHtml } from "./html.js";
 import { PAGE_STYLE } from "./report-style.js";
 import { workflowNoVerdictLine, workflowVerdictLine, workflowVerdictTone } from "./report-model.js";
-import { e2eScoreLine, fmtDuration, fmtPct, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED, TIED_LEADERS } from "./report-format.js";
+import { e2eScoreLine, fmtDuration, fmtPct, newSpendNote, NO_PICK, plural, SCORECARD_PICK, stepsHeadline, STEPS_NOT_VALIDATED, TIED_LEADERS } from "./report-format.js";
 import { qualitySeparates, type CandidateMeta, type WorkflowStep } from "./workflow-report-model.js";
 import { FIRMNESS_LABEL, modeLabel } from "./report-copy.js";
 import { aboutOfWorkflow, stepDescriptionsOf, type RunAbout } from "./canon/about.js";
@@ -213,7 +213,7 @@ function renderStepTable(record: WorkflowRecord): string {
   </section>`;
 }
 
-function renderLedger(record: WorkflowRecord): string {
+function renderLedger(record: WorkflowRecord, reusedUsd: number): string {
   const l = record.ledger;
   const row = (label: string, v: number, cls = ""): string =>
     `<tr class="${cls}"><td>${escapeHtml(label)}</td><td class="num">${usd(v)}</td></tr>`;
@@ -225,7 +225,7 @@ function renderLedger(record: WorkflowRecord): string {
         ${row("All steps", l.steps_total)}${row("End-to-end arms", l.e2e_total)}${row("Total system cost", l.total, "total")}
       </tbody>
     </table></div>
-    <p class="note">The end-to-end arms are listed separately: they are extra generations, not a double count of the step evidence.</p>
+    <p class="note">The end-to-end arms are listed separately: they are extra generations, not a double count of the step evidence.${reusedUsd > 0 ? ` Of the total, ${newSpendNote(l.total, reusedUsd)}.` : ""}</p>
   </section>`;
 }
 
@@ -263,7 +263,7 @@ export function renderWorkflowReport(
   gaps: string,
   about: RunAbout | null = null,
   stepAbouts: Array<{ id: string; description: string }> = [],
-  matrix: { steps: readonly WorkflowStep[]; candidates: readonly CandidateMeta[] } | null = null,
+  matrix: { steps: readonly WorkflowStep[]; candidates: readonly CandidateMeta[]; reusedUsd?: number } | null = null,
 ): string {
   const steps = record.steps.length;
   return `<!doctype html>
@@ -277,7 +277,7 @@ export function renderWorkflowReport(
     <dl class="kv">
       <div><dt>Run</dt><dd>${escapeHtml(record.run_id)}</dd></div>
       <div><dt>Steps</dt><dd>${steps}${record.handoff ? " · chained handoff" : " · independent"}</dd></div>
-      <div><dt>Total system cost</dt><dd>${usd(record.ledger.total)}</dd></div>
+      <div><dt>Total system cost</dt><dd>${usd(record.ledger.total)}${matrix?.reusedUsd ? ` (${newSpendNote(record.ledger.total, matrix.reusedUsd)})` : ""}</dd></div>
       <div><dt>End-to-end</dt><dd>${record.e2e_validation ? escapeHtml(`${record.e2e_validation.verdict} · ${record.e2e_validation.firmness}`) : "not run"}</dd></div>
     </dl>
   </header>
@@ -288,7 +288,7 @@ export function renderWorkflowReport(
   ${renderChain(record)}
   ${renderArms(record)}
   ${renderStepTable(record)}
-  ${renderLedger(record)}
+  ${renderLedger(record, matrix?.reusedUsd ?? 0)}
   ${renderGaps(gaps)}
   <footer><span>${escapeHtml(record.run_id)}/</span><span>workflow.json · e2e-validation.json</span><span>each step's evidence is in its own directory</span></footer>
 </div></body></html>

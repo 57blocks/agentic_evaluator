@@ -15,7 +15,7 @@
 import { listTasks } from "../demo/catalog.js";
 import type { RunView, TaskView } from "../demo/catalog.js";
 import type { Workspace } from "../core/workspace.js";
-import { spendOf } from "../demo/spend.js";
+import { carriedOf, spendOf } from "../demo/spend.js";
 
 export interface StepStanding {
   step: string;
@@ -29,6 +29,8 @@ export interface StepStanding {
   eligible: string[];
   gated: Array<{ candidate: string; reason: string }>;
   ledgerTotal: number | null;
+  /** Of `ledgerTotal`, what earlier runs had paid. Absent when nothing. */
+  reusedUsd?: number;
   /** Every candidate was a scripted stand-in: a smoke run, not evidence. */
   synthetic: boolean;
 }
@@ -43,7 +45,8 @@ export interface Unobserved {
 export interface Overview {
   workspace: string;
   tasks: { total: number; run: number };
-  spend: { totalUsd: number | null; runs: number };
+  /** `carriedUsd`: of the total, what runs that are not listed had paid (demo/spend.ts). */
+  spend: { totalUsd: number | null; carriedUsd: number; runs: number };
   /** Newest run per step id, newest first. */
   steps: StepStanding[];
   unobserved: Unobserved;
@@ -64,6 +67,7 @@ function standingsOf(task: TaskView | null, run: RunView): StepStanding[] {
     eligible: [...step.eligible],
     gated: step.gated.map((g) => ({ ...g })),
     ledgerTotal: step.ledgerTotal,
+    ...(step.reusedUsd ? { reusedUsd: step.reusedUsd } : {}),
     synthetic: run.synthetic,
   }));
 }
@@ -96,7 +100,7 @@ export async function buildOverview(ws: Workspace): Promise<Overview> {
   return {
     workspace: ws.root,
     tasks: { total: tasks.length, run: tasks.filter((t) => t.runs.length > 0).length },
-    spend: { totalUsd: spent, runs: everyRun.length },
+    spend: { totalUsd: spent, carriedUsd: carriedOf(everyRun), runs: everyRun.length },
     steps,
     unobserved: {
       tasksNeverRun: tasks.filter((t) => t.runs.length === 0).map((t) => t.name),

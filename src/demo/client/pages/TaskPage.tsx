@@ -12,8 +12,9 @@ import { Tag } from "@/components/tag";
 import type { RunView, TaskView } from "../../catalog.js";
 import { navigate } from "@/app/routes";
 import { stepPick } from "@/lib/copy";
-import { primaryReportDir, runStamp, spendLabel } from "@/lib/format";
+import { primaryReportDir, runMoney, runStamp, spendLabel } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { NewMoney } from "@/components/new-money";
 import { FileBrowser } from "@/features/task-files/FileBrowser";
 import { RunButton, RunPanel } from "@/features/run-control/RunControl";
 import { isSnapshot } from "@/lib/snapshot";
@@ -107,7 +108,12 @@ function RunRow({ run, parts = 0, open = false, onToggle, partOf }: {
             <span>{run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}</span>
             <span className="font-sans text-[11px]">combined · no new spend</span>
           </span>
-        ) : run.totalUsd == null ? "—" : `$${run.totalUsd.toFixed(4)}`}
+        ) : (
+          <>
+            {runMoney(run.totalUsd) || "—"}
+            <NewMoney usd={run.totalUsd} reusedUsd={run.reusedUsd} />
+          </>
+        )}
       </TableCell>
       <TableCell className="whitespace-nowrap text-[13px]"><ModeCell run={run} /></TableCell>
       <TableCell>

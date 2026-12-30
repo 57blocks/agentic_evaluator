@@ -1475,6 +1475,14 @@ when any of those changed or the judge failed. A reused row names its run in
 to match on, so their pairs are judged once more. To get a second opinion
 instead, `agenteval judge <task> <run>` always asks the pairs again.
 
+A run's ledger keeps what its evidence cost to make, reused results included,
+so cost per success means the same in both runs. What was *spent* counts them
+once: `budget_usd` never charges a run for what it reuses, and `agenteval ls`
+and the dashboard's totals count it in the run that paid, or, when that run is
+not listed (deleted, or cut off), in the run that carries its results. The
+terminal and the report show both amounts, as in
+`$0.2117 new, $0.1517 reused from earlier runs`.
+
 ### How much to trust a result
 
 Every verdict carries a confidence:

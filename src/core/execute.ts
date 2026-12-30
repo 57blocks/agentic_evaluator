@@ -27,7 +27,7 @@ import { CODEGEN_PREAMBLE } from "../producers/code-gen.js";
 import { sha256, short } from "../canon/hash.js";
 import { openTrace, traceIntegrity } from "../canon/trace.js";
 import { buildManifest, type RunPrompts } from "../canon/manifest.js";
-import { buildLedger, type CostLedger } from "../canon/cost.js";
+import { buildLedger, reusedCost, type CostLedger } from "../canon/cost.js";
 import { BudgetGuard } from "../canon/budget.js";
 import { DEFAULT_MAX_CONSECUTIVE_EVALUATOR_ERRORS, DEFAULT_MAX_CONSECUTIVE_PROVIDER_ERRORS, DEFAULT_MAX_CONSECUTIVE_TIMEOUTS, haltStreak, ProviderErrorHalt } from "../canon/halt.js";
 import { DEFAULT_MAX_PAUSE_MS, transportGate } from "../transport-gate.js";
@@ -111,6 +111,8 @@ export interface StepResult {
   recommendation: Recommendation;
   trials: number;
   ledgerTotal: number;
+  /** Of `ledgerTotal`, what earlier runs had paid. */
+  reusedUsd: number;
   ledger: CostLedger;
 }
 
@@ -251,6 +253,7 @@ async function executeSuite(params: {
   const trials = toTrialRows(adaptInput);
   const evaluations = toEvaluationRows(adaptInput);
   const ledger = buildLedger(trials, evaluations, PAIRWISE_EVALUATOR_ID, ABSOLUTE_EVALUATOR_ID);
+  const reusedUsd = reusedCost(trials, evaluations);
   const traceRows = await trace.close();
   // An append that failed leaves the file short, not the step lost: the
   // billed work is already in; the gap is written down beside the run.
@@ -300,6 +303,7 @@ async function executeSuite(params: {
     evaluations: evaluations.length,
     traceEvents: traceRows,
     ledgerTotal: ledger.total,
+    ...(reusedUsd > 0 ? { reusedUsd } : {}),
     ledgerSource: ledger.source,
     chosen: recommendation.chosen,
     closest: recommendation.closest?.candidate ?? null,
@@ -319,6 +323,7 @@ async function executeSuite(params: {
     recommendation,
     trials: trials.length,
     ledgerTotal: ledger.total,
+    reusedUsd,
     ledger,
   };
 }
@@ -420,6 +425,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
     const halt = haltFor(suites[0]);
     const steps: WorkflowStepInput[] = [];
     let last: StepResult | null = null;
+    let reusedByStep = 0;
     for (const suite of suites) {
       if (opts.signal?.aborted && last !== null) break;
       const layout = stepLayout(root, runId, suite.step, nested);
@@ -437,6 +443,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
         halt,
       });
       last = done;
+      reusedByStep += done.reusedUsd;
       if (nested) {
         steps.push({
           id: suite.step,
@@ -483,6 +490,7 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
         dir: displayPath(root),
         steps: steps.map((s) => ({ id: s.id, chosen: s.chosen })),
         totalUsd: record.ledger.total,
+        ...(reusedByStep > 0 ? { reusedUsd: reusedByStep } : {}),
         html,
         ...(e2eChain(suites) ? { chained: true } : {}),
         ...(e2e?.judge ? { e2eJudge: { wins: e2e.judge.wins, notJudged: e2e.judge.not_judged.length } } : {}),
