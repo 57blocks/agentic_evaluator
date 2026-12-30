@@ -71,6 +71,8 @@ export interface AgentTrace {
    * Still the agent's own figure, recorded as "estimated".
    */
   usage?: { prompt: number; completion: number; cached: number; costUsd: number } | null;
+  /** Set when the agent did work `usage` does not cover (stopped before its last total): a lower bound. */
+  usage_partial?: true;
 }
 
 /** What the trial row carries: counts, not the turn list (that is in traces/). */

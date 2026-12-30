@@ -156,12 +156,14 @@ async function traceOf(cli: AgentCliConfig, workDir: string, killed: boolean): P
 /**
  * A trace that totals the run's tokens and cost (claude's stream) is the
  * usage report, unless the spec declared one: `reports_usage` stays the
- * explicit word, and a declared file wins over the trace's totals.
+ * explicit word, and a declared file wins over the trace's totals. Totals
+ * that miss some of the work are kept, but as a spend not observed: a lower
+ * bound must not make the candidate the cheaper one.
  */
 function usageFromTrace(cli: AgentCliConfig, reported: ReportedUsage & { cachedTokens?: number }, trace: AgentTrace | undefined): ReportedUsage & { cachedTokens?: number } {
   if (cli.reports_usage !== undefined || !trace?.usage) return reported;
   const u = trace.usage;
-  return { promptTokens: u.prompt + u.cached, completionTokens: u.completion, cachedTokens: u.cached, costUsd: u.costUsd, costSource: "estimated" };
+  return { promptTokens: u.prompt + u.cached, completionTokens: u.completion, cachedTokens: u.cached, costUsd: u.costUsd, costSource: trace.usage_partial ? "none" : "estimated" };
 }
 
 /** Past this a file is not read back: a deliverable is source and docs, not logs or dumps. */

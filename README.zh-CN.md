@@ -610,7 +610,9 @@ agent 工具自己给出的成本数字按它自家厂商的价格计算（claud
 
 直接运行 `claude -p` 的命令声明 `trace: claude-code`，并把 `--output-format stream-json --verbose` 的输出 tee 到 `.eval-trace.jsonl`（`tasks/agb-flow/agents/agb-step.mjs` 就是这么做的）。这个流还包含重试、权限拒绝、上下文压缩以及每次工具调用的判定，其结尾的汇总可以充当用量报告，所以不需要 `reports_usage`；它的成本是 claude 自己的估算，记为 `estimated`。部署标签也来自这个流：订阅登录是 `cli/anthropic-subscription`，API key 是 `cli/anthropic`。
 
-被服务商拒绝或中断的 agent（用量上限、服务中断）并不是没做好任务：这次试验记为 `provider_error`，和模型候选一样。它不评分，不算到候选头上，`--reuse` 会重新运行它；命令随后卡住直到超时的，也一样。Claude 的流自己会说明这一点；但 API 因请求格式错误或过大而拒绝的（400、413、422）仍算 agent 自己的失败，因为请求可能就是它这样构造的。超过 2 MB 的 trace 不会被读取，其中的拒绝也就看不到。ATIF v1 没有字段说明运行如何结束，所以由包装脚本写在文档根部的 `extra` 里：`ended`（`finished`、`max_turns`、`max_budget`、`error` 或 `provider_error`），若是最后一种，再用 `provider_error` 写上服务商的原话。
+一个流里可以有多条结尾汇总：会话被后台子 agent 再次唤醒时，每次都会打印一条；一个命令也可以运行多个会话。每个会话取最后一条汇总，各会话再相加。如果 agent 在最后一条汇总之后还在工作（被停止，或崩溃了），已知的部分会作为下限保留，成本来源记为 `none`。超过 64 MB 的 trace 不会被读取。
+
+被服务商拒绝或中断的 agent（用量上限、服务中断）并不是没做好任务：这次试验记为 `provider_error`，和模型候选一样。它不评分，不算到候选头上，`--reuse` 会重新运行它；命令随后卡住直到超时的，也一样。Claude 的流自己会说明这一点；但 API 因请求格式错误或过大而拒绝的（400、413、422）仍算 agent 自己的失败，因为请求可能就是它这样构造的。ATIF v1 没有字段说明运行如何结束，所以由包装脚本写在文档根部的 `extra` 里：`ended`（`finished`、`max_turns`、`max_budget`、`error` 或 `provider_error`），若是最后一种，再用 `provider_error` 写上服务商的原话。
 
 `prompt_tokens` 是既没有从缓存读取、也没有写入缓存的输入。步骤的 `max_cost_per_trial_usd` 会以 `{{max_cost_usd}}` 和 `EVAL_MAX_COST_USD` 的形式传给命令，模型价格以 `EVAL_MODEL_PRICE`（JSON，每百万 token）传入，这样包装脚本可以把上限换算成它所用工具的单位；agenteval 无法在 agent 运行中途叫停它，所以由命令自己执行这个上限。`env` 中的 `${NAME}` 在命令启动时从环境变量（或 `.env.local`）读取，所以 spec 和运行记录里都不会保存密钥；如果某个变量没有设置，`check-task` 会将其标为阻断项。
 
@@ -1045,8 +1047,8 @@ evaluators:
 - **pairing**——两两对比评审要比较哪些对（`judge.pairing`）。默认比较每一对；见
   [少比较一些对](#comparing-fewer-pairs)。
 - **成本来源**：`provider-reported` 是 OpenRouter 实际计费的金额。
-  `estimated` 是按 token 估价，或由命令通过 `reports_usage` 自行上报。`none` 表示未观测到：
-  一个什么都不上报的命令候选。它的每次成功的成本是未定义，永远不是 $0。
+  `estimated` 是按 token 估价，或由命令通过 `reports_usage` 或它的 trace 自行上报。`none` 表示未观测到：
+  命令候选什么都没上报，或它的 trace 只覆盖了部分工作。它的每次成功的成本是未定义，永远不是 $0。
 
 | 文件 | 内容 |
 |---|---|
