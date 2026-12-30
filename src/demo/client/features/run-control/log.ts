@@ -42,6 +42,8 @@ export function eventLine(event: RunEvent): string {
       return `⚠ Network still down after ${Math.round(event.pausedMs / 1000)}s; calls now fail as provider errors`;
     case "run.halted":
       return `⚠ Halted ${event.step} after ${event.consecutive} ${event.reason === "timeouts" ? "consecutive timeouts" : event.reason === "evaluator_errors" ? "consecutive check errors" : "consecutive provider errors"}; ${event.skipped.generation} generation(s) never started — this run is incomplete`;
+    case "trials.unanswered":
+      return `⚠ ${event.step}: no answer from the provider for ${event.candidates.map((c) => `${c.candidate} on ${c.unanswered} of ${event.inputs} input(s)`).join(", ")} — this run is incomplete`;
     case "integrity.gaps":
       return `⚠ The trace has ${event.gaps} long gap(s); this run's durations are unreliable`;
     case "step.done":
@@ -49,7 +51,7 @@ export function eventLine(event: RunEvent): string {
     case "e2e.arm.start":
       return `▶ ${event.armId}`;
     case "e2e.arm.done":
-      return `✔ ${event.armId}: ${event.success} success / ${event.failure} failure / ${event.undetermined} undetermined`;
+      return `✔ ${event.armId}: ${event.success} success / ${event.failure} failure / ${event.undetermined} undetermined${event.lost ? ` (${event.lost} cut short by the provider or the run stopping)` : ""}`;
     case "e2e.validated":
       return `✔ End-to-end validation: ${event.verdict} (${event.firmness}) — ${event.reason}`;
     case "run.done":

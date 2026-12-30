@@ -149,7 +149,8 @@ async function traceOf(cli: AgentCliConfig, workDir: string, killed: boolean): P
   const read = await readTraceFile(workDir, cli.trace);
   if (read === null) return {};
   if ("error" in read) return { traceError: read.error };
-  return { trace: killed ? { ...read.trace, ended: "killed" } : read.trace };
+  // A provider's refusal is said before the command hangs, so it outlives the kill.
+  return { trace: killed && read.trace.ended !== "provider_error" ? { ...read.trace, ended: "killed" } : read.trace };
 }
 
 /**
@@ -330,7 +331,12 @@ export const agentCliAdapter: CandidateAdapter = {
         // its trace are evidence of where it got to, read after the kill.
         if (!(err instanceof AdapterError) || err.kind !== "timeout") throw err;
         const [reported, traced] = await Promise.all([usageOf(cli, request, context.workDir), traceOf(cli, context.workDir, true)]);
-        throw new AdapterError(err.message, { kind: err.kind, ms: err.ms, log: err.log, partial: { ...usageFromTrace(cli, reported, traced.trace), ...traced } });
+        const partial = { ...usageFromTrace(cli, reported, traced.trace), ...traced };
+        // Refused, and then hung until the limit: the time ran out on an agent that had no answer coming.
+        if (traced.trace?.ended === "provider_error") {
+          throw new AdapterError(`the agent's provider refused or failed it (${traced.trace.provider_error ?? "no message"}), and the command then ran into its time limit`, { kind: "provider", ms: err.ms, log: err.log, partial });
+        }
+        throw new AdapterError(err.message, { kind: err.kind, ms: err.ms, log: err.log, partial });
       }
       const [{ files: artifacts, skipped }, reported, traced] = await Promise.all([
         collectFiles(context.workDir),

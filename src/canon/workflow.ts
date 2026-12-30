@@ -14,6 +14,7 @@
 import type { CostLedger } from "./cost.js";
 import { chainBreaks, type ChainBreak } from "./chain-breaks.js";
 import type { E2eCase, E2eValidation, StepAssignment } from "./e2e.js";
+import { lostSummary } from "./e2e-lost.js";
 import type { CostSource, EvaluationState } from "./types.js";
 import { mergeCostSource } from "./usage.js";
 
@@ -254,6 +255,10 @@ export function workflowGaps(
     );
   } else {
     lines.push(`- verdict \`${validation.verdict}\` is ${validation.firmness}; rule ${validation.rule_version ?? "unrecorded"}.`);
+    const lost = validation.lost ? lostSummary(validation.lost) : null;
+    if (lost !== null) {
+      lines.push(`- **end-to-end cases without a result**: ${lost}. They count against neither arm; what they leave open is in the verdict's reasons. \`run --reuse\` keeps the steps' results and runs both arms again.`);
+    }
     for (const n of validation.not_compared ?? []) lines.push(`- not compared: ${n}`);
   }
   return lines.join("\n") + "\n";

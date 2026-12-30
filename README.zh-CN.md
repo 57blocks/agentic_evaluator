@@ -374,7 +374,7 @@ agenteval code-review build ~/src/app --mined mined --clean mined --task tasks/a
 
 `pairwise off` 和 `absolute off` 表示不会调用评审。`plan` 统计调用次数；`models` 给出每 token 价格，`budget_usd` 是上限。
 
-退出码：`0` 完成 · `1` 失败 · `2` 用法错误 · `3` 已结束但不完整（被预算中止，或机器休眠导致耗时不可靠）。
+退出码：`0` 完成 · `1` 失败 · `2` 用法错误 · `3` 已结束但不完整（被预算或连续错误中止；服务商让某个候选在某个输入上一次应答都没有，或打断了端到端的链；或机器休眠导致耗时不可靠）。
 
 <a id="writing-a-task"></a>
 
@@ -609,6 +609,8 @@ agent 工具自己给出的成本数字按它自家厂商的价格计算（claud
 命令还可以留下它的 **trace**（轨迹）：agent 在输入和输出之间是怎么工作的。在 `cli:` 下声明 `trace: atif`，并让命令留下 `.eval-trace.json`，即一份 ATIF 文档（Harbor 的 Agent Trajectory Interchange Format，Harbor 会为每次试验写出 `agent/trajectory.json`；`tasks/harbor-spike` 会复制它）。agenteval 会从中读出轮次、工具调用和每轮 token：`scores.jsonl` 每行上的计数（`agent`）、`traces/` 下的轮次列表，以及报告中的 “Agent activity” 表。格式本身没有的字段（ATIF 不记录重试）为 null，绝不是 0；无法读取的 trace 会在该行上注明（`agent_error`）；因超时被停止的命令，其 trace 仍会被读取，并标记为 `killed`。声明 `trace` 不会改变试验的身份，所以 `--reuse` 仍然能复用之前的运行。不声明的话，`GAPS.md` 会说明没有观测到 agent 的活动。
 
 直接运行 `claude -p` 的命令声明 `trace: claude-code`，并把 `--output-format stream-json --verbose` 的输出 tee 到 `.eval-trace.jsonl`（`tasks/agb-flow/agents/agb-step.mjs` 就是这么做的）。这个流还包含重试、权限拒绝、上下文压缩以及每次工具调用的判定，其结尾的汇总可以充当用量报告，所以不需要 `reports_usage`；它的成本是 claude 自己的估算，记为 `estimated`。部署标签也来自这个流：订阅登录是 `cli/anthropic-subscription`，API key 是 `cli/anthropic`。
+
+被服务商拒绝或中断的 agent（用量上限、服务中断）并不是没做好任务：这次试验记为 `provider_error`，和模型候选一样。它不评分，不算到候选头上，`--reuse` 会重新运行它；命令随后卡住直到超时的，也一样。Claude 的流自己会说明这一点；但 API 因请求格式错误或过大而拒绝的（400、413、422）仍算 agent 自己的失败，因为请求可能就是它这样构造的。超过 2 MB 的 trace 不会被读取，其中的拒绝也就看不到。ATIF v1 没有字段说明运行如何结束，所以由包装脚本写在文档根部的 `extra` 里：`ended`（`finished`、`max_turns`、`max_budget`、`error` 或 `provider_error`），若是最后一种，再用 `provider_error` 写上服务商的原话。
 
 `prompt_tokens` 是既没有从缓存读取、也没有写入缓存的输入。步骤的 `max_cost_per_trial_usd` 会以 `{{max_cost_usd}}` 和 `EVAL_MAX_COST_USD` 的形式传给命令，模型价格以 `EVAL_MODEL_PRICE`（JSON，每百万 token）传入，这样包装脚本可以把上限换算成它所用工具的单位；agenteval 无法在 agent 运行中途叫停它，所以由命令自己执行这个上限。`env` 中的 `${NAME}` 在命令启动时从环境变量（或 `.env.local`）读取，所以 spec 和运行记录里都不会保存密钥；如果某个变量没有设置，`check-task` 会将其标为阻断项。
 
@@ -877,6 +879,11 @@ workflow:
 按分数比较，要求两路的每个用例都有分数；两项都打平则保留对照。在其他模式中，分数不参与决定，
 但如果采用的组合分数更低，报告会写明。
 
+被服务商（用量上限、服务中断）或运行中止（预算、连续错误、取消）打断的链，不算这一路的失败：
+它不计入可靠性，两路只在双方都跑完的用例上比较。如果缺的用例决定了某一路能不能过门槛，
+判定就是 `not-validated`；否则判定照常给出，但永远不会是 firm。两种情况下，运行都会写明缺了多少用例、
+为什么缺，并以 `3` 退出。`run --reuse` 会保留各步骤的结果，把两路重新跑一遍。
+
 报告里的 **Where the chains stopped** 一节告诉你该看哪个步骤：每一路有多少用例通过了所有步骤，
 其余的按停下的步骤和校验给出的原因归组。校验输出的 `"reason"` 要简短，写清错在哪一类，
 而不是写这个用例的细节，这样归组才有用。它说的是串联停在哪里，不一定是原因所在：
@@ -1030,7 +1037,7 @@ evaluators:
 
 - **success / failure / undetermined**（成功 / 失败 / 未确定，指一个试验）——成功表示每个必过校验都通过；
   没有校验时为未确定。候选非零退出、超时或什么都没返回，就是没能*完成*
-  （`malformed`、`timeout`、`refusal`、`provider_error`），这也算失败。
+  （`malformed`、`timeout`、`refusal`），这也算失败。因服务商出错而没完成的（`provider_error`）是未确定，不算失败。
 - **evaluator error**（评测器错误）——校验或评审本身出了故障；永远不算到候选头上。
 - **对照候选**——`control_candidate`：基线。在单个步骤中它用于打破平局；在串联工作流中它是单模型那一路。
 - **两两对比，两种顺序**——评审先把 A 与 B 比较，再把 B 与 A 比较。如果两次在某个维度上不一致，

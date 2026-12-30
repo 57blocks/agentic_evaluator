@@ -62,6 +62,15 @@ test("a failed or skipped trial is counted and kept as a permanent line", () => 
   assert.ok(p.log.some((l) => l.text.includes("budget limit reached")));
 });
 
+test("what the provider left unanswered stays on screen, so an exit code of 3 is explained", () => {
+  const p = [
+    { type: "trials.unanswered", step: "draft", inputs: 3, candidates: [{ candidate: "a", unanswered: 2 }] },
+    { type: "e2e.arm.done", armId: "e2e-proposed", success: 5, failure: 0, undetermined: 1, lost: 1 },
+  ].reduce((s, e) => reduceProgress(s, e as RunEvent), initialProgress());
+  assert.match(p.log[0]!.text, /draft: no answer from the provider for a on 2 of 3 input\(s\)/);
+  assert.match(p.log[1]!.text, /1 cut short by the provider/);
+});
+
 test("a successful trial is progress, not a permanent line", () => {
   // Arrange
   const before = fold([{ type: "step.planned", plan: PLAN }]);

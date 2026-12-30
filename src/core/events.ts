@@ -117,6 +117,8 @@ export type RunEvent =
    * further was started; what was skipped is counted by kind.
    */
   | { type: "run.halted"; step: string; /** Absent in events from before timeouts could halt a run. */ reason?: HaltReason; consecutive: number; skipped: { generation: number; judging: number; scoring: number } }
+  /** Candidates with inputs on which none of their trials got an answer: the comparison misses those inputs. */
+  | { type: "trials.unanswered"; step: string; inputs: number; candidates: ReadonlyArray<{ candidate: string; unanswered: number }> }
   /** Wall-clock gaps that make every duration in this run unreliable. */
   | { type: "integrity.gaps"; gaps: number; thresholdMs: number }
   /**
@@ -164,6 +166,8 @@ export type RunEvent =
       success: number;
       failure: number;
       undetermined: number;
+      /** Of `undetermined`, the cases cut short by the provider or by the run stopping. */
+      lost?: number;
     }
   | { type: "e2e.validated"; verdict: string; firmness: string; reason: string }
   | {

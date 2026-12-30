@@ -54,6 +54,36 @@ interface Event {
   usage?: Record<string, unknown>;
   modelUsage?: Record<string, Record<string, unknown>>;
   permission_denials?: unknown[];
+  is_error?: boolean;
+  terminal_reason?: string;
+  api_error_status?: number;
+  result?: string;
+}
+
+const PROVIDER_ERROR_CHARS = 300;
+
+/**
+ * The API rejecting the request itself (malformed, too large): the agent may
+ * have built it that way, so it stays the agent's own failure.
+ */
+const REQUEST_REJECTED: ReadonlySet<number> = new Set([400, 413, 422]);
+
+/** Whether the run ended on an API error. Its subtype still says "success", so it cannot be asked. */
+function endedOnApiError(result: Event): boolean {
+  return result.terminal_reason === "api_error" || (result.is_error === true && num(result.api_error_status) !== null);
+}
+
+/**
+ * What the provider said, when the run ended because it refused or failed the
+ * agent (a usage limit, an outage); null otherwise. Claude prints the
+ * provider's message where the answer would be ("You've hit your 5-hour limit").
+ */
+function providerErrorOf(result: Event | undefined): string | null {
+  if (!result || !endedOnApiError(result)) return null;
+  const status = num(result.api_error_status);
+  if (status !== null && REQUEST_REJECTED.has(status)) return null;
+  const said = typeof result.result === "string" ? result.result.trim().slice(0, PROVIDER_ERROR_CHARS) : "";
+  return [status !== null ? `HTTP ${status}` : "", said].filter((s) => s !== "").join(": ") || "the provider failed the request";
 }
 
 const END_OF: Record<string, AgentEnd> = {
@@ -94,6 +124,22 @@ function providerOf(init: Event | undefined, modelUsage: Record<string, Record<s
   if (named === undefined) return null;
   const vendor = named === "firstParty" ? "anthropic" : named;
   return init?.apiKeySource === "none" ? `${vendor}-subscription` : vendor;
+}
+
+/**
+ * The result that says how the run ended: the last one, since a command can
+ * run several sessions into one stream. None when the agent went on working
+ * after it, so the stream stops in the middle of a session.
+ */
+function lastWord(events: readonly Event[]): Event | undefined {
+  const at = events.map((e) => e.type).lastIndexOf("result");
+  return at === -1 || events.slice(at + 1).some((e) => e.type === "assistant") ? undefined : events[at];
+}
+
+function endOf(last: Event | undefined, providerError: string | null): AgentEnd | null {
+  if (providerError !== null) return "provider_error";
+  if (!last?.subtype) return null;
+  return endedOnApiError(last) ? "error" : (END_OF[last.subtype] ?? "error");
 }
 
 export function parseClaudeCodeStream(text: string): AgentTrace {
@@ -143,6 +189,8 @@ export function parseClaudeCodeStream(text: string): AgentTrace {
     }
   }
 
+  const last = lastWord(events);
+  const providerError = providerErrorOf(last);
   const totals = result?.modelUsage ? Object.values(result.modelUsage) : [];
   const sum = (key: string): number => totals.reduce((n, m) => n + (num(m[key]) ?? 0), 0);
   const usage =
@@ -166,7 +214,8 @@ export function parseClaudeCodeStream(text: string): AgentTrace {
     turn_tokens: turnTokens.length > 0 ? turnTokens : null,
     models,
     cost_usd: usage?.costUsd ?? null,
-    ended: result?.subtype ? (END_OF[result.subtype] ?? "error") : null,
+    ended: endOf(last, providerError),
+    ...(providerError !== null ? { provider_error: providerError } : {}),
     provider: providerOf(init, result?.modelUsage),
     usage,
   };

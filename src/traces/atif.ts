@@ -14,12 +14,14 @@
  *   steps[].observation     { results: [{ source_call_id?, content }] }
  *   steps[].metrics         { prompt_tokens, completion_tokens, cached_tokens, cost_usd }
  *   final_metrics           { total_cost_usd, … }
+ *   extra                   { ended, provider_error }, when the writer adds them
  *
  * ATIF has no notion of a retry, a permission denial or a context compaction,
- * and an observation carries content, not a verdict, so those stay null.
+ * and an observation carries content, not a verdict, so those stay null. Nor
+ * does v1 say how the run ended; `extra` is where it lets a writer add that.
  */
 
-import { TraceError, type AgentTrace, type ToolCallRecord, type TurnTokens } from "../canon/agent-trace.js";
+import { TraceError, type AgentEnd, type AgentTrace, type ToolCallRecord, type TurnTokens } from "../canon/agent-trace.js";
 
 const SCHEMA = /^ATIF-v1\.\d+$/;
 
@@ -55,6 +57,23 @@ const msBetween = (a: string | undefined, b: string | undefined): number | null 
   const d = Date.parse(b) - Date.parse(a);
   return Number.isFinite(d) && d >= 0 ? d : null;
 };
+
+/** The endings a writer can declare; "killed" is the harness's to say. */
+const DECLARED_ENDS: readonly AgentEnd[] = ["finished", "max_turns", "max_budget", "error", "provider_error"];
+const PROVIDER_ERROR_CHARS = 300;
+
+/**
+ * How the run ended, from the root `extra`; null when it does not say or says
+ * something else. A command that wraps an agent uses it to tell apart what its
+ * exit code cannot: the agent failing, and the provider failing the agent.
+ */
+function declaredEnd(extra: unknown): Pick<AgentTrace, "ended" | "provider_error"> {
+  if (!isRecord(extra)) return { ended: null };
+  const ended = DECLARED_ENDS.find((e) => e === extra.ended) ?? null;
+  if (ended !== "provider_error") return { ended };
+  const said = typeof extra.provider_error === "string" ? extra.provider_error.trim().slice(0, PROVIDER_ERROR_CHARS) : "";
+  return { ended, provider_error: said || "the provider failed the request" };
+}
 
 export function parseAtif(raw: unknown): AgentTrace {
   const steps = stepsOf(raw);
@@ -105,6 +124,6 @@ export function parseAtif(raw: unknown): AgentTrace {
     turn_tokens: sawMetrics ? turnTokens : null,
     models,
     cost_usd: finalCost ?? (sawCost ? stepCost : null),
-    ended: null,
+    ...declaredEnd(top.extra),
   };
 }

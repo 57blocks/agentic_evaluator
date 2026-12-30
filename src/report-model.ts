@@ -20,6 +20,7 @@ import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import type { CanonSummary } from "./canon/write.js";
 import { CHECK_SCORE_BREAKER, pickedOnCost, type Recommendation } from "./canon/select.js";
 import type { E2eValidation } from "./canon/e2e.js";
+import { lostSummary } from "./canon/e2e-lost.js";
 import { lineDiff, type DiffLine } from "./report-diff.js";
 import { fillTemplate } from "./prompt-template.js";
 import { judgeStandings } from "./canon/judge-standings.js";
@@ -869,7 +870,10 @@ export function workflowVerdictLine(v: E2eValidation): string {
       ? `The proposed combination ${how} and can be adopted.`
       : `The proposed combination ${how}, but on too little evidence to settle it: treat adopting it as directional.`;
   }
-  if (v.verdict !== "keep-control") return "This run is not enough to conclude on the combination.";
+  if (v.verdict !== "keep-control") {
+    const lost = v.lost ? lostSummary(v.lost) : null;
+    return `${lost === null ? "" : `The end-to-end comparison was cut short: ${lost}. `}This run is not enough to conclude on the combination.`;
+  }
   switch (v.cause) {
     case "same-as-control":
       return "Every step's pick is the control candidate, so there was no second chain to compare and the control stands.";

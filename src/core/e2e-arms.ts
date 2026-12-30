@@ -22,6 +22,7 @@ import {
   type ValidationArm,
   type ValidationThresholds,
 } from "../canon/e2e.js";
+import { cutShort, lostIn, settledInBoth } from "../canon/e2e-lost.js";
 import { pairScores } from "../canon/e2e-score.js";
 import {
   constantAssignment,
@@ -29,21 +30,20 @@ import {
   type E2eArmGenerate,
   type E2eArmReport,
   type E2eControlReport,
+  type E2eGeneration,
 } from "../e2e-control.js";
 import { TSC_CHECK_ID } from "../check.js";
 import { openTrace } from "../canon/trace.js";
 import { checkDetail } from "../canon/adapt.js";
-import { classifyCompletion } from "../canon/states.js";
-import { defOf, errorRecord, generateOne, noteEvidenceIncomplete, readInput, safeName } from "./generate.js";
+import { completionOf, defOf, errorRecord, generateOne, noteEvidenceIncomplete, readInput, safeName } from "./generate.js";
 import { loadPromptTemplate } from "./execute.js";
 import { fixturePath } from "./fixture.js";
-import { finishForCompletion } from "./exit-policy.js";
 import { caseKey, judgeDeliveries, type Deliveries, type E2eJudgement } from "./e2e-judge.js";
 import { e2eArmChain, e2eChain, e2eRootInputs } from "./plan.js";
 import type { RunEventSink } from "./events.js";
 import { resolveEligibility } from "../canon/select.js";
 import type { BudgetGuard } from "../canon/budget.js";
-import { haltSkipReason, type ProviderErrorHalt } from "../canon/halt.js";
+import { haltCause, haltSkipReason, type ProviderErrorHalt } from "../canon/halt.js";
 import type { EligibilityThresholds } from "../canon/types.js";
 import type { Suite } from "../types.js";
 
@@ -101,6 +101,8 @@ async function openArmRunner(params: {
     promptByStep.set(step.step, (await loadPromptTemplate(step, step.producer ?? "prompt")).promptTpl);
   }
 
+  const notStarted = (why: string): E2eGeneration => ({ completion_state: "cancelled", completion_reason: why, text: "", artifacts: [], cost_usd: 0, ms: 0, checks: [] });
+
   const generate: E2eArmGenerate = async function (step, candidate, inputSlug, inputText, trial, seed) {
     const def = defOf(step, candidate);
     const checkWorkDir = path.join(outDir, "checks", `${safeName(step.step)}__${inputSlug}__t${trial}`);
@@ -109,12 +111,12 @@ async function openArmRunner(params: {
     // stop, by hand.
     if (signal?.aborted || (budget && !budget.allows("generation"))) {
       emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: "skipped" });
-      return { completion_state: "cancelled", text: "", artifacts: [], cost_usd: 0, ms: 0, checks: [] };
+      return notStarted(signal?.aborted ? "the run was cancelled" : "the spending limit was reached");
     }
     // So does the provider-error halt: a dead network ends the arms too.
     if (halt && !halt.allows("generation")) {
       emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: "skipped", skipReason: haltSkipReason(halt.trippedBy) });
-      return { completion_state: "cancelled", text: "", artifacts: [], cost_usd: 0, ms: 0, checks: [] };
+      return notStarted(`the run halted on ${haltCause(halt.trippedBy)}`);
     }
     try {
       const g = await generateOne({
@@ -132,22 +134,20 @@ async function openArmRunner(params: {
         // A handed-over step starts from the previous step's files, never its own fixture.
         ...(seed ? { seedFiles: seed } : { fixtureDir: fixturePath(step, inputSlug) }),
       });
-      const verdict = classifyCompletion({
-        finishReason: finishForCompletion(def, g.finishReason, step),
-        refusal: g.refusal,
-        parsedUnits: g.parsedUnits,
-        noUnitsReason: g.noUnitsReason,
-      });
+      const verdict = completionOf(def, g, step);
+      // Refused by its provider, the agent left nothing of its own to grade.
       const checks =
-        g.checkState === undefined
+        g.checkState === undefined || verdict.state === "provider_error"
           ? []
           : [{ evaluator: step.check?.id ?? TSC_CHECK_ID, version: g.checkVersion ?? "unknown", state: g.checkState, ...checkDetail(g) }];
       budget?.add(g.costUsd + (g.retryCostUsd ?? 0));
       halt?.record(verdict.state, { candidate });
-      halt?.recordCheck(g.checkState);
-      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: verdict.state, ms: g.ms, costUsd: g.costUsd });
+      halt?.recordCheck(checks[0]?.state);
+      const why = verdict.state === "success" ? {} : verdict.state === "provider_error" ? { error: verdict.reason } : { reason: verdict.reason };
+      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: verdict.state, ...why, ms: g.ms, costUsd: g.costUsd });
       return {
         completion_state: verdict.state,
+        ...(verdict.state === "success" ? {} : { completion_reason: verdict.reason }),
         text: g.text,
         artifacts: g.artifacts,
         cost_usd: g.costUsd,
@@ -156,10 +156,13 @@ async function openArmRunner(params: {
       };
     } catch (err) {
       const rec = errorRecord({ inputSlug, inputText, candidate, def, trial, hash: "" }, err);
+      // A trial that failed was still billed: it counts toward the limit, as in a step.
+      budget?.add(rec.costUsd + (rec.retryCostUsd ?? 0));
       halt?.record(rec.completionState ?? "answered", { candidate });
       emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: rec.completionState ?? "error", error: rec.error });
       return {
         completion_state: rec.completionState ?? "malformed",
+        ...(rec.error ? { completion_reason: rec.error } : {}),
         text: "",
         artifacts: [],
         cost_usd: rec.costUsd,
@@ -189,6 +192,12 @@ function validationArm(
     cases: report.cases.length,
     rates: report.rates,
   };
+}
+
+/** The verdict, with the cases neither arm is to blame for counted beside it. */
+function withLost(validation: E2eValidation, control: E2eArmReport, proposed: E2eArmReport | null): E2eValidation {
+  const lost = { proposed: proposed ? lostIn(proposed.cases) : null, control: lostIn(control.cases) };
+  return lost.control.lost + (lost.proposed?.lost ?? 0) === 0 ? validation : { ...validation, lost };
 }
 
 /**
@@ -271,6 +280,7 @@ export async function maybeRunE2eValidation(params: {
     success: control.totals.success,
     failure: control.totals.failure,
     undetermined: control.totals.undetermined,
+    lost: lostIn(control.cases).lost,
   });
 
   const chainIds = chain.map((s) => s.step);
@@ -310,15 +320,19 @@ export async function maybeRunE2eValidation(params: {
       success: proposed.totals.success,
       failure: proposed.totals.failure,
       undetermined: proposed.totals.undetermined,
+      lost: lostIn(proposed.cases).lost,
     });
+    const settled = settledInBoth(proposed.cases, control.cases);
     validation = decideValidation({
       ...shared,
       mode: mode.mode,
       proposed: validationArm(proposed, "proposed"),
-      pairs: pairCases(proposed.cases, control.cases),
-      scores: pairScores(proposed.cases, control.cases, lastStep),
+      cut: cutShort(proposed.cases, control.cases, chainIds),
+      pairs: pairCases(settled.proposed, settled.control),
+      scores: pairScores(settled.proposed, settled.control, lastStep),
     });
   }
+  validation = withLost(validation, control, proposed);
 
   const judgeConfig = chain[0].e2eJudge;
   const judge =

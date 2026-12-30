@@ -24,6 +24,10 @@ export interface CompletionSignal {
   parsedUnits?: number;
   /** What zero units means for this producer, when "no parseable units" would not say it. */
   noUnitsReason?: string;
+  /** How an agent's own trace says its run ended, when it left one (canon/agent-trace.ts). */
+  agentEnded?: string | null;
+  /** What the provider said, with `agentEnded: "provider_error"`. */
+  agentProviderError?: string;
 }
 
 export interface CompletionVerdict {
@@ -76,6 +80,14 @@ export function classifyCompletion(signal: CompletionSignal): CompletionVerdict 
     // doing (e.g. flooding stdout past the harness's buffer), so it stays a
     // candidate failure rather than an excuse.
     return { state: "malformed", truncated: false, reason: "unclassified error" };
+  }
+
+  // The agent's provider refused or failed it (a usage limit, an outage): the
+  // agent never got to answer, so its exit code and whatever files it left
+  // say nothing about the candidate. Read from the harness's own result line
+  // in the trace, which the model under test does not write.
+  if (signal.agentEnded === "provider_error") {
+    return { state: "provider_error", truncated: false, reason: `the agent's provider refused or failed it${signal.agentProviderError ? ` (${signal.agentProviderError})` : ""}` };
   }
 
   // A command that exits non-zero says it did not finish — a crash after
