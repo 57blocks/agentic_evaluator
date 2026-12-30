@@ -4,9 +4,11 @@
  * `.eval-usage.json`: the wrapper copies or tees into it, and agenteval
  * never mistakes it for the candidate's output.
  *
- * The file is the candidate's: it is read only as a regular file under the
+ * The file is the candidate's: it is read only as a regular file under a
  * size cap (src/adapters/work-file.ts), and what could not be read is
- * reported by kind, never by quoting it.
+ * reported by kind, never by quoting it. The cap is its own: a trace holds
+ * every tool result, so half an hour of work leaves 10 MB, where a
+ * deliverable or a usage file stays far below theirs.
  */
 
 import { TraceError, type AgentTrace, type TraceFormat } from "../canon/agent-trace.js";
@@ -15,6 +17,9 @@ import { parseAtif } from "./atif.js";
 import { parseClaudeCodeStream } from "./claude-code.js";
 
 export const TRACE_FILES: Readonly<Record<TraceFormat, string>> = { atif: ".eval-trace.json", "claude-code": ".eval-trace.jsonl" };
+
+/** Past this a trace is not read. */
+export const MAX_TRACE_BYTES = 64 * 1024 * 1024;
 
 export type TraceRead = { trace: AgentTrace } | { error: string } | null;
 
@@ -33,7 +38,7 @@ function parse(format: TraceFormat, text: string): AgentTrace {
  * never got that far, and GAPS says so.
  */
 export async function readTraceFile(workDir: string, format: TraceFormat): Promise<TraceRead> {
-  const read = await readWorkFile(workDir, TRACE_FILES[format]);
+  const read = await readWorkFile(workDir, TRACE_FILES[format], MAX_TRACE_BYTES);
   if (read === null) return null;
   if ("refused" in read) return { error: `${read.refused}; not read as ${format}` };
   try {

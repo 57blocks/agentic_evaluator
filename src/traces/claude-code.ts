@@ -20,6 +20,11 @@
  *   - per-message `output_tokens` is a placeholder, so output is read from
  *     the result only, and the per-turn figure stays null;
  *   - `total_cost_usd` is the client's estimate, recorded as "estimated";
+ *   - a stream can hold several `result` lines: a session its background
+ *     subagents wake again prints one per stretch, and a command can run
+ *     several sessions. `total_cost_usd` and `modelUsage` are a session's
+ *     running totals, so each session's last counts and the sessions add up
+ *     (`closingTotals`); `usage` and `permission_denials` are one stretch's;
  *   - a stream with no `result` line ended before claude did: `ended` null,
  *     which the adapter marks killed when it stopped the command.
  */
@@ -38,6 +43,7 @@ interface Event {
   type?: string;
   subtype?: string;
   timestamp?: string;
+  session_id?: string;
   parent_tool_use_id?: string | null;
   message?: {
     id?: string;
@@ -53,7 +59,7 @@ interface Event {
   total_cost_usd?: number;
   usage?: Record<string, unknown>;
   modelUsage?: Record<string, Record<string, unknown>>;
-  permission_denials?: unknown[];
+  permission_denials?: { tool_use_id?: string }[];
   is_error?: boolean;
   terminal_reason?: string;
   api_error_status?: number;
@@ -118,9 +124,60 @@ function parseLines(text: string): Event[] {
   return events;
 }
 
+type ModelTotals = Record<string, unknown>;
+
+const modelTotalsOf = (result: Event): ModelTotals[] => Object.values(result.modelUsage ?? {});
+const costOf = (result: Event): number => num(result.total_cost_usd) ?? modelTotalsOf(result).reduce((n, m) => n + (num(m.costUSD) ?? 0), 0);
+
+/** Claude prints an API error as an assistant message of this model: no call behind it, nothing spent. */
+const SYNTHETIC_MODEL = "<synthetic>";
+
+/**
+ * The results whose totals add up to the whole stream: each session's last
+ * one. A result without totals is passed over, since a crash prints zeroed
+ * ones after the real ones. A total that falls started over (a resumed
+ * session whose earlier totals were not restored), so the one before it
+ * counts too. `partial` when a session went on working after its last total.
+ */
+function closingTotals(events: readonly Event[]): { closing: Event[]; partial: boolean } {
+  const started: Event[] = [];
+  const latest = new Map<string, Event>();
+  const uncounted = new Set<string>();
+  for (const e of events) {
+    const session = e.session_id ?? "";
+    if (e.type === "assistant" && e.message?.model !== SYNTHETIC_MODEL) uncounted.add(session);
+    if (e.type !== "result" || modelTotalsOf(e).length === 0) continue;
+    const before = latest.get(session);
+    if (before && costOf(e) < costOf(before)) started.push(before);
+    latest.set(session, e);
+    uncounted.delete(session);
+  }
+  return { closing: [...started, ...latest.values()], partial: uncounted.size > 0 };
+}
+
+function usageOf(closing: readonly Event[]): AgentTrace["usage"] {
+  if (closing.length === 0) return null;
+  const totals = closing.flatMap(modelTotalsOf);
+  const sum = (key: string): number => totals.reduce((n, m) => n + (num(m[key]) ?? 0), 0);
+  return {
+    prompt: sum("inputTokens") + sum("cacheCreationInputTokens"),
+    completion: sum("outputTokens"),
+    cached: sum("cacheReadInputTokens"),
+    costUsd: closing.reduce((n, r) => n + costOf(r), 0),
+  };
+}
+
+/** Calls the permission rules refused, each once; null when no result came to list them. */
+function denialsIn(events: readonly Event[]): number | null {
+  const results = events.filter((e) => e.type === "result");
+  if (results.length === 0) return null;
+  const listed = results.flatMap((r) => (Array.isArray(r.permission_denials) ? r.permission_denials : []));
+  return new Set(listed.map((d) => d?.tool_use_id ?? d)).size;
+}
+
 /** Vendor as the stream names it: `firstParty` is Anthropic; a subscription login has no API key source. */
-function providerOf(init: Event | undefined, modelUsage: Record<string, Record<string, unknown>> | undefined): string | null {
-  const named = modelUsage ? Object.values(modelUsage).map((m) => m.provider).find((p): p is string => typeof p === "string") : undefined;
+function providerOf(init: Event | undefined, closing: readonly Event[]): string | null {
+  const named = closing.flatMap(modelTotalsOf).map((m) => m.provider).find((p): p is string => typeof p === "string");
   if (named === undefined) return null;
   const vendor = named === "firstParty" ? "anthropic" : named;
   return init?.apiKeySource === "none" ? `${vendor}-subscription` : vendor;
@@ -145,7 +202,6 @@ function endOf(last: Event | undefined, providerError: string | null): AgentEnd 
 export function parseClaudeCodeStream(text: string): AgentTrace {
   const events = parseLines(text);
   const init = events.find((e) => e.type === "system" && e.subtype === "init");
-  const result = events.find((e) => e.type === "result");
 
   const seen = new Set<string>();
   const turnTokens: TurnTokens[] = [];
@@ -191,17 +247,8 @@ export function parseClaudeCodeStream(text: string): AgentTrace {
 
   const last = lastWord(events);
   const providerError = providerErrorOf(last);
-  const totals = result?.modelUsage ? Object.values(result.modelUsage) : [];
-  const sum = (key: string): number => totals.reduce((n, m) => n + (num(m[key]) ?? 0), 0);
-  const usage =
-    result?.modelUsage && totals.length > 0
-      ? {
-          prompt: sum("inputTokens") + sum("cacheCreationInputTokens"),
-          completion: sum("outputTokens"),
-          cached: sum("cacheReadInputTokens"),
-          costUsd: num(result.total_cost_usd) ?? sum("costUSD"),
-        }
-      : null;
+  const { closing, partial } = closingTotals(events);
+  const usage = usageOf(closing);
   if (init?.model && models.length === 0) models.push(init.model);
 
   return {
@@ -209,14 +256,15 @@ export function parseClaudeCodeStream(text: string): AgentTrace {
     turns: turnTokens.length,
     tool_calls: toolCalls,
     retries,
-    denials: result ? (Array.isArray(result.permission_denials) ? result.permission_denials.length : 0) : null,
+    denials: denialsIn(events),
     compactions,
     turn_tokens: turnTokens.length > 0 ? turnTokens : null,
     models,
     cost_usd: usage?.costUsd ?? null,
     ended: endOf(last, providerError),
     ...(providerError !== null ? { provider_error: providerError } : {}),
-    provider: providerOf(init, result?.modelUsage),
+    provider: providerOf(init, closing),
     usage,
+    ...(usage && partial ? { usage_partial: true as const } : {}),
   };
 }
