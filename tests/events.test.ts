@@ -37,7 +37,7 @@ test("planning a spec counts the calls it would make, and makes none", async () 
   assert.equal(plan.e2e, null, "smoke-local declares no handoff");
 });
 
-test("a preview emits a plan per step and stops without executing", async () => {
+test("a preview emits a plan per step and what it is likely to cost, and stops without executing", async () => {
   // Arrange
   const seen: RunEvent[] = [];
 
@@ -48,7 +48,7 @@ test("a preview emits a plan per step and stops without executing", async () => 
   assert.equal(report, null);
   assert.deepEqual(
     seen.map((e) => e.type),
-    ["step.planned", "preview.only"],
+    ["step.planned", "cost.estimated", "preview.only"],
   );
 });
 

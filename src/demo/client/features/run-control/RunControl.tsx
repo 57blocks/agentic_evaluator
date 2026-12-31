@@ -31,7 +31,7 @@ export function hasRunPanel(run: Run): boolean {
 }
 
 export function RunPanel({ run }: { run: Run }) {
-  const { phase, ack, handle, events, error, start, cancel, dismiss } = run;
+  const { phase, ack, expected, handle, events, error, start, cancel, dismiss } = run;
   if (!hasRunPanel(run)) return null;
 
   return (
@@ -48,6 +48,13 @@ export function RunPanel({ run }: { run: Run }) {
       </div>
 
       {error && <p className="mt-2 text-xs text-bad">{error}</p>}
+
+      {phase === "ready" && expected.length > 0 && (
+        <div className="mt-2 text-xs text-muted-foreground">
+          <p className="text-sm text-foreground first-letter:uppercase">{expected[0]}</p>
+          {expected.slice(1).map((line) => <p key={line}>{line}</p>)}
+        </div>
+      )}
 
       {ack && phase === "ready" && (
         <p className="mt-2 text-xs text-muted-foreground">

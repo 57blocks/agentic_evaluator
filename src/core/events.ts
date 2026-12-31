@@ -16,6 +16,7 @@
  *     what this project refuses to let a report contain.
  */
 
+import type { CostEstimate } from "../canon/cost-estimate.js";
 import type { CompletionState } from "../canon/types.js";
 import type { HaltReason, HaltSkipReason } from "../canon/halt.js";
 import type { TrialRow } from "../canon/rows.js";
@@ -72,6 +73,8 @@ export type RunEvent =
   /** One per step, before anything executes. */
   | { type: "step.planned"; plan: StepPlan }
   | { type: "workflow.planned"; e2e: E2ePlan }
+  /** What the planned work is likely to cost, from the task's earlier runs. */
+  | { type: "cost.estimated"; estimate: CostEstimate | null; budgetUsd: number | null; reuse: boolean }
   /** The spec was previewed and not executed: no confirmation was given. */
   | { type: "preview.only" }
   | { type: "phase"; step: string; phase: Phase; declared: boolean }

@@ -20,6 +20,7 @@
 
 import { randomUUID } from "node:crypto";
 import { runSuite } from "../core/execute.js";
+import { estimateRun } from "../core/cost-history.js";
 import { planWorkflow, type WorkflowPlan } from "../core/plan.js";
 import { loadWorkflow } from "../spec/load-spec.js";
 import { resolveSpecPath, type Workspace } from "../core/workspace.js";
@@ -119,7 +120,9 @@ export class RunRegistry {
   /** The plan a caller must acknowledge, computed fresh from what is on disk. */
   async planFor(task: string): Promise<{ plan: WorkflowPlan; ack: PlanAck; spec: string }> {
     const spec = await resolveSpecPath(this.ws, task);
-    const plan = planWorkflow(await loadWorkflow(spec));
+    const suites = await loadWorkflow(spec);
+    // Shown beside the numbers to confirm, not one of them: a run that finishes meanwhile moves it.
+    const plan = { ...planWorkflow(suites), estimate: await estimateRun(suites) };
     return { plan, ack: ackOf(plan), spec };
   }
 

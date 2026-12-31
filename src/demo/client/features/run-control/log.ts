@@ -7,6 +7,7 @@
  * incomplete for a different reason in each case.
  */
 
+import { estimateLines } from "../../../../canon/cost-estimate.js";
 import type { RunEvent } from "../../../../core/events.js";
 import { newSpendNote, SCORECARD_PICK } from "../../../../report-format.js";
 
@@ -58,6 +59,8 @@ export function eventLine(event: RunEvent): string {
       return `✔ Done — total $${event.totalUsd.toFixed(4)}${reused(event.totalUsd, event.reusedUsd)}`;
     case "preview.only":
       return "Preview only.";
+    case "cost.estimated":
+      return `  ${estimateLines(event.estimate, event)[0]}`;
     case "workflow.planned":
       return `▶ End to end: ${event.e2e.chain.join(" → ")}, ${event.e2e.perArm} generation(s) per arm`;
   }

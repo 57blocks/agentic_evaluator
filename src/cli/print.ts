@@ -10,6 +10,7 @@ import { SCORECARD_PICK } from "../report-format.js";
 import type { RunEvent, RunEventSink, StepPlan } from "../core/events.js";
 import { reusedSuffix, summaryLines } from "./summary.js";
 import { newSpend } from "../canon/cost.js";
+import { estimateLines } from "../canon/cost-estimate.js";
 import { haltCause } from "../canon/halt.js";
 import { describePairing } from "../canon/pairing.js";
 
@@ -46,6 +47,8 @@ export function formatEvent(e: RunEvent): string[] {
         `  e2e validation: one more arm of ${perArm} generations if the step recommendations propose a combination other than the control — up to ${perArm * 2} in total\n`,
       ];
     }
+    case "cost.estimated":
+      return estimateLines(e.estimate, e).map((line, i) => (i === 0 ? `  ${line}` : `    ${line}`)).concat("");
     case "preview.only":
       return ["Preview only. Re-run with --yes (or EVAL_YES=1) to execute."];
     case "phase": {

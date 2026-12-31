@@ -14,6 +14,7 @@ import { scorePromptTemplateSha, ABSOLUTE_EVALUATOR_ID } from "../score.js";
 import { requiredCheckVersion, TSC_CHECK_ID } from "../check.js";
 import { loadWorkflow, restoreAnswerKeyOf } from "../spec/load-spec.js";
 import { displayPath, readRubric, resolveTaskAsset } from "../paths.js";
+import { estimateRun } from "./cost-history.js";
 import { runsRootFor, workspaceForSpec, type Workspace } from "./workspace.js";
 import { silentSink, type RunEvent, type RunEventSink } from "./events.js";
 import { e2eChain, methodsOf, planE2e, planStep, resolveConcurrency } from "./plan.js";
@@ -406,6 +407,8 @@ export async function runSuite(suitePath: string, html: boolean, opts: RunOption
   for (const suite of suites) emit({ type: "step.planned", plan: planStep(suite, { reuse }) });
   const e2ePlan = opts.skipE2e ? null : planE2e(suites);
   if (e2ePlan) emit({ type: "workflow.planned", e2e: e2ePlan });
+  const estimate = await estimateRun(suites, { e2e: e2ePlan !== null });
+  emit({ type: "cost.estimated", estimate, budgetUsd: suites[0]?.budgetUsd ?? null, reuse });
   if (isSpec && !opts.yes) {
     emit({ type: "preview.only" });
     return null;

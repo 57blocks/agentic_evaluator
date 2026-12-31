@@ -54,8 +54,8 @@ const perMillion = (v: string | undefined): number | undefined => {
   return Number.isFinite(n) && n >= 0 ? n * MILLION : undefined;
 };
 
-async function fetchCatalog(): Promise<Map<string, ModelPrice>> {
-  const res = await fetch(CATALOG_URL, { signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS) });
+async function fetchCatalog(timeoutMs: number): Promise<Map<string, ModelPrice>> {
+  const res = await fetch(CATALOG_URL, { signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`OpenRouter catalog: HTTP ${res.status}`);
   const json = (await res.json()) as { data?: CatalogEntry[] };
   const prices = new Map<string, ModelPrice>();
@@ -76,8 +76,8 @@ async function fetchCatalog(): Promise<Map<string, ModelPrice>> {
 }
 
 /** The catalog's price for a model, or null (unknown model, or the catalog unreachable). */
-export async function catalogPrice(model: string): Promise<ModelPrice | null> {
-  catalog ??= fetchCatalog().catch((err: unknown) => {
+export async function catalogPrice(model: string, timeoutMs = CATALOG_TIMEOUT_MS): Promise<ModelPrice | null> {
+  catalog ??= fetchCatalog(timeoutMs).catch((err: unknown) => {
     catalog = null; // try again next time rather than remember the failure
     throw err;
   });

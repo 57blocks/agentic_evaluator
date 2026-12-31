@@ -81,7 +81,7 @@ the host's value through).
 mkdir my-evals && cd my-evals
 
 agenteval init my-task              # creates tasks/my-task/, runnable as-is
-agenteval plan my-task              # what a run would do — no key, no calls
+agenteval plan my-task              # what a run would do and cost — no key, no model calls
 agenteval run my-task --yes --html  # run it
 agenteval dash                      # browse tasks and runs at http://127.0.0.1:4173
 ```
@@ -333,7 +333,7 @@ Before a billed sample, look first — both are free:
 
 ```bash
 agenteval models compare-models --catalog-only   # every model id listed, and its price
-agenteval plan compare-models                    # how many calls, and the budget ceiling
+agenteval plan compare-models                    # how many calls, the likely cost, and the budget ceiling
 ```
 
 The agent samples run those agents **unsandboxed on your machine** — read the
@@ -452,7 +452,7 @@ Every command takes `--help`.
 | `agenteval init <name>` | create a runnable offline task (`--models`: a small real one) | no |
 | `agenteval ls` | list tasks, their runs, and what the runs spent | no |
 | `agenteval check-task <task>` | before a run: can the task tell right from wrong? (inputs, check, candidates) | no |
-| `agenteval plan <task>` | count what a run would do: generations, judge calls, budget | no |
+| `agenteval plan <task>` | what a run would do and is likely to cost: generations, judge calls, budget | no |
 | `agenteval models <task>` | check each model id is listed and reachable, and its price | yes (`--catalog-only`: no) |
 | `agenteval run <task> --yes` | execute (without `--yes` it only prints the plan) | if the task calls models |
 | `agenteval review <run>` | review a run blind in the dashboard; verdicts go to `runs/<run>/reviews/` | no |
@@ -474,7 +474,7 @@ paying for them again — whole, including their check results, so do not use it
 right after changing a check), `--concurrency N`. On an interactive terminal `run --yes` shows a live progress
 block; piped, redirected or with `--plain` it prints one line per event.
 
-`plan` reads the spec and counts; it makes no call and needs no key. Per step:
+`plan` reads the spec and counts; it calls no model and needs no key. Per step:
 
 ```
 ▶ <task> / <step> [<producer>] — <candidates> candidates × <inputs> inputs × <trials> trials
@@ -483,8 +483,25 @@ block; piped, redirected or with `--plain` it prints one line per event.
   benchmark <mode> · cache <mode> · directional yes|no
 ```
 
-`pairwise off` and `absolute off` mean no judge call will be made. `plan`
-counts calls; `models` gives per-token prices, and `budget_usd` is the ceiling.
+`pairwise off` and `absolute off` mean no judge call will be made. Then what it
+is likely to cost, from this task's earlier runs:
+
+```
+  expected cost about $67 (likely $47 to $100)
+    may reach its $50 budget before it finishes
+    from 1468 earlier trial(s) of these candidates
+```
+
+Each candidate and each judge is priced at what it cost on that step before,
+and a chain's end-to-end arms are included. A model that has not run on a step
+yet is priced on the other candidates' tokens there and OpenRouter's public
+price list, which is only a rough guess; the line says so. What nothing on
+record can price is named under `not included`, never counted as $0: a command
+that does not report its spend, or a judge that has not judged the step. A task
+that has never run has nothing to go by, so run it on a few inputs first. The
+range is set so that nine in ten of our own recorded runs fell inside it; for a
+chain, or with few earlier trials, it is wide, and the figure can be out by a
+factor of two. `budget_usd` is still the only ceiling.
 
 Exit codes: `0` done · `1` failed · `2` usage error · `3` finished but partial
 (the budget or a halt stopped it, the provider left a candidate without any

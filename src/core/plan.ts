@@ -7,6 +7,7 @@
  * dashboard's budget gate echoes back before anything is billed.
  */
 
+import type { CostEstimate } from "../canon/cost-estimate.js";
 import { orderControlChain } from "../canon/e2e.js";
 import { pairsPerInput } from "../canon/pairing.js";
 import { directionality } from "../canon/rates.js";
@@ -120,6 +121,8 @@ export interface WorkflowPlan {
   totalGenerations: number;
   totalJudgeCalls: number;
   totalScoreCalls: number;
+  /** What it is likely to cost (core/cost-history.ts); null when it could not be worked out, absent when nobody asked. */
+  estimate?: CostEstimate | null;
 }
 
 export function planWorkflow(suites: readonly Suite[], opts: { reuse?: boolean } = {}): WorkflowPlan {
