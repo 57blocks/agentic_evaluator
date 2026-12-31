@@ -19,9 +19,10 @@ import { TaskPage } from "@/pages/TaskPage";
 import { RunPage } from "@/pages/RunPage";
 import { ReportPage } from "@/pages/ReportPage";
 import { DiffPage } from "@/features/diff/DiffPage";
+import { TrialPage } from "@/features/trial/TrialPage";
 import { previousRun } from "@/lib/runs";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { isSnapshot, READ_ONLY, snapshotMeta } from "@/lib/snapshot";
+import { isSnapshot, READ_ONLY, snapshotMeta, TRIALS_LIVE_ONLY } from "@/lib/snapshot";
 
 function Notice({ title, detail }: { title: string; detail?: string }) {
   return (
@@ -74,7 +75,7 @@ function crumbsFor(route: Route, task: TaskView | undefined, run: RunView | unde
     const owner = run?.task ? catalog.tasks.find((t) => t.name === run.task) : undefined;
     return [...(owner ? [{ label: owner.name, route: { view: "task", specPath: owner.specPath } as Route }] : []), { label: "Compare runs" }];
   }
-  if (route.view !== "run" && route.view !== "report" && route.view !== "review") return [];
+  if (route.view !== "run" && route.view !== "report" && route.view !== "review" && route.view !== "trial") return [];
   if (!run) return [{ label: route.runId }];
   const owner = run.task ? catalog.tasks.find((t) => t.name === run.task) : undefined;
   const trail: Crumb[] = owner
@@ -82,6 +83,9 @@ function crumbsFor(route: Route, task: TaskView | undefined, run: RunView | unde
     : [];
   const stamp: Crumb = { label: runStamp(run), route: { view: "run", runId: run.id } };
   if (route.view === "review") return [...trail, stamp, { label: "Blind review" }];
+  if (route.view === "trial") {
+    return [...trail, stamp, { label: reportLabel(run, route.dir), route: { view: "report", runId: run.id, dir: route.dir } }, { label: `Trial ${route.trial + 1}` }];
+  }
   return route.view === "report"
     ? [...trail, stamp, { label: reportLabel(run, route.dir) }]
     : [...trail, stamp];
@@ -103,7 +107,7 @@ export function App() {
     route.view === "task" ? catalog.tasks.find((t) => t.specPath === route.specPath) : undefined;
   const runs = allRuns(catalog);
   const run =
-    route.view === "run" || route.view === "report" || route.view === "review"
+    route.view === "run" || route.view === "report" || route.view === "review" || route.view === "trial"
       ? runs.find((r) => r.id === route.runId)
       : route.view === "diff"
         ? runs.find((r) => r.id === route.after)
@@ -126,6 +130,8 @@ export function App() {
         <ReportPage run={run} dir={route.dir} />
       ) : run && route.view === "review" ? (
         <Notice title="Blind review is not available here" detail={READ_ONLY} />
+      ) : run && route.view === "trial" ? (
+        isSnapshot() ? <Notice title="Single trials are not available here" detail={TRIALS_LIVE_ONLY} /> : <TrialPage runId={run.id} dir={route.dir} trial={route} />
       ) : run && route.view === "run" ? (
         <RunPage run={run} previous={previousRun(runs, run)} />
       ) : (

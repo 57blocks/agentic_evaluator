@@ -175,8 +175,16 @@ denials, not intervention).
 
 Report and dashboard (one model, `report-model.ts`): an "Agent activity"
 block per candidate — median turns, median tool calls, the top tools, retries,
-denials, how runs ended — and a link from each trial to its trace file. Nothing
-in selection reads these yet; they are evidence first.
+denials, how runs ended. Nothing in selection reads these yet; they are
+evidence first.
+
+One trial (`trial-view.ts`, dashboard only): each trial links to a page that
+reads the original file again, not the turn list, because the turn list has the
+names of the calls and not what they said. `claude-code-steps.ts` and
+`atif-steps.ts` turn it into steps; a test holds their calls equal to the ones
+counted here. Only listed kinds of event are shown. `system/init` and hook
+output describe the machine the agent ran on, so they are counted and left out,
+and the page is not part of an export.
 
 ## Harbor import (comparison doc, option 1)
 

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { tagTone } from "../tone";
+import { TrialLink } from "@/features/trial/TrialLink";
 import { Tag, WithCode } from "../Section";
 
 /** The required check's verdict for one trial, with what it found — "10 passed", "signals.ts not found". */
@@ -33,7 +34,13 @@ function scoreDims(trials: readonly TrialRow[]): string[] {
   return [...new Set(trials.flatMap((t) => Object.keys(t.judge?.absolute_dimensions ?? {})))];
 }
 
-export function Trials({ trials }: { trials: TrialRow[] }) {
+/** Which step run the rows are from, so each can link to its trial. */
+export interface StepRef {
+  runId: string;
+  dir: string;
+}
+
+export function Trials({ trials, step }: { trials: TrialRow[]; step: StepRef }) {
   const dims = scoreDims(trials);
   return (
     <Table>
@@ -63,6 +70,7 @@ export function Trials({ trials }: { trials: TrialRow[] }) {
                 <span className="ml-1.5 text-bad">{completionLabel(t.completion_state)}</span>
               )}
               {t.truncated && <span className="ml-1.5 text-muted-foreground" title="finish_reason=length">Truncated</span>}
+              <TrialLink {...step} trial={t} />
             </TableCell>
             <TableCell className="max-w-64 align-top text-xs"><CheckCell t={t} /></TableCell>
             <TableCell className="text-right font-mono">{t.judge?.absolute_overall ?? "—"}</TableCell>

@@ -19,13 +19,13 @@ import { Headline } from "./sections/Headline";
 import { CoverageAndLedger } from "./sections/CoverageAndLedger";
 import { Profile } from "./sections/Profile";
 import { Duels, judgedFirst } from "./sections/Duels";
-import { Gaps, Outputs, RawRecords, Trials } from "./sections/Evidence";
+import { Gaps, Outputs, RawRecords, Trials, type StepRef } from "./sections/Evidence";
 import { Fold, Note, Section } from "./Section";
 import { CostSuccess } from "./charts/CostSuccess";
 import { COST_SUCCESS_HINT, COST_SUCCESS_TITLE, costSuccessNote } from "../../../../report-scatter.js";
 import { PlanStepCard } from "@/features/test-plan/TestPlan";
 
-export function StepReport({ report: r }: { report: Model }) {
+export function StepReport({ report: r, step }: { report: Model; step: StepRef }) {
   // Colour follows the candidate everywhere on the page, by its row in the table.
   const { plan } = r;
   // The judge's reasons are the evidence a reader checks the recommendation
@@ -87,7 +87,7 @@ export function StepReport({ report: r }: { report: Model }) {
           </Fold>
         )}
         {r.trials.length > 0 && (
-          <Fold title="Every trial" count={`${r.trials.length} trials`} defaultOpen><Trials trials={r.trials} /></Fold>
+          <Fold title="Every trial" count={`${r.trials.length} trials`} defaultOpen><Trials trials={r.trials} step={step} /></Fold>
         )}
         {r.outputs.length > 0 && (
           <Fold title="Raw candidate outputs" count={`${r.outputs.length} outputs`}><Outputs outputs={r.outputs} /></Fold>

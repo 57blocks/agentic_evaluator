@@ -25,6 +25,18 @@ export function reportUrl(dir: string): string {
   return `/api/report/${encodePath(dir)}`;
 }
 
+/** Which trial of a step: its candidate, input and number, from 0. */
+export interface TrialKey {
+  candidate: string;
+  input: string;
+  trial: number;
+}
+
+/** One trial of the step run in `dir`. Not in an export: a trace holds whatever the agent read. */
+export function trialUrl(dir: string, t: TrialKey): string {
+  return `/api/trial/${encodePath(dir)}?${new URLSearchParams({ candidate: t.candidate, input: t.input, trial: String(t.trial) })}`;
+}
+
 /** The step diffs between two runs, by run id: earlier first. */
 export function diffUrl(before: string, after: string): string {
   return `/api/diff/${encodeURIComponent(before)}/${encodeURIComponent(after)}`;

@@ -40,7 +40,7 @@ function safeName(candidate: string): string {
  * Which run each trial came from, when `dir` is a combined run: combine.ts
  * writes no raw/ of its own, only `combined-from.json` beside the rows.
  */
-async function sourcesOf(dir: string): Promise<Map<string, string>> {
+export async function sourcesOf(dir: string): Promise<Map<string, string>> {
   const file = path.join(dir, "combined-from.json");
   const parsed = await fs.readFile(file, "utf-8").then(
     (t) => JSON.parse(t) as { trials?: Array<{ trial: string; from: string }> },
@@ -50,15 +50,14 @@ async function sourcesOf(dir: string): Promise<Map<string, string>> {
 }
 
 /**
- * Where a trial's raw/ may be: the run itself, then — for a combined run —
+ * Where a trial's own files may be: the run itself, then — for a combined run —
  * its source run, as a run (`runs/<from>`) or as the same workflow step
  * (`runs/<from>/<step>`), the way judge-run finds a trial's files.
  */
-function rawDirs(dir: string, from: string | undefined): string[] {
-  const own = path.join(dir, "raw");
-  if (!from) return [own];
+export function trialDirs(dir: string, from: string | undefined): string[] {
+  if (!from) return [dir];
   const runs = path.dirname(dir);
-  return [own, path.join(runs, from, "raw"), path.join(path.dirname(runs), from, path.basename(dir), "raw")];
+  return [dir, path.join(runs, from), path.join(path.dirname(runs), from, path.basename(dir))];
 }
 
 async function readFirst(files: readonly string[]): Promise<string | null> {
@@ -79,7 +78,7 @@ export async function loadRawOutputs(
     trials.map(async (t) => {
       const name = `${safeName(t.candidate)}__${t.input}__t${t.trial}.txt`;
       const from = sources.get(`${t.candidate} · ${t.input} · ${t.trial}`);
-      const text = await readFirst(rawDirs(dir, from).map((d) => path.join(d, name)));
+      const text = await readFirst(trialDirs(dir, from).map((d) => path.join(d, "raw", name)));
       return {
         candidate: t.candidate,
         input: t.input,

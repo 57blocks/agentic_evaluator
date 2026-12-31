@@ -40,7 +40,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function stepsOf(raw: unknown): AtifStep[] {
+/** The document's steps, once it is known to be ATIF; also read by atif-steps.ts. */
+export function stepsOf(raw: unknown): AtifStep[] {
   if (!isRecord(raw)) throw new TraceError("not a JSON object");
   if (typeof raw.schema_version !== "string" || !SCHEMA.test(raw.schema_version)) {
     throw new TraceError(`schema_version ${JSON.stringify(raw.schema_version)} is not ATIF-v1.x`);
