@@ -1,0 +1,82 @@
+{
+  "rule_version": "select-v5",
+  "operating_mode": "highest-assurance",
+  "control_candidate": "without-plugin",
+  "eligibility": {
+    "minimum_reliability": null,
+    "minimum_required_check_pass_rate": null,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "filters": [],
+  "eligible": [
+    "without-plugin",
+    "with-plugin"
+  ],
+  "tradeoffs": [
+    {
+      "candidate": "without-plugin",
+      "eligible": true,
+      "generation_cost_per_success": null,
+      "p50_ms": 3877194,
+      "p95_ms": 4629734,
+      "reliability": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "required_check_pass_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "task_success_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "all_trials_pass_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      }
+    },
+    {
+      "candidate": "with-plugin",
+      "eligible": true,
+      "generation_cost_per_success": null,
+      "p50_ms": 1695218,
+      "p95_ms": 2741656,
+      "reliability": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "required_check_pass_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "task_success_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      },
+      "all_trials_pass_rate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 2
+      }
+    }
+  ],
+  "chosen": null,
+  "compared_to_control": null,
+  "firmness": "scorecard",
+  "firmness_reasons": [],
+  "evidence": null,
+  "reasons": [
+    "scorecard: this step reports every candidate's results and picks none (decision: scorecard); no gate or operating mode was applied"
+  ],
+  "closest": null
+}

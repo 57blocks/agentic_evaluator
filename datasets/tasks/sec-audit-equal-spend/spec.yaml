@@ -1,0 +1,91 @@
+# For the same money, does Claude Code find more serious security defects with
+# the ai-security-audit plugin than without it? One plugin audit against as
+# many plain audits as the same money buys, on code whose advisories came out
+# after the model's knowledge cutoff.
+#
+# This is the public edition: README.md says what was left out. It is here to
+# read the result, not to run: the container images, the source archives of the
+# targets and the proxy that keeps the answers out are not in this repo.
+protocol_version: "0.3"
+run_name: sec-audit-equal-spend
+description: "Claude Code with and without the ai-security-audit plugin, at equal spend, on code whose advisories were published after the model's knowledge cutoff"
+caveats:
+  - "One audit per arm: read the pooled report, not this one. The arms cost about six times apart."
+  - "The matcher's LLM (openai/gpt-6.3-astra) decides every catch. Tried on 22 made-up findings (README), not on real reports for these targets."
+  - "Findings that match no advisory are neither right nor wrong until someone checks them in the code."
+budget_usd: 150
+
+workflow:
+  control_candidate: without-plugin
+  steps:
+    - id: audit
+      version: "1"
+      description: "Audit the files in scope. without-plugin: Claude Code with a one-page request and the three scanners installed. with-plugin: the same, running /security:sec-audit from ai-security-audit 022fed8."
+      test_set:
+        id: after-cutoff-v1
+        items_file: items.jsonl
+        fixture_dir: fixtures
+      candidate_ids: [without-plugin, with-plugin]
+      required_checks: [caught]
+      success_criteria: { mandatory_checks: all }
+      decision: scorecard
+      operating_mode: highest-assurance
+      eligibility: { minimum_reliability: 0.5, minimum_required_check_pass_rate: 0.0 }
+      maximum_completion_time_seconds: 7200
+      max_cost_per_trial_usd: 70
+
+candidates:
+  - id: without-plugin
+    adapter: agent-cli
+    model: anthropic/claude-opus-5.6
+    cli: &cli
+      argv: [node, agents/audit.mjs, bare, claude-opus-5-6, "{{max_cost_usd}}"]
+      version_files: [agents/audit.mjs, agents/bare-prompt.md, agents/scope/zitadel.txt, agents/scope/authentik.txt]
+      image: secaudit-bare:022fed8
+      network: bridge
+      memory: 6g
+      cpus: "4"
+      trace: claude-code
+      exit_code: ignore
+      provider_error_exit: 75
+      env: { CLAUDE_CODE_OAUTH_TOKEN: "${CLAUDE_CODE_OAUTH_TOKEN}", EGRESS_PORT: "8899" }
+  - id: with-plugin
+    adapter: agent-cli
+    model: anthropic/claude-opus-5.6
+    cli:
+      <<: *cli
+      argv: [node, agents/audit.mjs, plugin, claude-opus-5-6, "{{max_cost_usd}}"]
+      version_files: [agents/audit.mjs, agents/scope/zitadel.txt, agents/scope/authentik.txt]
+      image: secaudit-plugin:022fed8
+
+evaluators:
+  required_checks:
+    caught:
+      kind: findings-match
+      description: "One judge call (openai/gpt-6.3-astra) reads every finding against every advisory: a finding that names the same root cause catches it, wherever it sits."
+      line_tolerance: 3
+      llm_fallback:
+        model: openai/gpt-6.3-astra
+        provider_route: openrouter
+        judge: all
+      report:
+        headline:
+          - { label: "Published advisories found", measure: caught, of: defects }
+          - { label: "Findings on no advisory (true or false not checked)", measure: unmatched_findings }
+        parts: { title: "Which arm found each advisory", tag_groups: [{ title: "Severity", tags: [critical, high, medium, low] }] }
+  judge:
+    model: openai/gpt-6.3-astra
+    provider_route: openrouter
+    rubric_file: rubrics/unused.md
+    methods: []
+
+execution:
+  trials_per_case: 1
+  concurrency: 1 # the Docker VM has 7.8 GB and one container may take 6
+  benchmark_mode: production-realistic
+  cache_mode: cold
+  minimum_meaningful_difference: null
+
+x-harness:
+  producer: codegen
+  default_temperature: 0

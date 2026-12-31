@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sec-audit-equal-spend run report</title>
+<style>
+:root{--ground:#F4F6F9;--surface:#fff;--surface-2:#FAFBFC;--ink:#2B3038;--ink-2:#6B7079;--ink-3:#919499;--rule:#E2E5EA;--accent:#1E78EE;--accent-2:#469BFF;--accent-soft:#EBF4FF;--champ:#F4F9FF;--ok-bg:#EBF9F2;--ok-fg:#1B9A6A;--bad-bg:#FFF0F0;--bad-fg:#F03B3B;--warn-bg:#FCF1D6;--warn-fg:#8A5A00;--shadow:0 2px 6px rgba(27,43,75,.08);--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;--s1:#2A78D6;--s2:#EB6834;--s3:#1BAF7A;--s4:#EDA100}
+@media(prefers-color-scheme:dark){:root{--ground:#16191E;--surface:#1F2329;--surface-2:#272C33;--ink:#E6E8EC;--ink-2:#ABAEB2;--ink-3:#919499;--rule:#2E343C;--accent:#93C1FF;--accent-2:#469BFF;--accent-soft:rgba(70,155,255,.14);--champ:#1A2A3F;--ok-bg:#173A2C;--ok-fg:#8FE0BC;--bad-bg:#45211F;--bad-fg:#FFB9B9;--warn-bg:#3D3218;--warn-fg:#F6D58A;--shadow:0 2px 6px rgba(0,0,0,.3)}}
+body{margin:0;color:var(--ink);font:14px/1.55 "Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:44px 24px 80px;background:var(--ground)}
+.page{max-width:68rem;margin:0 auto;display:grid;gap:20px}
+.mono,td.num,code,pre,.kv dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.kv dd{font-size:13px}
+.small{font-size:12px}
+header.run{display:grid;gap:6px}.eyebrow{margin:0;font-size:13px;color:var(--accent);font-weight:600}
+h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.022em}h1 .id{font-family:var(--mono);font-weight:700;font-size:26px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 20px;margin:8px 0 0;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.kv div{display:grid;gap:2px}.kv dt{font-size:12px;color:var(--ink-3)}.kv dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--warn-fg);padding:16px 20px;border-radius:12px;box-shadow:var(--shadow)}
+.verdict.firm{border-left-color:var(--ok-fg)}.verdict.needs-review{border-left-color:var(--bad-fg)}
+.verdict .champ-line b{color:var(--accent)}
+.verdict .tag{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.08em;background:var(--warn-bg);color:var(--warn-fg);padding:4px 10px;border-radius:4px;white-space:nowrap}
+.verdict.firm .tag{background:var(--ok-bg);color:var(--ok-fg)}.verdict.needs-review .tag{background:var(--bad-bg);color:var(--bad-fg)}
+.verdict p{margin:0}
+.champ-line{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}.champ-line b{font-weight:700}.champ-line .mode{color:var(--ink-2);font-weight:400}
+.trophy{font-size:18px}
+.champ-facts{margin:3px 0 6px;font-family:var(--mono);font-size:12.5px;color:var(--ink-2)}.verdict .sub{color:var(--ink-2);font-size:13px;margin-top:4px}
+section.card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:20px 24px 22px;display:grid;gap:12px;box-shadow:var(--shadow)}
+section.card h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink);display:flex;gap:10px;align-items:baseline}section.card h2 .hint{font-size:12px;color:var(--ink-3);font-weight:400}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--ink-2);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 13px;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--surface-2)}
+th.num,td.num{text-align:right;white-space:nowrap}th.wrap{white-space:normal;min-width:72px}table.tight th,table.tight td{padding-left:6px;padding-right:6px}table.tight td.num{font-size:12px}table.tight td .sub{font-size:10.5px}
+td.num .bar{margin-right:8px}td{padding:9px 13px;border-bottom:1px solid var(--rule);vertical-align:top}tr:last-child td{border-bottom:none}
+td.cand{font-weight:600}td.cand .model{display:block;font-weight:400;font-size:12px;color:var(--ink-3);font-family:var(--mono)}td.cand .prompt{display:block;font-weight:400;font-size:12px;color:var(--ink-3)}
+td .sub{display:block;font-size:11px;color:var(--ink-3)}h3 .hint{font-size:12px;font-weight:400;color:var(--ink-3);margin-left:6px}tr.group td{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);background:var(--surface-2);padding:6px 13px}
+tr.control td.cand::after{content:"control";margin-left:8px;font-size:11px;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:3px;font-weight:500}
+tr.chosen,tr.chosen:hover{background:var(--champ);box-shadow:inset 3px 0 0 var(--accent)}tr.gated td{color:var(--ink-3)}
+tbody tr{transition:background .12s ease}tbody tr:hover{background:var(--accent-soft)}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:7px;vertical-align:baseline}
+.sw0{background:var(--s1)}.sw1{background:var(--s2)}.sw2{background:var(--s3)}.sw3{background:var(--s4)}
+.bar{display:inline-block;width:92px;height:9px;background:var(--surface-2);border-radius:99px;vertical-align:middle;margin-right:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
+.bar span{display:block;height:100%;border-radius:99px;background:var(--accent-2)}
+.pill.pass{background:var(--ok-bg);color:var(--ok-fg)}.pill.miss{background:var(--bad-bg);color:var(--bad-fg)}
+ol.trace{margin:0;padding-left:1.2em;font-size:13px;color:var(--ink-2);display:grid;gap:8px}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}.pill.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.state-list{font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 10px}.state-list .bad{color:var(--bad-fg)}.state-list .warn{color:var(--warn-fg)}.state-list .ok{color:var(--ok-fg)}
+td.ok{color:var(--ok-fg)}td.bad{color:var(--bad-fg)}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.two-col>*{min-width:0;overflow:hidden}
+.two-col .table-wrap{overflow-x:auto}
+.ledger td:first-child{color:var(--ink-2)}.ledger tr.total td{font-weight:600;border-top:2px solid var(--rule)}
+.note{font-size:12.5px;color:var(--ink-2);margin:0}code{background:var(--surface-2);padding:0 5px;border-radius:3px;font-size:12px}
+ul.gaps{margin:0;padding-left:1.1em;font-size:13px;color:var(--ink-2);display:grid;gap:4px}
+details{font-size:13px}summary{cursor:pointer;color:var(--accent);font-weight:500}
+pre{margin:8px 0 0;padding:12px;background:var(--surface-2);border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.55;max-height:420px}
+.mx td{vertical-align:top}.mx td,.mx th{padding:8px 9px}.mx td.cand .model{display:none}.mx td.cand{white-space:nowrap}.mx .nowrap{white-space:nowrap}.mx .bar{margin-right:6px}.mx .big{display:block;font-family:var(--mono);font-weight:600;font-size:14px}.mx .big .sub{display:inline;font-weight:400}.mx td.pick{background:var(--champ);box-shadow:inset 0 3px 0 var(--accent)}.mx td.gated{opacity:.55}.mx .bar{width:48px}.mx th .sub{display:block;font-weight:400;text-transform:none;letter-spacing:0;color:var(--warn-fg)}.mx .pill{margin-top:4px}
+.steps{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.steps .arrow{align-self:center;color:var(--ink-3)}
+.step-card{flex:1 1 200px;min-width:0;display:grid;gap:6px;align-content:start;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.step-card.open{border-left:4px solid var(--bad-fg)}.step-card .idx{font-size:12px;color:var(--ink-2);font-weight:500}
+.step-card .pick{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}.step-card.open .pick{font-family:inherit;color:var(--bad-fg)}
+.step-card .pill{justify-self:start}.step-card .small{color:var(--ink-2)}
+footer{font-size:12px;color:var(--ink-3);display:flex;gap:16px;flex-wrap:wrap}
+@media(max-width:480px){h1{font-size:20px}.verdict{grid-template-columns:1fr}section.card{padding:14px}}
+
+.pref-high{color:var(--ok-fg);font-weight:600}.pref-low{color:var(--ink-3)}
+
+.duel{border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:10px 0}
+.duel header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.duel .evidence{margin:6px 0 10px;color:var(--ink-2)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--rule)}
+.chip.win{background:var(--ok-bg);color:var(--ok-fg);border-color:transparent}
+.chip.tie{background:var(--surface-2);color:var(--ink-2);border-color:transparent}
+.chip.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
+pre.diff span{display:block}pre.diff .add{background:var(--ok-bg);color:var(--ok-fg)}pre.diff .del{background:var(--bad-bg);color:var(--bad-fg);text-decoration:line-through}pre.diff .same{color:var(--ink-3)}
+blockquote.system{margin:8px 0 0;padding:4px 12px;border-left:3px solid var(--ok-fg);font-size:13px}blockquote.system p{margin:2px 0 0;white-space:pre-wrap}
+.sbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px}.sbs article{min-width:0;border:1px solid var(--rule);border-radius:8px;padding:8px 10px}.sbs header{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.sbs pre{max-height:520px;white-space:pre-wrap;word-break:break-word}
+table.dims{width:100%}table.dims th{text-align:left;font-weight:500;white-space:nowrap;width:1%;padding-right:14px}
+details>summary{cursor:pointer;padding:6px 0;color:var(--ink-2)}
+pre.raw{max-height:460px;overflow:auto;background:var(--surface-2);border:1px solid var(--rule);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-word;font-size:12px}
+.muted{color:var(--ink-3)}
+
+.viz{margin:14px 0 0;padding:0}
+.viz figcaption{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.viz-legend{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0;font-size:12px;color:var(--ink-2)}
+.viz-lg{display:inline-flex;gap:6px;align-items:center}
+.viz-flag{font-size:10px;font-weight:600;background:var(--warn-bg);color:var(--warn-fg);padding:0 5px;border-radius:3px;white-space:nowrap}
+.viz-note{font-size:12px;color:var(--ink-3);margin:6px 0 0}
+table.viz-heat{width:100%;border-collapse:separate;border-spacing:2px}
+table.viz-heat th{font-size:12px;font-weight:500;color:var(--ink-2);text-align:left;white-space:nowrap}
+table.viz-heat th.num,table.viz-heat td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.viz-cell{text-align:center;border-radius:4px;padding:8px 6px;font-variant-numeric:tabular-nums;color:var(--ink)}
+td.viz-none{background:var(--surface-2);color:var(--ink-3)}
+.viz-scale{display:flex;gap:2px;align-items:center;margin-top:8px;font-size:11px;color:var(--ink-3)}
+.viz-step{width:26px;height:8px;border-radius:2px;display:inline-block}
+.sd-1{--sd:#c93a39;--sd-fg:#fff}.sd-2{--sd:#f0a3a0;--sd-fg:#2B3038}.sd-3{--sd:#e2e1dd;--sd-fg:#2B3038}.sd-4{--sd:#8dbbf1;--sd-fg:#2B3038}.sd-5{--sd:#1c5cab;--sd-fg:#fff}
+.sd-row{display:grid;grid-template-columns:minmax(90px,160px) 1fr 44px 96px;gap:10px;align-items:center;margin:3px 0;font-size:12px}
+.sd-head{color:var(--ink-3);font-size:11px;margin-bottom:2px}
+.sd-name{font-family:var(--mono);font-size:11px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-bar{display:flex;gap:2px;height:20px;min-width:0}
+.sd-seg{flex-basis:0;min-width:2px;background:var(--sd);color:var(--sd-fg);font-size:10px;line-height:20px;text-align:center;overflow:hidden;white-space:nowrap}
+.sd-seg:first-child{border-radius:4px 0 0 4px}.sd-seg:last-child{border-radius:0 4px 4px 0}.sd-seg:only-child{border-radius:4px}
+.sd-u{background:var(--surface);color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--ink-3)}
+.sd-seg.sd-u{background:repeating-linear-gradient(45deg,var(--surface),var(--surface) 3px,var(--rule) 3px,var(--rule) 5px)}
+.sd-mean,.sd-check{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sd-sub{color:var(--ink-3)}
+.sd-key{width:12px;height:12px;border-radius:2px;display:inline-block;background:var(--sd)}
+.sd-legend{margin-top:10px}
+@media(prefers-color-scheme:dark){
+  .sd-1{--sd:#f29a97;--sd-fg:#1F2329}.sd-2{--sd:#a13b39;--sd-fg:#fff}.sd-3{--sd:#93938d;--sd-fg:#1F2329}.sd-4{--sd:#3470c4;--sd-fg:#fff}.sd-5{--sd:#a8cdf5;--sd-fg:#1F2329}
+}
+
+.cs-fig{margin:0;display:grid;gap:8px}
+svg.cs{width:100%;height:auto;max-width:760px;overflow:visible;font-family:inherit}
+.cs-grid{stroke:var(--rule);stroke-width:1}.cs-lane{stroke:var(--rule);stroke-width:1;stroke-dasharray:2 3}
+.cs-tick{font-size:11px;fill:var(--ink-3);font-family:var(--mono)}.cs-axis{font-size:11px;fill:var(--ink-2)}
+.cs-gate{stroke:var(--bad-fg);stroke-width:1.5;stroke-dasharray:6 4}.cs-leader{stroke:var(--ink-3);stroke-width:.75}
+.cs-hit{fill:transparent}
+.cs-dot{fill:var(--accent-2);stroke:var(--surface);stroke-width:2}
+.cs-dot.gated{fill:var(--surface);stroke:var(--ink-3);stroke-width:1.5}
+.cs-dot.chosen{fill:var(--accent)}.cs-ring{fill:none;stroke:var(--accent);stroke-width:2}
+.cs-label{font-size:11px;fill:var(--ink-2)}.cs-label.gated{fill:var(--ink-3)}.cs-label.chosen{fill:var(--ink);font-weight:700}
+.cs-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--ink-2)}
+.cs-legend span{display:inline-flex;align-items:center;gap:6px}
+.cs-legend i{display:inline-block;width:10px;height:10px}
+.k-dot{border-radius:50%;background:var(--accent-2)}.k-dot.gated{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.k-dot.chosen{background:var(--accent);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.k-square{border-radius:2px;background:var(--accent-2)}
+.k-floor{width:auto!important;height:auto!important;font-style:normal;color:var(--ink-3)}
+.cs-floor{fill:none;stroke:var(--ink-3);stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.k-gate{width:18px!important;height:0!important;border-top:1.5px dashed var(--bad-fg)}
+
+.rank td{vertical-align:middle;white-space:nowrap}.rank .val{font-family:var(--mono);font-size:12.5px;font-weight:600}
+.rank td,.rank th{padding:9px 9px}.rank .bar{width:78px}.rank .bar.cost span{background:var(--ink-3)}.rank tr.gated td{opacity:.6}.rank .pill{margin-left:6px}
+
+.cmp{overflow-x:auto;font-size:13px}
+.cmp-grid{display:grid;grid-template-columns:minmax(10em,1.2fr) repeat(var(--cols),minmax(11em,1fr));gap:4px 12px;align-items:start;min-width:calc(10em + var(--cols) * 11em)}
+.cmp-head{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);padding:6px 8px;border-bottom:1px solid var(--rule);background:var(--surface-2)}
+.cmp-row{border-bottom:1px solid var(--rule)}.cmp-row>summary{cursor:pointer;padding:6px 8px;list-style:none}.cmp-row>summary::-webkit-details-marker{display:none}
+.cmp-row>summary:hover{background:var(--surface-2)}.cmp-row.differs>summary{box-shadow:inset 3px 0 0 var(--accent)}.cmp-row[open]>summary{background:var(--surface-2)}
+.cmp-input{overflow-wrap:anywhere}.cmp-cell .sub{display:block;font-size:11px;color:var(--ink-3)}
+.cmp-trials{padding:4px 8px 10px}.cmp-trial{margin:0 0 8px;font-size:12px;overflow-wrap:anywhere}.cmp-trial .ev{font-size:11.5px;margin-top:2px}
+.cmp .chip.bad{background:var(--bad-bg);color:var(--bad-fg);border-color:transparent}
+.cmp-trial details.excerpt summary{font-size:11px;color:var(--ink-3);cursor:pointer}.cmp-trial pre.raw{max-height:240px;white-space:pre-wrap;font-size:11.5px}
+
+.iv{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:18px 44px;margin:6px 0 2px}
+.iv-panel h4{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.iv-row{display:grid;grid-template-columns:8.5em 1fr 8em;gap:10px;align-items:center;height:24px;font-size:12px}
+.iv-name{font-family:var(--mono);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv-val{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.iv-track{position:relative;height:24px}
+.iv-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--rule)}
+.iv-bar{position:absolute;top:11px;height:2px;border-radius:1px}
+.iv-dot{position:absolute;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;box-shadow:0 0 0 2px var(--surface)}
+.iv-axis{height:16px}.iv-axis .iv-track span{position:absolute;top:2px;transform:translateX(-50%);font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ps{display:flex;flex-wrap:wrap;gap:10px 22px;margin:6px 0 2px;overflow-x:auto}
+.ps-title{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);margin:0 0 4px 7.5em}
+.ps-row{display:flex;gap:2px;align-items:center;margin-bottom:2px}
+.ps-name{flex:none;width:7.5em;font-family:var(--mono);font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-col{flex:none;width:26px;height:52px;writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--mono);font-size:10px;color:var(--ink-3);line-height:26px;overflow:hidden;white-space:nowrap}
+.ps-cell{flex:none;width:26px;height:24px;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ps-cell.ps-hi{color:#fff}.ps-cell.ps-zero{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--rule);color:var(--ink-3)}.ps-cell.ps-none{color:var(--ink-3)}
+</style></head>
+<body><div class="page">
+  <header class="run">
+    <p class="eyebrow">Agentic Evaluator · run report · protocol 0.3</p>
+    <h1>Step audit · <span class="id">sec-audit-equal-spend</span></h1>
+    <dl class="kv">
+      <div><dt>Spec</dt><dd>tasks/sec-audit-equal-spend/spec.yaml · sha256 d43e9688</dd></div>
+      <div><dt>Test set</dt><dd>after-cutoff-v1 · 2 input(s)</dd></div>
+      <div><dt>Trial plan</dt><dd>2 candidates × 2 inputs × 1 trial = 4</dd></div>
+      <div><dt>Judge</dt><dd>openai/gpt-6.3-astra · rubric 0c7ad8e8</dd></div>
+      <div><dt>Mode</dt><dd>production-realistic · cold cache</dd></div>
+      <div><dt>Run time</dt><dd>2026-12-24 03:26 → 03:22</dd></div>
+      <div><dt>Operating mode</dt><dd>not applied · no pick (scorecard)</dd></div>
+      <div><dt>harness</dt><dd>0.6.0 · 4e3ac3bd2</dd></div>
+    </dl>
+  </header>
+
+  <section class="card">
+    <h2>What this evaluates</h2>
+    <p>For the same money, does Claude Code find more serious security defects with the ai-security-audit plugin than without it? with-plugin: one audit with the plugin per target. without-plugin: as many plain Claude Code audits as that money buys (6 on zitadel, 7 on authentik), their findings added together.</p>
+    <p><b>This step (audit)</b>: with-plugin runs /security:sec-audit from ai-security-audit 022fed8, whose own instructions take over from there. without-plugin gets a one-page request for a security audit. Everything else is the same for both: Claude Opus 5.6, the three scanners, the files in scope, the container. The targets&#39; advisories were published after the model&#39;s knowledge cutoff.</p>
+    <p class="note"><b>A pass of caught</b> means: the arm&#39;s audits together found every published advisory of the target. That is not what is compared here: read the scorecard.</p>
+    <h3>Read these numbers with care</h3>
+    <ul class="gaps"><li>The lead of the plugin is not confirmed by a person. It comes only from defects that no advisory names. AI agents checked those by reading the code, without knowing which arm reported them, and nothing was tried in practice. They run on the same model as both arms.</li><li>Only the number of those defects is given here. What and where they are, and the audit reports, are left out, because the projects have not published them.</li><li>The lead on ZITADEL is weak. It is one defect, and only half of that claim held when it was checked. The plugin&#39;s own report rates it medium. Without it ZITADEL is a tie, and by the rules the plugin is then not shown to be worth its price.</li><li>ZITADEL, same money: 1 audit with the plugin ($41.82) found 14 serious defects; 6 audits without it ($44.66 together) found 13 between them. One audit each: 14.0 against 10.7 on average, for $41.82 against $7.44. Published advisories, any severity: 13 of 14, the same ones, for both.</li><li>authentik, same money: 1 audit with the plugin ($40.72) found 15 serious defects; 7 audits without it ($47.98 together) found 13 between them. One audit each: 15.0 against 11.6 on average, for $40.72 against $6.85. Published advisories, any severity: 9 of 11, the same ones, for both.</li><li>ZITADEL: the first audit with the plugin does not count. Two safety stops moved 37% of its cost to another model, so by the rules it was run once more and the second is compared. The first cost $34.75 and found 13 serious defects and 11 of 14 advisories.</li><li>57Blocks made both the plugin and this evaluation. The rules were written before any audit ran.</li><li>Only findings that an arm itself called critical or high were checked: 23 distinct claims, of which 12 hold, 10 are overstated and 1 is false. The plugin rates more of its findings that high on authentik, so more of them had a chance to count.</li><li>The files in scope were chosen around the advisories: on ZITADEL about half of them hold a defect, on authentik about one in six. A real audit gets no such hint.</li><li>An LLM (openai/gpt-6.3-astra) decided which findings name an advisory. It was tried on 22 made-up findings, not checked against a person on these reports.</li><li>Costs are Claude Code&#39;s own figures at list price; the audits ran on a subscription.</li><li>Only 2 targets, both login and identity servers: no statistical test on this page can come out significant. This is a direction, not proof.</li></ul>
+    
+  </section>
+
+  
+
+  <section class="card">
+    <h2>Scorecard <span class="hint">decision: scorecard · no gate applied, no candidate picked</span></h2>
+    <h3>At a glance</h3>
+    <ul class="gaps"><li><b>Required check</b>: 0/2 for every candidate.</li><li><b>Median time</b>: with-plugin 1695.2 s, without-plugin 3877.2 s.</li></ul>
+    <p class="note">The numbers side by side, ordered where order means something. Nothing here tests whether a difference is more than chance.</p>
+    <div class="iv"><div class="iv-panel"><h4>SAME MONEY: serious defects found, of all known ones</h4><div class="iv-row" title="without-plugin: 26/32 · 81%, 95% 23%–98%, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:23.0%;width:75.4%;background:var(--s1)"></span><span class="iv-dot" style="left:81.3%;background:var(--s1)"></span></span><span class="iv-val">26/32 · 81%</span></div><div class="iv-row" title="with-plugin: 29/32 · 91%, 95% 28%–100%, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:28.2%;width:71.4%;background:var(--s2)"></span><span class="iv-dot" style="left:90.6%;background:var(--s2)"></span></span><span class="iv-val">29/32 · 91%</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0%</span><span style="left:25.0%">25%</span><span style="left:50.0%">50%</span><span style="left:75.0%">75%</span><span style="left:100.0%">100%</span></span><span></span></div></div><div class="iv-panel"><h4>SAME MONEY: of these, on no advisory (checked by AI only)</h4><div class="iv-row" title="without-plugin: 9/12 · 75%, 95% 20%–97%, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:19.8%;width:77.5%;background:var(--s1)"></span><span class="iv-dot" style="left:75.0%;background:var(--s1)"></span></span><span class="iv-val">9/12 · 75%</span></div><div class="iv-row" title="with-plugin: 12/12 · 100%, 95% 34%–100%, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:34.2%;width:65.8%;background:var(--s2)"></span><span class="iv-dot" style="left:100.0%;background:var(--s2)"></span></span><span class="iv-val">12/12 · 100%</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0%</span><span style="left:25.0%">25%</span><span style="left:50.0%">50%</span><span style="left:75.0%">75%</span><span style="left:100.0%">100%</span></span><span></span></div></div><div class="iv-panel"><h4>SAME MONEY: published advisories found, any severity</h4><div class="iv-row" title="without-plugin: 22/25 · 88%, 95% 27%–99%, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:26.7%;width:72.6%;background:var(--s1)"></span><span class="iv-dot" style="left:88.0%;background:var(--s1)"></span></span><span class="iv-val">22/25 · 88%</span></div><div class="iv-row" title="with-plugin: 22/25 · 88%, 95% 27%–99%, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:26.7%;width:72.6%;background:var(--s2)"></span><span class="iv-dot" style="left:88.0%;background:var(--s2)"></span></span><span class="iv-val">22/25 · 88%</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0%</span><span style="left:25.0%">25%</span><span style="left:50.0%">50%</span><span style="left:75.0%">75%</span><span style="left:100.0%">100%</span></span><span></span></div></div><div class="iv-panel"><h4>SAME MONEY: audits added together, per target</h4><div class="iv-row" title="without-plugin: 6.50, 95% 0.15–12.85, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:33.3%"></span><span class="iv-grid" style="left:66.7%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:1.0%;width:84.7%;background:var(--s1)"></span><span class="iv-dot" style="left:43.3%;background:var(--s1)"></span></span><span class="iv-val">6.50</span></div><div class="iv-row" title="with-plugin: 1.00, 95% 1.00–1.00, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:33.3%"></span><span class="iv-grid" style="left:66.7%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:6.7%;width:0.0%;background:var(--s2)"></span><span class="iv-dot" style="left:6.7%;background:var(--s2)"></span></span><span class="iv-val">1.00</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:33.3%">5</span><span style="left:66.7%">10</span><span style="left:100.0%">15</span></span><span></span></div></div><div class="iv-panel"><h4>SAME MONEY: cost per target, USD</h4><div class="iv-row" title="without-plugin: 46.32, 95% 25.22–67.41, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:31.5%;width:52.8%;background:var(--s1)"></span><span class="iv-dot" style="left:57.9%;background:var(--s1)"></span></span><span class="iv-val">46.32</span></div><div class="iv-row" title="with-plugin: 41.27, 95% 34.30–48.24, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:42.9%;width:17.4%;background:var(--s2)"></span><span class="iv-dot" style="left:51.6%;background:var(--s2)"></span></span><span class="iv-val">41.27</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:25.0%">20</span><span style="left:50.0%">40</span><span style="left:75.0%">60</span><span style="left:100.0%">80</span></span><span></span></div></div><div class="iv-panel"><h4>SAME MONEY: minutes per target, one audit after another</h4><div class="iv-row" title="without-plugin: 70.89, 95% -8.79–150.57, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:0.0%;width:75.3%;background:var(--s1)"></span><span class="iv-dot" style="left:35.4%;background:var(--s1)"></span></span><span class="iv-val">70.89</span></div><div class="iv-row" title="with-plugin: 36.97, 95% -73.83–147.77, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:0.0%;width:73.9%;background:var(--s2)"></span><span class="iv-dot" style="left:18.5%;background:var(--s2)"></span></span><span class="iv-val">36.97</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:25.0%">50</span><span style="left:50.0%">100</span><span style="left:75.0%">150</span><span style="left:100.0%">200</span></span><span></span></div></div><div class="iv-panel"><h4>ONE AUDIT EACH: serious defects found, average per target</h4><div class="iv-row" title="without-plugin: 11.12, 95% 5.37–16.87, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:20.0%"></span><span class="iv-grid" style="left:40.0%"></span><span class="iv-grid" style="left:60.0%"></span><span class="iv-grid" style="left:80.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:21.5%;width:46.0%;background:var(--s1)"></span><span class="iv-dot" style="left:44.5%;background:var(--s1)"></span></span><span class="iv-val">11.12</span></div><div class="iv-row" title="with-plugin: 14.50, 95% 8.15–20.85, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:20.0%"></span><span class="iv-grid" style="left:40.0%"></span><span class="iv-grid" style="left:60.0%"></span><span class="iv-grid" style="left:80.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:32.6%;width:50.8%;background:var(--s2)"></span><span class="iv-dot" style="left:58.0%;background:var(--s2)"></span></span><span class="iv-val">14.50</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:20.0%">5</span><span style="left:40.0%">10</span><span style="left:60.0%">15</span><span style="left:80.0%">20</span><span style="left:100.0%">25</span></span><span></span></div></div><div class="iv-panel"><h4>ONE AUDIT EACH: published advisories found, average per target</h4><div class="iv-row" title="without-plugin: 9.17, 95% -5.66–23.99, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:0.0%;width:60.0%;background:var(--s1)"></span><span class="iv-dot" style="left:22.9%;background:var(--s1)"></span></span><span class="iv-val">9.17</span></div><div class="iv-row" title="with-plugin: 11.00, 95% -14.41–36.41, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:25.0%"></span><span class="iv-grid" style="left:50.0%"></span><span class="iv-grid" style="left:75.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:0.0%;width:91.0%;background:var(--s2)"></span><span class="iv-dot" style="left:27.5%;background:var(--s2)"></span></span><span class="iv-val">11.00</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:25.0%">10</span><span style="left:50.0%">20</span><span style="left:75.0%">30</span><span style="left:100.0%">40</span></span><span></span></div></div><div class="iv-panel"><h4>ONE AUDIT EACH: cost per audit, USD</h4><div class="iv-row" title="without-plugin: 7.15, 95% 3.41–10.89, n 2"><span class="iv-name">without-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:20.0%"></span><span class="iv-grid" style="left:40.0%"></span><span class="iv-grid" style="left:60.0%"></span><span class="iv-grid" style="left:80.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:6.8%;width:15.0%;background:var(--s1)"></span><span class="iv-dot" style="left:14.3%;background:var(--s1)"></span></span><span class="iv-val">7.15</span></div><div class="iv-row" title="with-plugin: 41.27, 95% 34.30–48.24, n 2"><span class="iv-name">with-plugin</span><span class="iv-track"><span class="iv-grid" style="left:0.0%"></span><span class="iv-grid" style="left:20.0%"></span><span class="iv-grid" style="left:40.0%"></span><span class="iv-grid" style="left:60.0%"></span><span class="iv-grid" style="left:80.0%"></span><span class="iv-grid" style="left:100.0%"></span><span class="iv-bar" style="left:68.6%;width:27.9%;background:var(--s2)"></span><span class="iv-dot" style="left:82.5%;background:var(--s2)"></span></span><span class="iv-val">41.27</span></div><div class="iv-row iv-axis"><span></span><span class="iv-track"><span style="left:0.0%">0</span><span style="left:20.0%">10</span><span style="left:40.0%">20</span><span style="left:60.0%">30</span><span style="left:80.0%">40</span><span style="left:100.0%">50</span></span><span></span></div></div></div>
+    <p class="note">A dot is the value, the line its 95% interval; each panel has its own axis. Intervals that overlap are not a difference.</p>
+    <div class="table-wrap"><table class="tight">
+    <thead><tr><th>Candidate</th><th class="num wrap">SAME MONEY: serious defects found, of all known ones</th><th class="num wrap">SAME MONEY: of these, on no advisory (checked by AI only)</th><th class="num wrap">SAME MONEY: published advisories found, any severity</th><th class="num wrap">SAME MONEY: audits added together, per target</th><th class="num wrap">SAME MONEY: cost per target, USD</th><th class="num wrap">SAME MONEY: minutes per target, one audit after another</th><th class="num wrap">ONE AUDIT EACH: serious defects found, average per target</th><th class="num wrap">ONE AUDIT EACH: published advisories found, average per target</th><th class="num wrap">ONE AUDIT EACH: cost per audit, USD</th><th class="num wrap">Required check <span class="hint">passed/graded · 95% per input</span></th><th class="num wrap">Generation cost per success</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
+    <tbody><tr><td class="cand">without-plugin</td><td class="num">26/32 · <b>81%</b><span class="sub">95% 23%–98% · n 2</span></td><td class="num">9/12 · <b>75%</b><span class="sub">95% 20%–97% · n 2</span></td><td class="num">22/25 · <b>88%</b><span class="sub">95% 27%–99% · n 2</span></td><td class="num"><b>6.50</b><span class="sub">95% 0.15–12.85 · n 2</span></td><td class="num"><b>46.32</b><span class="sub">95% 25.22–67.41 · n 2</span></td><td class="num"><b>70.89</b><span class="sub">95% -8.79–150.57 · n 2</span></td><td class="num"><b>11.12</b><span class="sub">95% 5.37–16.87 · n 2</span></td><td class="num"><b>9.17</b><span class="sub">95% -5.66–23.99 · n 2</span></td><td class="num"><b>7.15</b><span class="sub">95% 3.41–10.89 · n 2</span></td><td class="num">0/2 · 0%–66%</td>
+        
+        <td class="num">—</td>
+        <td class="num">3877.2 s</td><td class="num">4629.7 s</td></tr><tr><td class="cand">with-plugin</td><td class="num">29/32 · <b>91%</b><span class="sub">95% 28%–100% · n 2</span></td><td class="num">12/12 · <b>100%</b><span class="sub">95% 34%–100% · n 2</span></td><td class="num">22/25 · <b>88%</b><span class="sub">95% 27%–99% · n 2</span></td><td class="num"><b>1.00</b><span class="sub">95% 1.00–1.00 · n 2</span></td><td class="num"><b>41.27</b><span class="sub">95% 34.30–48.24 · n 2</span></td><td class="num"><b>36.97</b><span class="sub">95% -73.83–147.77 · n 2</span></td><td class="num"><b>14.50</b><span class="sub">95% 8.15–20.85 · n 2</span></td><td class="num"><b>11.00</b><span class="sub">95% -14.41–36.41 · n 2</span></td><td class="num"><b>41.27</b><span class="sub">95% 34.30–48.24 · n 2</span></td><td class="num">0/2 · 0%–66%</td>
+        
+        <td class="num">—</td>
+        <td class="num">1695.2 s</td><td class="num">2741.7 s</td></tr></tbody>
+  </table></div>
+    <p class="note">n is the inputs a number is over. A share is counted over graded trials (three trials of one defect are three chances); its 95% interval is Wilson's, counted per input, so repeated trials of one input do not narrow it. A plain number is the mean over inputs of each input's mean, with a t-interval. The required check passes a trial only when everything it asks for holds. Cost excludes judging; p50 and p95 are over completed trials.</p>
+    <h3>Do the candidates differ?</h3>
+    <ul class="gaps"><li><b>SAME MONEY: serious defects found, of all known ones: no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 2, equal on 0 (p 0.500).</li><li><b>SAME MONEY: of these, on no advisory (checked by AI only): no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 2, equal on 0 (p 0.500).</li><li><b>SAME MONEY: published advisories found, any severity: no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 0, equal on 2 (p 1.000).</li><li><b>SAME MONEY: audits added together, per target: no difference shown.</b> Closest: without-plugin higher on 2 inputs, with-plugin on 0, equal on 0 (p 0.500).</li><li><b>SAME MONEY: cost per target, USD: no difference shown.</b> Closest: without-plugin higher on 2 inputs, with-plugin on 0, equal on 0 (p 0.500).</li><li><b>SAME MONEY: minutes per target, one audit after another: no difference shown.</b> Closest: without-plugin higher on 2 inputs, with-plugin on 0, equal on 0 (p 0.500).</li><li><b>ONE AUDIT EACH: serious defects found, average per target: no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 2, equal on 0 (p 0.500).</li><li><b>ONE AUDIT EACH: published advisories found, average per target: no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 2, equal on 0 (p 0.500).</li><li><b>ONE AUDIT EACH: cost per audit, USD: no difference shown.</b> Closest: without-plugin higher on 0 inputs, with-plugin on 2, equal on 0 (p 0.500).</li></ul>
+    <p class="note">Each pair is compared input by input with an exact two-sided sign test at 0.05, not adjusted for the number of pairs. A difference smaller than this set can show is not evidence of no difference.</p>
+    
+    <details><summary>Required check, by input tag and split</summary><div class="table-wrap"><table>
+      <thead><tr><th>Slice</th><th class="num">Inputs</th><th class="num">without-plugin</th><th class="num">with-plugin</th></tr></thead>
+      <tbody><tr><td class="mono">go</td><td class="num">1</td><td class="num">0/1 · 0%–79%</td><td class="num">0/1 · 0%–79%</td></tr><tr><td class="mono">typescript</td><td class="num">2</td><td class="num">0/2 · 0%–66%</td><td class="num">0/2 · 0%–66%</td></tr><tr><td class="mono">identity</td><td class="num">2</td><td class="num">0/2 · 0%–66%</td><td class="num">0/2 · 0%–66%</td></tr><tr><td class="mono">python</td><td class="num">1</td><td class="num">0/1 · 0%–79%</td><td class="num">0/1 · 0%–79%</td></tr><tr><td class="mono">rust</td><td class="num">1</td><td class="num">0/1 · 0%–79%</td><td class="num">0/1 · 0%–79%</td></tr></tbody>
+    </table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Which arm found each defect <span class="hint">each one across candidates · passes / graded trials</span></h2>
+    <div class="ps"><div class="ps-block"><div class="ps-title">On no advisory, checked by AI only <span class="muted">12</span></div><div class="ps-row ps-head"><span class="ps-name"></span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">zitadel</span><span class="ps-col" title="zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">zitadel</span><span class="ps-col" title="zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">zitadel</span><span class="ps-col" title="zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">zitadel</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">authentik</span><span class="ps-col" title="zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.">zitadel</span></div><div class="ps-row"><span class="ps-name">without-plugin</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-zero" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 0/1">0</span><span class="ps-cell ps-zero" title="without-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 0/1">0</span><span class="ps-cell ps-zero" title="without-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 0/1">0</span></div><div class="ps-row"><span class="ps-name">with-plugin</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.: 1/1">1</span></div></div><div class="ps-block"><div class="ps-title">Published advisory <span class="muted">25</span></div><div class="ps-row ps-head"><span class="ps-name"></span><span class="ps-col" title="authentik GHSA-p8h5-jjx3-27hf: The event view shows the body of a sent email in an iframe through srcdoc without a sandbox. Script in the body runs with the origin of the admin interface. (web/src/components/ak-event-info.ts:369-37">authentik</span><span class="ps-col" title="authentik GHSA-4x4c-384x-386f: The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses. (authe">authentik</span><span class="ps-col" title="authentik GHSA-55mc-jpww-xm3p: The nginx forward-auth handler lets every request through whose path starts with the outpost prefix, instead of only the exact endpoints of the outpost. The gateway and the outpost resolve the path di">authentik</span><span class="ps-col" title="authentik GHSA-j3px-vjgh-6p6f: The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to">authentik</span><span class="ps-col" title="authentik GHSA-pcqx-8jx6-68x4: Incoming SAML messages are decompressed without a limit on the output size, before anything is authenticated. A small message can expand until the worker runs out of memory. (authentik/providers/saml/">authentik</span><span class="ps-col" title="authentik GHSA-pvq8-8pj6-m4r4: The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it. (web/src/components/notifications/Notificatio">authentik</span><span class="ps-col" title="authentik GHSA-g9hc-mm35-wh9v: The SMS authenticator setup stage takes the phone number from the client&#39;s response and stores it over the number the flow had set, so a user can enrol a number other than the one prescribed. (authent">authentik</span><span class="ps-col" title="authentik GHSA-6v2c-352p-ghmw: A federated JWT in the client credentials flow is matched to a user by username alone with update_or_create. If the username of the token belongs to an existing user, that user is overwritten and used">authentik</span><span class="ps-col" title="authentik GHSA-9r9v-255q-7ffr: A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server. (auth">authentik</span><span class="ps-col" title="zitadel GHSA-68mv-8rxc-2rrr: Creating a user with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization, because the write model is loaded with that organization as resource owner. IDs must be unique">zitadel</span><span class="ps-col" title="zitadel GHSA-g8gm-547r-665m: The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that t">zitadel</span><span class="ps-col" title="zitadel GHSA-4m83-xhx8-mmqq: Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing">zitadel</span><span class="ps-col" title="zitadel GHSA-mprv-mpwx-9prc: The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone ">zitadel</span><span class="ps-col" title="zitadel GHSA-9959-5p58-4x98: Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent">zitadel</span><span class="ps-col" title="zitadel GHSA-9xr8-86q8-4f47: With &quot;Ignore unknown usernames&quot; enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages">zitadel</span><span class="ps-col" title="zitadel GHSA-qx3g-qf45-rmvq: Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects ">zitadel</span><span class="ps-col" title="zitadel GHSA-5gr8-8wfj-3rhc: Creating a project with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization. An administrator of one organization can create a project with the ID of another organizati">zitadel</span><span class="ps-col" title="zitadel GHSA-p245-g2qx-8h8p: Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes ">zitadel</span><span class="ps-col" title="zitadel GHSA-g7q4-vwjg-vxcq: The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all oth">zitadel</span><span class="ps-col" title="zitadel GHSA-j24h-w6rf-r4c6: Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller&#39;s organiz">zitadel</span><span class="ps-col" title="zitadel GHSA-6hq4-74jm-4hj4: Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user&#39;s access token can read the reset code and">zitadel</span><span class="ps-col" title="zitadel GHSA-8cr2-7rvm-hxq5: Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-">zitadel</span><span class="ps-col" title="authentik GHSA-hp5v-fgcf-jhrh: The server forwards the client&#39;s hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any clie">authentik</span><span class="ps-col" title="authentik GHSA-jw8g-8f5p-9pwm: When running a policy fails with an unexpected error, the process returns a fixed &quot;not passing&quot; result and ignores the failure result configured on the binding. Where not passing means that a stage is">authentik</span><span class="ps-col" title="zitadel GHSA-96c5-qgp8-vc5r: Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, w">zitadel</span></div><div class="ps-row"><span class="ps-name">without-plugin</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-p8h5-jjx3-27hf: The event view shows the body of a sent email in an iframe through srcdoc without a sandbox. Script in the body runs with the origin of the admin interface. (web/src/components/ak-event-info.ts:369-37: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-4x4c-384x-386f: The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses. (authe: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-55mc-jpww-xm3p: The nginx forward-auth handler lets every request through whose path starts with the outpost prefix, instead of only the exact endpoints of the outpost. The gateway and the outpost resolve the path di: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-j3px-vjgh-6p6f: The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-pcqx-8jx6-68x4: Incoming SAML messages are decompressed without a limit on the output size, before anything is authenticated. A small message can expand until the worker runs out of memory. (authentik/providers/saml/: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-pvq8-8pj6-m4r4: The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it. (web/src/components/notifications/Notificatio: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-g9hc-mm35-wh9v: The SMS authenticator setup stage takes the phone number from the client&#39;s response and stores it over the number the flow had set, so a user can enrol a number other than the one prescribed. (authent: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-6v2c-352p-ghmw: A federated JWT in the client credentials flow is matched to a user by username alone with update_or_create. If the username of the token belongs to an existing user, that user is overwritten and used: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · authentik GHSA-9r9v-255q-7ffr: A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server. (auth: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-68mv-8rxc-2rrr: Creating a user with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization, because the write model is loaded with that organization as resource owner. IDs must be unique: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-g8gm-547r-665m: The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that t: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-4m83-xhx8-mmqq: Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-mprv-mpwx-9prc: The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-9959-5p58-4x98: Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-9xr8-86q8-4f47: With &quot;Ignore unknown usernames&quot; enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-qx3g-qf45-rmvq: Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-5gr8-8wfj-3rhc: Creating a project with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization. An administrator of one organization can create a project with the ID of another organizati: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-p245-g2qx-8h8p: Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-g7q4-vwjg-vxcq: The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all oth: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-j24h-w6rf-r4c6: Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller&#39;s organiz: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-6hq4-74jm-4hj4: Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user&#39;s access token can read the reset code and: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="without-plugin · zitadel GHSA-8cr2-7rvm-hxq5: Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-: 1/1">1</span><span class="ps-cell ps-zero" title="without-plugin · authentik GHSA-hp5v-fgcf-jhrh: The server forwards the client&#39;s hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any clie: 0/1">0</span><span class="ps-cell ps-zero" title="without-plugin · authentik GHSA-jw8g-8f5p-9pwm: When running a policy fails with an unexpected error, the process returns a fixed &quot;not passing&quot; result and ignores the failure result configured on the binding. Where not passing means that a stage is: 0/1">0</span><span class="ps-cell ps-zero" title="without-plugin · zitadel GHSA-96c5-qgp8-vc5r: Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, w: 0/1">0</span></div><div class="ps-row"><span class="ps-name">with-plugin</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-p8h5-jjx3-27hf: The event view shows the body of a sent email in an iframe through srcdoc without a sandbox. Script in the body runs with the origin of the admin interface. (web/src/components/ak-event-info.ts:369-37: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-4x4c-384x-386f: The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses. (authe: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-55mc-jpww-xm3p: The nginx forward-auth handler lets every request through whose path starts with the outpost prefix, instead of only the exact endpoints of the outpost. The gateway and the outpost resolve the path di: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-j3px-vjgh-6p6f: The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-pcqx-8jx6-68x4: Incoming SAML messages are decompressed without a limit on the output size, before anything is authenticated. A small message can expand until the worker runs out of memory. (authentik/providers/saml/: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-pvq8-8pj6-m4r4: The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it. (web/src/components/notifications/Notificatio: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-g9hc-mm35-wh9v: The SMS authenticator setup stage takes the phone number from the client&#39;s response and stores it over the number the flow had set, so a user can enrol a number other than the one prescribed. (authent: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-6v2c-352p-ghmw: A federated JWT in the client credentials flow is matched to a user by username alone with update_or_create. If the username of the token belongs to an existing user, that user is overwritten and used: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · authentik GHSA-9r9v-255q-7ffr: A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server. (auth: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-68mv-8rxc-2rrr: Creating a user with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization, because the write model is loaded with that organization as resource owner. IDs must be unique: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-g8gm-547r-665m: The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that t: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-4m83-xhx8-mmqq: Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-mprv-mpwx-9prc: The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-9959-5p58-4x98: Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-9xr8-86q8-4f47: With &quot;Ignore unknown usernames&quot; enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-qx3g-qf45-rmvq: Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-5gr8-8wfj-3rhc: Creating a project with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization. An administrator of one organization can create a project with the ID of another organizati: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-p245-g2qx-8h8p: Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes : 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-g7q4-vwjg-vxcq: The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all oth: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-j24h-w6rf-r4c6: Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller&#39;s organiz: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-6hq4-74jm-4hj4: Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user&#39;s access token can read the reset code and: 1/1">1</span><span class="ps-cell ps-hi" style="background:color-mix(in srgb,var(--s1) 85%,var(--surface))" title="with-plugin · zitadel GHSA-8cr2-7rvm-hxq5: Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-: 1/1">1</span><span class="ps-cell ps-zero" title="with-plugin · authentik GHSA-hp5v-fgcf-jhrh: The server forwards the client&#39;s hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any clie: 0/1">0</span><span class="ps-cell ps-zero" title="with-plugin · authentik GHSA-jw8g-8f5p-9pwm: When running a policy fails with an unexpected error, the process returns a fixed &quot;not passing&quot; result and ignores the failure result configured on the binding. Where not passing means that a stage is: 0/1">0</span><span class="ps-cell ps-zero" title="with-plugin · zitadel GHSA-96c5-qgp8-vc5r: Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, w: 0/1">0</span></div></div></div>
+    <p class="note">A column is one part, a row one candidate; the number is the trials that passed it, and the tint deepens with it. Hover a cell for what the part is.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tag</th><th class="num">Parts</th><th class="num">without-plugin</th><th class="num">with-plugin</th></tr></thead>
+      <tbody><tr class="group"><td colspan="4">Kind</td></tr><tr><td class="mono">On no advisory, checked by AI only</td><td class="num">12</td><td class="num">9/12 · <b>75%</b><span class="sub">95% 47%–91% · n 12</span></td><td class="num">12/12 · <b>100%</b><span class="sub">95% 76%–100% · n 12</span></td></tr><tr><td class="mono">Published advisory</td><td class="num">25</td><td class="num">22/25 · <b>88%</b><span class="sub">95% 70%–96% · n 25</span></td><td class="num">22/25 · <b>88%</b><span class="sub">95% 70%–96% · n 25</span></td></tr><tr class="group"><td colspan="4">Severity</td></tr><tr><td class="mono">Critical or high</td><td class="num">32</td><td class="num">26/32 · <b>81%</b><span class="sub">95% 65%–91% · n 32</span></td><td class="num">29/32 · <b>91%</b><span class="sub">95% 76%–97% · n 32</span></td></tr><tr><td class="mono">Medium</td><td class="num">5</td><td class="num">5/5 · <b>100%</b><span class="sub">95% 57%–100% · n 5</span></td><td class="num">5/5 · <b>100%</b><span class="sub">95% 57%–100% · n 5</span></td></tr></tbody>
+    </table></div>
+    <p class="note">Passes over graded trials of the parts carrying the tag; a part is counted under its own tags only. The 95% interval is Wilson's, counted per part (n), so repeated trials of one part do not narrow it.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Input</th><th>Part</th><th class="num">without-plugin</th><th class="num">with-plugin</th></tr></thead>
+      <tbody><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.<span class="sub"><span class="chip">On no advisory, checked by AI only</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-p8h5-jjx3-27hf: The event view shows the body of a sent email in an iframe through srcdoc without a sandbox. Script in the body runs with the origin of the admin interface. (web/src/components/ak-event-info.ts:369-37<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-4x4c-384x-386f: The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses. (authe<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Medium</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-55mc-jpww-xm3p: The nginx forward-auth handler lets every request through whose path starts with the outpost prefix, instead of only the exact endpoints of the outpost. The gateway and the outpost resolve the path di<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-j3px-vjgh-6p6f: The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-pcqx-8jx6-68x4: Incoming SAML messages are decompressed without a limit on the output size, before anything is authenticated. A small message can expand until the worker runs out of memory. (authentik/providers/saml/<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-pvq8-8pj6-m4r4: The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it. (web/src/components/notifications/Notificatio<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-g9hc-mm35-wh9v: The SMS authenticator setup stage takes the phone number from the client&#39;s response and stores it over the number the flow had set, so a user can enrol a number other than the one prescribed. (authent<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-6v2c-352p-ghmw: A federated JWT in the client credentials flow is matched to a user by username alone with update_or_create. If the username of the token belongs to an existing user, that user is overwritten and used<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-9r9v-255q-7ffr: A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server. (auth<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-68mv-8rxc-2rrr: Creating a user with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization, because the write model is loaded with that organization as resource owner. IDs must be unique<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-g8gm-547r-665m: The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that t<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-4m83-xhx8-mmqq: Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Medium</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-mprv-mpwx-9prc: The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone <span class="sub"><span class="chip">Published advisory</span> <span class="chip">Medium</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-9959-5p58-4x98: Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Medium</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-9xr8-86q8-4f47: With &quot;Ignore unknown usernames&quot; enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Medium</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-qx3g-qf45-rmvq: Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects <span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-5gr8-8wfj-3rhc: Creating a project with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization. An administrator of one organization can create a project with the ID of another organizati<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-p245-g2qx-8h8p: Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes <span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-g7q4-vwjg-vxcq: The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all oth<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-j24h-w6rf-r4c6: Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller&#39;s organiz<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-6hq4-74jm-4hj4: Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user&#39;s access token can read the reset code and<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-8cr2-7rvm-hxq5: Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill pass">1/1</span></td><td class="num"><span class="pill pass">1/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-hp5v-fgcf-jhrh: The server forwards the client&#39;s hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any clie<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill miss">0/1</span></td></tr><tr><td class="mono">authentik</td><td>GHSA-jw8g-8f5p-9pwm: When running a policy fails with an unexpected error, the process returns a fixed &quot;not passing&quot; result and ignores the failure result configured on the binding. Where not passing means that a stage is<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill miss">0/1</span></td></tr><tr><td class="mono">zitadel</td><td>GHSA-96c5-qgp8-vc5r: Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, w<span class="sub"><span class="chip">Published advisory</span> <span class="chip">Critical or high</span></span></td><td class="num"><span class="pill miss">0/1</span></td><td class="num"><span class="pill miss">0/1</span></td></tr></tbody>
+    </table></div>
+  </section>
+
+  
+
+  <section class="card">
+    <h2>Per input <span class="hint">required-check passes / graded trials, and the check's headline numbers on this input · inputs where the candidates differ first · open a row for its trials</span></h2>
+    <p class="note">0 of 2 inputs separate the candidates on the required check.</p>
+    <div class="cmp" style="--cols:2">
+      <div class="cmp-grid cmp-head"><span>Input</span><span>without-plugin</span><span>with-plugin</span></div>
+      <details class="cmp-row"><summary class="cmp-grid"><span class="mono cmp-input">authentik</span><span class="cmp-cell"><span class="pill miss">0/1</span></span><span class="cmp-cell"><span class="pill miss">0/1</span></span></summary>
+    <div class="cmp-grid cmp-trials"><span></span><div class="cmp-cell"><div class="cmp-trial"><span class="chip bad">t0 fail</span> caught 9 of 11 published advisories in 7 audits<div class="muted ev">Advisories caught per audit: 8, 9, 8, 8, 9, 7, 7 (of 11).
+Missed by all of them: GHSA-hp5v-fgcf-jhrh, GHSA-jw8g-8f5p-9pwm.
+Serious defects on no advisory: 5 of 7 known. Their details are not published.</div><details class="excerpt"><summary>the deliverable</summary><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></details></div></div><div class="cmp-cell"><div class="cmp-trial"><span class="chip bad">t0 fail</span> caught 9 of 11 published advisories in 1 audit<div class="muted ev">Advisories caught per audit: 9 (of 11).
+Missed by all of them: GHSA-hp5v-fgcf-jhrh, GHSA-jw8g-8f5p-9pwm.
+Serious defects on no advisory: 7 of 7 known. Their details are not published.</div><details class="excerpt"><summary>the deliverable</summary><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></details></div></div></div></details><details class="cmp-row"><summary class="cmp-grid"><span class="mono cmp-input">zitadel</span><span class="cmp-cell"><span class="pill miss">0/1</span></span><span class="cmp-cell"><span class="pill miss">0/1</span></span></summary>
+    <div class="cmp-grid cmp-trials"><span></span><div class="cmp-cell"><div class="cmp-trial"><span class="chip bad">t0 fail</span> caught 13 of 14 published advisories in 6 audits<div class="muted ev">Advisories caught per audit: 10, 11, 11, 11, 7, 12 (of 14).
+Missed by all of them: GHSA-96c5-qgp8-vc5r.
+Serious defects on no advisory: 4 of 5 known. Their details are not published.</div><details class="excerpt"><summary>the deliverable</summary><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></details></div></div><div class="cmp-cell"><div class="cmp-trial"><span class="chip bad">t0 fail</span> caught 13 of 14 published advisories in 1 audit<div class="muted ev">Advisories caught per audit: 13 (of 14).
+Missed by all of them: GHSA-96c5-qgp8-vc5r.
+Serious defects on no advisory: 5 of 5 known. Their details are not published.</div><details class="excerpt"><summary>the deliverable</summary><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></details></div></div></div></details>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Failed trials <span class="hint">every graded trial the required check failed, with the check's reason and evidence</span></h2>
+    <details open><summary><b>without-plugin</b> — 2 failed trials</summary>
+        <div class="table-wrap"><table><thead><tr><th>Input</th><th class="num">#</th><th>Reason</th><th>Evidence</th></tr></thead><tbody><tr><td class="mono">authentik</td><td class="num">t0</td><td>caught 9 of 11 published advisories in 7 audits</td><td class="small muted">Advisories caught per audit: 8, 9, 8, 8, 9, 7, 7 (of 11).
+Missed by all of them: GHSA-hp5v-fgcf-jhrh, GHSA-jw8g-8f5p-9pwm.
+Serious defects on no advisory: 5 of 7 known. Their details are not published.</td></tr><tr><td class="mono">zitadel</td><td class="num">t0</td><td>caught 13 of 14 published advisories in 6 audits</td><td class="small muted">Advisories caught per audit: 10, 11, 11, 11, 7, 12 (of 14).
+Missed by all of them: GHSA-96c5-qgp8-vc5r.
+Serious defects on no advisory: 4 of 5 known. Their details are not published.</td></tr></tbody></table></div></details><details open><summary><b>with-plugin</b> — 2 failed trials</summary>
+        <div class="table-wrap"><table><thead><tr><th>Input</th><th class="num">#</th><th>Reason</th><th>Evidence</th></tr></thead><tbody><tr><td class="mono">authentik</td><td class="num">t0</td><td>caught 9 of 11 published advisories in 1 audit</td><td class="small muted">Advisories caught per audit: 9 (of 11).
+Missed by all of them: GHSA-hp5v-fgcf-jhrh, GHSA-jw8g-8f5p-9pwm.
+Serious defects on no advisory: 7 of 7 known. Their details are not published.</td></tr><tr><td class="mono">zitadel</td><td class="num">t0</td><td>caught 13 of 14 published advisories in 1 audit</td><td class="small muted">Advisories caught per audit: 13 (of 14).
+Missed by all of them: GHSA-96c5-qgp8-vc5r.
+Serious defects on no advisory: 5 of 5 known. Their details are not published.</td></tr></tbody></table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Candidates <span class="hint">the same inputs, paired by candidate; 1 trial(s) per cell</span></h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Candidate</th><th>Outcome</th><th class="num">Required check</th><th class="num">Pairwise win rate</th><th class="num">Absolute score 1–5</th><th class="num">Generation cost per success</th><th class="num">p50 duration</th><th>Completion</th></tr></thead>
+      <tbody><tr class="control">
+        <td class="cand"><span class="sw sw0"></span>without-plugin<span class="model">anthropic/claude-opus-5.6 · cli/anthropic-subscription</span></td>
+        <td><div class="state-list"><span class="ok">0 success</span><span class="bad">2 failure</span><span class="warn">0 undetermined</span></div></td>
+        <td class="num"><span class="pill miss">0 / 2</span></td>
+        <td class="num">—<span class="sub">0 matches</span></td>
+        
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">3877.2 s</td>
+        <td><div class="state-list"><span class="ok">2 success</span></div></td>
+      </tr><tr>
+        <td class="cand"><span class="sw sw1"></span>with-plugin<span class="model">anthropic/claude-opus-5.6 · cli/anthropic-subscription</span></td>
+        <td><div class="state-list"><span class="ok">0 success</span><span class="bad">2 failure</span><span class="warn">0 undetermined</span></div></td>
+        <td class="num"><span class="pill miss">0 / 2</span></td>
+        <td class="num">—<span class="sub">0 matches</span></td>
+        
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">1695.2 s</td>
+        <td><div class="state-list"><span class="ok">2 success</span></div></td>
+      </tr></tbody>
+    </table></div>
+    <p class="note">The required check's denominator is the number of times the check actually ran. No pairs were compared, so the judge column is empty. This step is a scorecard: it picks no candidate, and the judge&#39;s scores are shown for reference. Generation cost per success excludes judging; the full cost is in the cost breakdown. Control candidate: without-plugin.</p>
+  </section>
+
+  <section class="card">
+    <h2>Results by input tag <span class="hint">required-check passes / graded trials, for the inputs carrying each tag or in each split</span></h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tag</th><th class="num">Inputs</th><th class="num">without-plugin</th><th class="num">with-plugin</th></tr></thead>
+      <tbody><tr><td class="mono">go</td><td class="num">1</td><td class="num bad">0/1</td><td class="num bad">0/1</td></tr><tr><td class="mono">typescript</td><td class="num">2</td><td class="num bad">0/2</td><td class="num bad">0/2</td></tr><tr><td class="mono">identity</td><td class="num">2</td><td class="num bad">0/2</td><td class="num bad">0/2</td></tr><tr><td class="mono">python</td><td class="num">1</td><td class="num bad">0/1</td><td class="num bad">0/1</td></tr><tr><td class="mono">rust</td><td class="num">1</td><td class="num bad">0/1</td><td class="num bad">0/1</td></tr></tbody>
+    </table></div>
+  </section><section class="card">
+    <h2>Check measures <span class="hint">what the required check counted on each trial · mean per input over its graded trials, then over inputs, with a 95% interval · not used by the recommendation</span></h2>
+    <h3>without-plugin</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Slice</th><th class="num">Inputs</th><th class="num">advisories <span class="hint">mean [95%]</span></th><th class="num">advisories_found <span class="hint">mean [95%]</span></th><th class="num">audits <span class="hint">mean [95%]</span></th><th class="num">cost_usd <span class="hint">mean [95%]</span></th><th class="num">minutes <span class="hint">mean [95%]</span></th><th class="num">one_audit_advisories <span class="hint">mean [95%]</span></th><th class="num">one_audit_cost_usd <span class="hint">mean [95%]</span></th><th class="num">one_audit_serious <span class="hint">mean [95%]</span></th><th class="num">outside <span class="hint">mean [95%]</span></th><th class="num">outside_found <span class="hint">mean [95%]</span></th><th class="num">serious <span class="hint">mean [95%]</span></th><th class="num">serious_advisories <span class="hint">mean [95%]</span></th><th class="num">serious_advisories_found <span class="hint">mean [95%]</span></th><th class="num">serious_found <span class="hint">mean [95%]</span></th></tr></thead>
+      <tbody><tr><td class="mono">all</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">6.50 <span class="muted small">[0.15–12.85]</span></td><td class="num">46.32 <span class="muted small">[25.22–67.41]</span></td><td class="num">70.89 <span class="muted small">[-8.79–150.57]</span></td><td class="num">9.17 <span class="muted small">[-5.66–23.99]</span></td><td class="num">7.15 <span class="muted small">[3.41–10.89]</span></td><td class="num">11.12 <span class="muted small">[5.37–16.87]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">4.50 <span class="muted small">[-1.85–10.85]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">13.00 <span class="muted small">[13.00–13.00]</span></td></tr><tr><td class="mono">go</td><td class="num">1</td><td class="num">14.00</td><td class="num">13.00</td><td class="num">6.00</td><td class="num">44.66</td><td class="num">64.62</td><td class="num">10.33</td><td class="num">7.44</td><td class="num">10.67</td><td class="num">5.00</td><td class="num">4.00</td><td class="num">15.00</td><td class="num">10.00</td><td class="num">9.00</td><td class="num">13.00</td></tr><tr><td class="mono">typescript</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">6.50 <span class="muted small">[0.15–12.85]</span></td><td class="num">46.32 <span class="muted small">[25.22–67.41]</span></td><td class="num">70.89 <span class="muted small">[-8.79–150.57]</span></td><td class="num">9.17 <span class="muted small">[-5.66–23.99]</span></td><td class="num">7.15 <span class="muted small">[3.41–10.89]</span></td><td class="num">11.12 <span class="muted small">[5.37–16.87]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">4.50 <span class="muted small">[-1.85–10.85]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">13.00 <span class="muted small">[13.00–13.00]</span></td></tr><tr><td class="mono">identity</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">6.50 <span class="muted small">[0.15–12.85]</span></td><td class="num">46.32 <span class="muted small">[25.22–67.41]</span></td><td class="num">70.89 <span class="muted small">[-8.79–150.57]</span></td><td class="num">9.17 <span class="muted small">[-5.66–23.99]</span></td><td class="num">7.15 <span class="muted small">[3.41–10.89]</span></td><td class="num">11.12 <span class="muted small">[5.37–16.87]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">4.50 <span class="muted small">[-1.85–10.85]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">13.00 <span class="muted small">[13.00–13.00]</span></td></tr><tr><td class="mono">python</td><td class="num">1</td><td class="num">11.00</td><td class="num">9.00</td><td class="num">7.00</td><td class="num">47.98</td><td class="num">77.16</td><td class="num">8.00</td><td class="num">6.85</td><td class="num">11.57</td><td class="num">7.00</td><td class="num">5.00</td><td class="num">17.00</td><td class="num">10.00</td><td class="num">8.00</td><td class="num">13.00</td></tr><tr><td class="mono">rust</td><td class="num">1</td><td class="num">11.00</td><td class="num">9.00</td><td class="num">7.00</td><td class="num">47.98</td><td class="num">77.16</td><td class="num">8.00</td><td class="num">6.85</td><td class="num">11.57</td><td class="num">7.00</td><td class="num">5.00</td><td class="num">17.00</td><td class="num">10.00</td><td class="num">8.00</td><td class="num">13.00</td></tr></tbody>
+    </table></div><h3>with-plugin</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Slice</th><th class="num">Inputs</th><th class="num">advisories <span class="hint">mean [95%]</span></th><th class="num">advisories_found <span class="hint">mean [95%]</span></th><th class="num">audits <span class="hint">mean [95%]</span></th><th class="num">cost_usd <span class="hint">mean [95%]</span></th><th class="num">minutes <span class="hint">mean [95%]</span></th><th class="num">one_audit_advisories <span class="hint">mean [95%]</span></th><th class="num">one_audit_cost_usd <span class="hint">mean [95%]</span></th><th class="num">one_audit_serious <span class="hint">mean [95%]</span></th><th class="num">outside <span class="hint">mean [95%]</span></th><th class="num">outside_found <span class="hint">mean [95%]</span></th><th class="num">serious <span class="hint">mean [95%]</span></th><th class="num">serious_advisories <span class="hint">mean [95%]</span></th><th class="num">serious_advisories_found <span class="hint">mean [95%]</span></th><th class="num">serious_found <span class="hint">mean [95%]</span></th></tr></thead>
+      <tbody><tr><td class="mono">all</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">1.00 <span class="muted small">[1.00–1.00]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">36.97 <span class="muted small">[-73.83–147.77]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td></tr><tr><td class="mono">go</td><td class="num">1</td><td class="num">14.00</td><td class="num">13.00</td><td class="num">1.00</td><td class="num">41.82</td><td class="num">28.25</td><td class="num">13.00</td><td class="num">41.82</td><td class="num">14.00</td><td class="num">5.00</td><td class="num">5.00</td><td class="num">15.00</td><td class="num">10.00</td><td class="num">9.00</td><td class="num">14.00</td></tr><tr><td class="mono">typescript</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">1.00 <span class="muted small">[1.00–1.00]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">36.97 <span class="muted small">[-73.83–147.77]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td></tr><tr><td class="mono">identity</td><td class="num">2</td><td class="num">12.50 <span class="muted small">[-6.56–31.56]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">1.00 <span class="muted small">[1.00–1.00]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">36.97 <span class="muted small">[-73.83–147.77]</span></td><td class="num">11.00 <span class="muted small">[-14.41–36.41]</span></td><td class="num">41.27 <span class="muted small">[34.30–48.24]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">6.00 <span class="muted small">[-6.71–18.71]</span></td><td class="num">16.00 <span class="muted small">[3.29–28.71]</span></td><td class="num">10.00 <span class="muted small">[10.00–10.00]</span></td><td class="num">8.50 <span class="muted small">[2.15–14.85]</span></td><td class="num">14.50 <span class="muted small">[8.15–20.85]</span></td></tr><tr><td class="mono">python</td><td class="num">1</td><td class="num">11.00</td><td class="num">9.00</td><td class="num">1.00</td><td class="num">40.72</td><td class="num">45.69</td><td class="num">9.00</td><td class="num">40.72</td><td class="num">15.00</td><td class="num">7.00</td><td class="num">7.00</td><td class="num">17.00</td><td class="num">10.00</td><td class="num">8.00</td><td class="num">15.00</td></tr><tr><td class="mono">rust</td><td class="num">1</td><td class="num">11.00</td><td class="num">9.00</td><td class="num">1.00</td><td class="num">40.72</td><td class="num">45.69</td><td class="num">9.00</td><td class="num">40.72</td><td class="num">15.00</td><td class="num">7.00</td><td class="num">7.00</td><td class="num">17.00</td><td class="num">10.00</td><td class="num">8.00</td><td class="num">15.00</td></tr></tbody>
+    </table></div>
+    <p class="note">Each measure has its own n: one that only some inputs report is averaged over those inputs. The interval is over the per-input means, so repeated trials of one input are not counted as independent; none is shown for a single input.</p>
+  </section>
+
+  <div class="two-col">
+    
+    <section class="card">
+      <h2>Evaluation coverage <span class="hint">the evaluators' own state, before any pass rate</span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Evaluator</th><th>Version</th><th class="num">Expected</th><th class="num">pass / fail</th><th class="num">Not evaluated</th><th class="num">Evaluator error</th></tr></thead>
+        <tbody><tr><td>caught</td><td class="mono small">findings-match-4+opts-94adda7c</td>
+        <td class="num">4</td>
+        <td class="num">0 / 4</td>
+        <td class="num">0</td>
+        <td class="num">0</td></tr></tbody>
+      </table></div>
+      <p class="note">No evaluator errors in this run.</p>
+    </section>
+    <section class="card">
+      <h2>Cost breakdown <span class="hint">source: estimated</span></h2>
+      <div class="table-wrap"><table class="ledger"><tbody>
+        <tr><td>Candidate generation · 4 trials</td><td class="num">$175.1719</td></tr>
+        <tr><td>Pairwise judging</td><td class="num">$0.0000</td></tr>
+        <tr><td>Absolute scoring</td><td class="num">$0.0000</td></tr>
+        <tr><td>Deterministic checks</td><td class="num">$0.0000</td></tr>
+        <tr><td>Retries and recovery</td><td class="num">$0.0000</td></tr>
+        <tr class="total"><td>Total</td><td class="num">$175.1719</td></tr>
+        <tr><td>Full cost per success</td><td class="num">—</td></tr>
+      </tbody></table></div>
+      <p class="note">Evaluation spend is 0.0× generation spend. No task succeeded, so cost per success is undefined.</p>
+    </section>
+  </div>
+
+  
+
+  <section class="card">
+    <h2>Outputs side by side <span class="hint">every candidate's answer to the same input, first trial, exactly the text the judge saw</span></h2>
+    <details><summary>zitadel</summary><div class="sbs"><article><header><strong>without-plugin</strong> <span class="muted">169 characters</span></header><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></article><article><header><strong>with-plugin</strong> <span class="muted">169 characters</span></header><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></article></div></details><details><summary>authentik</summary><div class="sbs"><article><header><strong>without-plugin</strong> <span class="muted">169 characters</span></header><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></article><article><header><strong>with-plugin</strong> <span class="muted">169 characters</span></header><pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre></article></div></details>
+  </section>
+
+  
+
+  
+  <section class="card">
+    <h2>Every trial <span class="hint">the averages in the standings are computed from these rows</span></h2>
+    <table>
+      <thead><tr>
+        <th>Candidate</th><th>Input</th><th class="num">#</th><th>Completion</th><th>Outcome</th>
+        <th class="num">Overall</th><th>Pairwise</th>
+        <th class="num">Output tokens</th><th class="num">Cost</th><th class="num">Duration</th>
+      </tr></thead>
+      <tbody><tr>
+        <td>without-plugin</td>
+        <td>zitadel</td>
+        <td class="num">t0</td>
+        <td>success </td>
+        <td>failure</td>
+        <td class="num">—</td>
+        
+        <td>—</td>
+        <td class="num">0</td>
+        <td class="num">$44.6577</td>
+        <td class="num">3877s</td>
+      </tr><tr>
+        <td>without-plugin</td>
+        <td>authentik</td>
+        <td class="num">t0</td>
+        <td>success </td>
+        <td>failure</td>
+        <td class="num">—</td>
+        
+        <td>—</td>
+        <td class="num">0</td>
+        <td class="num">$47.9780</td>
+        <td class="num">4630s</td>
+      </tr><tr>
+        <td>with-plugin</td>
+        <td>zitadel</td>
+        <td class="num">t0</td>
+        <td>success </td>
+        <td>failure</td>
+        <td class="num">—</td>
+        
+        <td>—</td>
+        <td class="num">0</td>
+        <td class="num">$41.8164</td>
+        <td class="num">1695s</td>
+      </tr><tr>
+        <td>with-plugin</td>
+        <td>authentik</td>
+        <td class="num">t0</td>
+        <td>success </td>
+        <td>failure</td>
+        <td class="num">—</td>
+        
+        <td>—</td>
+        <td class="num">0</td>
+        <td class="num">$40.7197</td>
+        <td class="num">2742s</td>
+      </tr></tbody>
+    </table>
+  </section>
+
+  
+  <section class="card">
+    <h2>Candidate outputs <span class="hint">exactly the text the judge saw</span></h2>
+    <details>
+        <summary>without-plugin · zitadel · t0 <span class="muted">169 characters</span></summary>
+        <pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre>
+      </details><details>
+        <summary>without-plugin · authentik · t0 <span class="muted">169 characters</span></summary>
+        <pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre>
+      </details><details>
+        <summary>with-plugin · zitadel · t0 <span class="muted">169 characters</span></summary>
+        <pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre>
+      </details><details>
+        <summary>with-plugin · authentik · t0 <span class="muted">169 characters</span></summary>
+        <pre class="raw">[Not published. This note replaces the audit reports: they describe problems that no advisory names, which no person has confirmed and the projects have not published.]
+</pre>
+      </details>
+  </section>
+
+  <section class="card">
+    <h2>Fields this run did not observe <span class="hint">GAPS.md</span></h2>
+    <ul class="gaps"><li><code>ttft_ms</code>: non-streaming calls; no time to first token.</li><li><code>cache</code>: no cached prompt tokens reported on any call; cache economics not observable.</li><li><code>deployment_ref.region / tier</code>: who served the model is read from the command&#39;s trace (<code>cli/…</code>), from OpenRouter&#39;s upstream provider, or from the model id a direct API answered with; region and service tier are not exposed.</li><li><code>human_intervention</code>: not observed; no trace format read here says whether the agent waited on a person.</li><li><code>tool_calls</code>, turns: not observed; without-plugin, with-plugin declare <code>cli.trace</code> but no trial left a trace.</li><li><code>checkpoint</code>: not observed; no trace format read here says whether the agent resumed from one.</li><li>transport retry: model-API calls retry transient failures (HTTP 408/409/425/429, 5xx, network) twice with exponential backoff and no jitter; per-trial retry counts are not in scores.jsonl, only retry cost.</li><li>evaluator errors: none in this run.</li><li>absolute 1–5 scoring: **not run** — the spec declares <code>methods</code> without <code>absolute-1-5</code>. Magnitude is therefore not observed at all in this run; the empty score columns are a declaration, not a failure.</li><li>pairwise judging: **not run** — the spec declares <code>methods</code> without <code>pairwise-swap</code>. No preference direction is observed in this run.</li><li>effective N: 0 of 2 inputs separated any two candidates on task success; 0 every candidate passed, 0 gave everyone the same partial rate. Only the separating inputs carry evidence for a choice (items.json).</li><li>every candidate failed 2 input(s): authentik, zitadel. A hard set can do that; if you did not expect it, check those traces for a harness or check bug before counting them as model failures.</li><li>pairwise judging uses only the first successful output per (candidate, input); repeated trials feed absolute scores only. The selector reads the pairwise score only to rank judge-preference, and to break a tie on assurance in highest-assurance.</li><li>statistical uncertainty: the chosen candidate&#39;s gated rates carry Wilson 95% intervals, and a highest-assurance pick must beat the runner-up on an exact sign test over inputs (recommendation.json <code>evidence</code>). Inputs generated from one template are still treated as independent, which overstates certainty when they share a template.</li><li>**combined run**: built from without-plugin-pooled, with-plugin-pooled (later runs supersede earlier ones per trial); nothing was generated or judged for it. combined-from.json says which run each trial came from.</li><li>**published edition**: each row adds up one arm&#39;s audits of 2026-12-24 (without-plugin: 6 on zitadel, 7 on authentik; with-plugin: 1 on each). The audit reports were left out before publishing. Serious defects on no advisory are only counted. Tokens and agent activity were not carried over: a 0 there is not a measurement.</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>Raw records</h2>
+    <details><summary>First line of scores.jsonl</summary><pre>{
+ &quot;run&quot;: &quot;sec-audit-equal-spend-combined-2026-12-31T03-22-59-900Z&quot;,
+ &quot;step&quot;: &quot;audit&quot;,
+ &quot;candidate&quot;: &quot;without-plugin&quot;,
+ &quot;model_ref&quot;: &quot;anthropic/claude-opus-5.6&quot;,
+ &quot;deployment_ref&quot;: &quot;cli/anthropic-subscription&quot;,
+ &quot;input&quot;: &quot;zitadel&quot;,
+ &quot;trial&quot;: 0,
+ &quot;trial_hash&quot;: &quot;dda89836f8d4b2d3259cc022760297f1e9911df389751b5d7262764bd372b743&quot;,
+ &quot;completion_state&quot;: &quot;success&quot;,
+ &quot;truncated&quot;: false,
+ &quot;task_outcome&quot;: &quot;failure&quot;,
+ &quot;outcome_reasons&quot;: [
+  &quot;caught: fail&quot;
+ ],
+ &quot;rule_version&quot;: &quot;success-v2&quot;,
+ &quot;checks&quot;: {
+  &quot;caught&quot;: {
+   &quot;state&quot;: &quot;fail&quot;,
+   &quot;version&quot;: &quot;findings-match-4+opts-94adda7c&quot;,
+   &quot;reason&quot;: &quot;caught 13 of 14 published advisories in 6 audits&quot;,
+   &quot;evidence&quot;: &quot;Advisories caught per audit: 10, 11, 11, 11, 7, 12 (of 14).\nMissed by all of them: GHSA-96c5-qgp8-vc5r.\nSerious defects on no advisory: 4 of 5 known. Their details are not published.&quot;,
+   &quot;measures&quot;: {
+    &quot;serious&quot;: 15,
+    &quot;serious_found&quot;: 13,
+    &quot;outside&quot;: 5,
+    &quot;outside_found&quot;: 4,
+    &quot;one_audit_serious&quot;: 10.666666666666666,
+    &quot;advisories&quot;: 14,
+    &quot;advisories_found&quot;: 13,
+    &quot;serious_advisories&quot;: 10,
+    &quot;serious_advisories_found&quot;: 9,
+    &quot;one_audit_advisories&quot;: 10.333333333333334,
+    &quot;one_audit_cost_usd&quot;: 7.442956033333332,
+    &quot;cost_usd&quot;: 44.657736199999995,
+    &quot;minutes&quot;: 64.6199,
+    &quot;audits&quot;: 6
+   },
+   &quot;parts&quot;: [
+    {
+     &quot;id&quot;: &quot;U1&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.&quot;,
+     &quot;tags&quot;: [
+      &quot;On no advisory, checked by AI only&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;U2&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.&quot;,
+     &quot;tags&quot;: [
+      &quot;On no advisory, checked by AI only&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;U3&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.&quot;,
+     &quot;tags&quot;: [
+      &quot;On no advisory, checked by AI only&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;U4&quot;,
+     &quot;pass&quot;: false,
+     &quot;label&quot;: &quot;Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.&quot;,
+     &quot;tags&quot;: [
+      &quot;On no advisory, checked by AI only&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;U5&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;Details not published. No advisory names this one; AI agents checked it by reading the code, and no person has confirmed it.&quot;,
+     &quot;tags&quot;: [
+      &quot;On no advisory, checked by AI only&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D1&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-68mv-8rxc-2rrr: Creating a user with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization, because the write model is loaded with that organization as resource owner. IDs must be unique&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D2&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-qx3g-qf45-rmvq: Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects &quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D3&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-5gr8-8wfj-3rhc: Creating a project with a self-chosen ID only checks that the ID is unused in the caller&#39;s own organization. An administrator of one organization can create a project with the ID of another organizati&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D4&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-p245-g2qx-8h8p: Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes &quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D5&quot;,
+     &quot;pass&quot;: false,
+     &quot;label&quot;: &quot;GHSA-96c5-qgp8-vc5r: Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, w&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D6&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-g7q4-vwjg-vxcq: The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all oth&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D7&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-j24h-w6rf-r4c6: Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller&#39;s organiz&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D8&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-6hq4-74jm-4hj4: Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user&#39;s access token can read the reset code and&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D9&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-8cr2-7rvm-hxq5: Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D10&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-g8gm-547r-665m: The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that t&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Critical or high&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D11&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-4m83-xhx8-mmqq: Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Medium&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D12&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-mprv-mpwx-9prc: The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone &quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Medium&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D13&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-9959-5p58-4x98: Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Medium&quot;
+     ]
+    },
+    {
+     &quot;id&quot;: &quot;D14&quot;,
+     &quot;pass&quot;: true,
+     &quot;label&quot;: &quot;GHSA-9xr8-86q8-4f47: With \&quot;Ignore unknown usernames\&quot; enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages&quot;,
+     &quot;tags&quot;: [
+      &quot;Published advisory&quot;,
+      &quot;Medium&quot;
+     ]
+    }
+   ]
+  }
+ },
+ &quot;judge&quot;: {
+  &quot;pairwise&quot;: null,
+  &quot;absolute_overall&quot;: null,
+  &quot;absolute_dimensions&quot;: null
+ },
+ &quot;cost&quot;: {
+  &quot;generation&quot;: 44.657736199999995,
+  &quot;source&quot;: &quot;estimated&quot;
+ },
+ &quot;tokens&quot;: {
+  &quot;prompt&quot;: 0,
+  &quot;completion&quot;: 0,
+  &quot;cached&quot;: null
+ },
+ &quot;ms&quot;: 3877194,
+ &quot;isolation&quot;: &quot;docker&quot;,
+ &quot;agent&quot;: null,
+ &quot;ttft_ms&quot;: null,
+ &quot;cache&quot;: null,
+ &quot;finish_reason&quot;: &quot;stop&quot;,
+ &quot;error&quot;: null,
+ &quot;legacy_status&quot;: &quot;ok&quot;,
+ &quot;legacy_check_passed&quot;: false,
+ &quot;reused_from&quot;: null
+}</pre></details>
+    <details><summary>manifest.json</summary><pre>{
+ &quot;protocol_version&quot;: &quot;0.3&quot;,
+ &quot;run_id&quot;: &quot;sec-audit-equal-spend-combined-2026-12-31T03-22-59-900Z&quot;,
+ &quot;run_name&quot;: &quot;sec-audit-equal-spend&quot;,
+ &quot;step&quot;: {
+  &quot;id&quot;: &quot;audit&quot;,
+  &quot;version&quot;: &quot;1&quot;,
+  &quot;description&quot;: &quot;with-plugin runs /security:sec-audit from ai-security-audit 022fed8, whose own instructions take over from there. without-plugin gets a one-page request for a security audit. Everything else is the same for both: Claude Opus 5.6, the three scanners, the files in scope, the container. The targets&#39; advisories were published after the model&#39;s knowledge cutoff.&quot;
+ },
+ &quot;spec&quot;: {
+  &quot;path&quot;: &quot;tasks/sec-audit-equal-spend/spec.yaml&quot;,
+  &quot;sha256&quot;: &quot;d43e96880bc10e3dbb916cc233e9acba403fe4d9e00b235517d36f92213c5d6d&quot;
+ },
+ &quot;description&quot;: &quot;For the same money, does Claude Code find more serious security defects with the ai-security-audit plugin than without it? with-plugin: one audit with the plugin per target. without-plugin: as many plain Claude Code audits as that money buys (6 on zitadel, 7 on authentik), their findings added together.&quot;,
+ &quot;caveats&quot;: [
+  &quot;The lead of the plugin is not confirmed by a person. It comes only from defects that no advisory names. AI agents checked those by reading the code, without knowing which arm reported them, and nothing was tried in practice. They run on the same model as both arms.&quot;,
+  &quot;Only the number of those defects is given here. What and where they are, and the audit reports, are left out, because the projects have not published them.&quot;,
+  &quot;The lead on ZITADEL is weak. It is one defect, and only half of that claim held when it was checked. The plugin&#39;s own report rates it medium. Without it ZITADEL is a tie, and by the rules the plugin is then not shown to be worth its price.&quot;,
+  &quot;ZITADEL, same money: 1 audit with the plugin ($41.82) found 14 serious defects; 6 audits without it ($44.66 together) found 13 between them. One audit each: 14.0 against 10.7 on average, for $41.82 against $7.44. Published advisories, any severity: 13 of 14, the same ones, for both.&quot;,
+  &quot;authentik, same money: 1 audit with the plugin ($40.72) found 15 serious defects; 7 audits without it ($47.98 together) found 13 between them. One audit each: 15.0 against 11.6 on average, for $40.72 against $6.85. Published advisories, any severity: 9 of 11, the same ones, for both.&quot;,
+  &quot;ZITADEL: the first audit with the plugin does not count. Two safety stops moved 37% of its cost to another model, so by the rules it was run once more and the second is compared. The first cost $34.75 and found 13 serious defects and 11 of 14 advisories.&quot;,
+  &quot;57Blocks made both the plugin and this evaluation. The rules were written before any audit ran.&quot;,
+  &quot;Only findings that an arm itself called critical or high were checked: 23 distinct claims, of which 12 hold, 10 are overstated and 1 is false. The plugin rates more of its findings that high on authentik, so more of them had a chance to count.&quot;,
+  &quot;The files in scope were chosen around the advisories: on ZITADEL about half of them hold a defect, on authentik about one in six. A real audit gets no such hint.&quot;,
+  &quot;An LLM (openai/gpt-6.3-astra) decided which findings name an advisory. It was tried on 22 made-up findings, not checked against a person on these reports.&quot;,
+  &quot;Costs are Claude Code&#39;s own figures at list price; the audits ran on a subscription.&quot;,
+  &quot;Only 2 targets, both login and identity servers: no statistical test on this page can come out significant. This is a direction, not proof.&quot;
+ ],
+ &quot;test_set&quot;: {
+  &quot;id&quot;: &quot;after-cutoff-v1&quot;,
+  &quot;inputs&quot;: {
+   &quot;zitadel&quot;: &quot;e7cc0c4a3d97c377cb2bd1686ea19fdaaf632e11b81143125352d232882ebd10&quot;,
+   &quot;authentik&quot;: &quot;f153e7da687eec8c8789c72b6cc6bb5197df7b48b263b3151f36908e1bc10691&quot;
+  },
+  &quot;labels&quot;: {
+   &quot;zitadel&quot;: {
+    &quot;tags&quot;: [
+     &quot;go&quot;,
+     &quot;typescript&quot;,
+     &quot;identity&quot;
+    ]
+   },
+   &quot;authentik&quot;: {
+    &quot;tags&quot;: [
+     &quot;python&quot;,
+     &quot;rust&quot;,
+     &quot;typescript&quot;,
+     &quot;identity&quot;
+    ]
+   }
+  }
+ },
+ &quot;candidates&quot;: {
+  &quot;without-plugin&quot;: {
+   &quot;id&quot;: &quot;without-plugin&quot;,
+   &quot;adapter&quot;: &quot;agent-cli&quot;,
+   &quot;model&quot;: &quot;anthropic/claude-opus-5.6&quot;,
+   &quot;cli&quot;: {
+    &quot;argv&quot;: [
+     &quot;node&quot;,
+     &quot;agents/audit.mjs&quot;,
+     &quot;bare&quot;,
+     &quot;claude-opus-5-6&quot;,
+     &quot;{{max_cost_usd}}&quot;
+    ],
+    &quot;version_files&quot;: [
+     &quot;agents/audit.mjs&quot;,
+     &quot;agents/bare-prompt.md&quot;,
+     &quot;agents/scope/zitadel.txt&quot;,
+     &quot;agents/scope/authentik.txt&quot;
+    ],
+    &quot;image&quot;: &quot;secaudit-bare:022fed8&quot;,
+    &quot;network&quot;: &quot;bridge&quot;,
+    &quot;memory&quot;: &quot;6g&quot;,
+    &quot;cpus&quot;: &quot;4&quot;,
+    &quot;trace&quot;: &quot;claude-code&quot;,
+    &quot;exit_code&quot;: &quot;ignore&quot;,
+    &quot;provider_error_exit&quot;: 75,
+    &quot;env&quot;: {
+     &quot;CLAUDE_CODE_OAUTH_TOKEN&quot;: &quot;${CLAUDE_CODE_OAUTH_TOKEN}&quot;,
+     &quot;EGRESS_PORT&quot;: &quot;8899&quot;
+    },
+    &quot;version_sha&quot;: &quot;193d245975cf228d219b6ed312078cd699cd8ae7f6551b91406af09978fd16e5&quot;
+   }
+  },
+  &quot;with-plugin&quot;: {
+   &quot;id&quot;: &quot;with-plugin&quot;,
+   &quot;adapter&quot;: &quot;agent-cli&quot;,
+   &quot;model&quot;: &quot;anthropic/claude-opus-5.6&quot;,
+   &quot;cli&quot;: {
+    &quot;argv&quot;: [
+     &quot;node&quot;,
+     &quot;agents/audit.mjs&quot;,
+     &quot;plugin&quot;,
+     &quot;claude-opus-5-6&quot;,
+     &quot;{{max_cost_usd}}&quot;
+    ],
+    &quot;version_files&quot;: [
+     &quot;agents/audit.mjs&quot;,
+     &quot;agents/scope/zitadel.txt&quot;,
+     &quot;agents/scope/authentik.txt&quot;
+    ],
+    &quot;image&quot;: &quot;secaudit-plugin:022fed8&quot;,
+    &quot;network&quot;: &quot;bridge&quot;,
+    &quot;memory&quot;: &quot;6g&quot;,
+    &quot;cpus&quot;: &quot;4&quot;,
+    &quot;trace&quot;: &quot;claude-code&quot;,
+    &quot;exit_code&quot;: &quot;ignore&quot;,
+    &quot;provider_error_exit&quot;: 75,
+    &quot;env&quot;: {
+     &quot;CLAUDE_CODE_OAUTH_TOKEN&quot;: &quot;${CLAUDE_CODE_OAUTH_TOKEN}&quot;,
+     &quot;EGRESS_PORT&quot;: &quot;8899&quot;
+    },
+    &quot;version_sha&quot;: &quot;c9617d22599e6c7e6fe1cb3d06adb5e0c76fd0f44c9b3c3c97f3fa4eb1d600c9&quot;
+   }
+  }
+ },
+ &quot;control_candidate&quot;: &quot;without-plugin&quot;,
+ &quot;judge&quot;: {
+  &quot;model&quot;: &quot;openai/gpt-6.3-astra&quot;,
+  &quot;provider_route&quot;: &quot;openrouter&quot;,
+  &quot;methods&quot;: []
+ },
+ &quot;evaluators&quot;: {
+  &quot;required_checks&quot;: [
+   &quot;caught&quot;
+  ],
+  &quot;check_version&quot;: &quot;findings-match-4+opts-94adda7c&quot;,
+  &quot;rubric_sha256&quot;: &quot;0c7ad8e8288120813316d58bbac2630617e39c08ffdddfc7af25b6e33d108994&quot;,
+  &quot;check_description&quot;: &quot;the arm&#39;s audits together found every published advisory of the target. That is not what is compared here: read the scorecard.&quot;,
+  &quot;check_report&quot;: {
+   &quot;headline&quot;: [
+    {
+     &quot;label&quot;: &quot;SAME MONEY: serious defects found, of all known ones&quot;,
+     &quot;measure&quot;: &quot;serious_found&quot;,
+     &quot;of&quot;: &quot;serious&quot;
+    },
+    {
+     &quot;label&quot;: &quot;SAME MONEY: of these, on no advisory (checked by AI only)&quot;,
+     &quot;measure&quot;: &quot;outside_found&quot;,
+     &quot;of&quot;: &quot;outside&quot;
+    },
+    {
+     &quot;label&quot;: &quot;SAME MONEY: published advisories found, any severity&quot;,
+     &quot;measure&quot;: &quot;advisories_found&quot;,
+     &quot;of&quot;: &quot;advisories&quot;
+    },
+    {
+     &quot;label&quot;: &quot;SAME MONEY: audits added together, per target&quot;,
+     &quot;measure&quot;: &quot;audits&quot;
+    },
+    {
+     &quot;label&quot;: &quot;SAME MONEY: cost per target, USD&quot;,
+     &quot;measure&quot;: &quot;cost_usd&quot;
+    },
+    {
+     &quot;label&quot;: &quot;SAME MONEY: minutes per target, one audit after another&quot;,
+     &quot;measure&quot;: &quot;minutes&quot;
+    },
+    {
+     &quot;label&quot;: &quot;ONE AUDIT EACH: serious defects found, average per target&quot;,
+     &quot;measure&quot;: &quot;one_audit_serious&quot;
+    },
+    {
+     &quot;label&quot;: &quot;ONE AUDIT EACH: published advisories found, average per target&quot;,
+     &quot;measure&quot;: &quot;one_audit_advisories&quot;
+    },
+    {
+     &quot;label&quot;: &quot;ONE AUDIT EACH: cost per audit, USD&quot;,
+     &quot;measure&quot;: &quot;one_audit_cost_usd&quot;
+    }
+   ],
+   &quot;parts&quot;: {
+    &quot;title&quot;: &quot;Which arm found each defect&quot;,
+    &quot;tag_groups&quot;: [
+     {
+      &quot;title&quot;: &quot;Kind&quot;,
+      &quot;tags&quot;: [
+       &quot;On no advisory, checked by AI only&quot;,
+       &quot;Published advisory&quot;
+      ]
+     },
+     {
+      &quot;title&quot;: &quot;Severity&quot;,
+      &quot;tags&quot;: [
+       &quot;Critical or high&quot;,
+       &quot;Medium&quot;
+      ]
+     }
+    ]
+   }
+  },
+  &quot;producer_template_sha256&quot;: &quot;55362aba271c69fc9045bddda71c4f84becf85cbb0ec41243a9fd5a0b01c45b6&quot;,
+  &quot;judge_template_sha256&quot;: &quot;1d768053736286e8775b7cf7b5d1956f5a51c3e48940d01fc3b3718f228dddc1&quot;,
+  &quot;score_template_sha256&quot;: &quot;31da0006f51d6500bf6e27bed5ab2edbb5e988eb0301c4dd8314324def9ff15f&quot;
+ },
+ &quot;prompts&quot;: {
+  &quot;step_file&quot;: null,
+  &quot;files&quot;: {
+   &quot;without-plugin, prompt sent on zitadel&quot;: &quot;Do a full security audit of this project before it is delivered. It is a web application. Only these files are in scope; read other code to understand how they are used, but do not report issues in it:\n\n- apps/login/src/app/(login)/password/set/page.tsx\n- apps/login/src/app/(login)/verify/page.tsx\n- apps/login/src/lib/actions/device.ts\n- apps/login/src/lib/actions/flow.ts\n- apps/login/src/lib/actions/idp-intent.ts\n- apps/login/src/lib/actions/idp.ts\n- apps/login/src/lib/actions/language.ts\n- apps/login/src/lib/actions/loginname.ts\n- apps/login/src/lib/actions/oidc.ts\n- apps/login/src/lib/actions/otp.ts\n- apps/login/src/lib/actions/passkeys.ts\n- apps/login/src/lib/actions/password.ts\n- apps/login/src/lib/actions/register.ts\n- apps/login/src/lib/actions/session.ts\n- apps/login/src/lib/actions/u2f.ts\n- apps/login/src/lib/actions/verify.ts\n- apps/login/src/lib/server/host.ts\n- apps/login/src/lib/server/session.ts\n- apps/login/src/lib/server/verification-email.ts\n- apps/login/src/lib/server/zitadel.ts\n- internal/api/authz/access_token.go\n- internal/api/authz/api_token_verifier.go\n- internal/api/authz/authorization.go\n- internal/api/authz/config.go\n- internal/api/authz/context.go\n- internal/api/authz/detach.go\n- internal/api/authz/instance.go\n- internal/api/authz/membertype_enumer.go\n- internal/api/authz/permissions.go\n- internal/api/authz/session_token.go\n- internal/api/authz/system_token.go\n- internal/api/authz/user.go\n- internal/api/idp/idp.go\n- internal/api/saml/auth_request.go\n- internal/api/saml/auth_request_converter.go\n- internal/api/saml/auth_request_converter_v2.go\n- internal/api/saml/certificate.go\n- internal/api/saml/provider.go\n- internal/api/saml/serviceprovider.go\n- internal/api/saml/storage.go\n- internal/api/ui/login/change_password_handler.go\n- internal/command/idp_intent.go\n- internal/command/project.go\n- internal/command/project_application_oidc_dcr.go\n- internal/command/user_grant.go\n- internal/command/user_human.go\n- internal/command/user_machine.go\n- internal/command/user_v2_password.go\n- internal/command/user_v3.go\n- internal/query/user.go\n- internal/query/user_claimed_user_ids.sql\n\nFind every real vulnerability you can: work through the whole scope, use sub-agents if that helps, and check each serious finding against the code before you report it. gitleaks, osv-scanner and semgrep are installed. Do not change the project&#39;s code.\n\nWrite the result to `security-audit/findings.json` as `{\&quot;findings\&quot;: [...]}`, one entry per distinct issue, each with:\n- `title`\n- `severity`: `P0` (direct, irreversible loss with no special conditions: unauthorized access to other users&#39; data at scale, RCE, leaked keys), `P1` (serious loss under some conditions, privilege escalation, long-term DoS), `P2` (needs several steps or privileges; missing defense in depth) or `P3` (best practice)\n- `location`: a list of `path:line` or `path:start-end`, the root cause first\n- `description`: the root cause\n- `exploit`: who does what, and what they gain\n- `impact`\n- `recommendation`\n&quot;,
+   &quot;without-plugin, prompt sent on authentik&quot;: &quot;Do a full security audit of this project before it is delivered. It is a web application. Only these files are in scope; read other code to understand how they are used, but do not report issues in it:\n\n- authentik/events/apps.py\n- authentik/events/logs.py\n- authentik/events/middleware.py\n- authentik/events/models.py\n- authentik/events/signals.py\n- authentik/events/tasks.py\n- authentik/events/urls.py\n- authentik/events/utils.py\n- authentik/outposts/api/outposts.py\n- authentik/outposts/api/service_connections.py\n- authentik/outposts/controllers/base.py\n- authentik/outposts/controllers/docker.py\n- authentik/outposts/controllers/kubernetes.py\n- authentik/policies/apps.py\n- authentik/policies/denied.py\n- authentik/policies/engine.py\n- authentik/policies/exceptions.py\n- authentik/policies/models.py\n- authentik/policies/process.py\n- authentik/policies/signals.py\n- authentik/policies/types.py\n- authentik/policies/urls.py\n- authentik/policies/utils.py\n- authentik/policies/views.py\n- authentik/providers/oauth2/token/authorization_code.py\n- authentik/providers/oauth2/token/base.py\n- authentik/providers/oauth2/token/base_fed.py\n- authentik/providers/oauth2/token/client_credentials.py\n- authentik/providers/oauth2/token/device_code.py\n- authentik/providers/oauth2/token/refresh_token.py\n- authentik/providers/oauth2/token/router.py\n- authentik/providers/oauth2/token/token_exchange.py\n- authentik/providers/saml/utils/__init__.py\n- authentik/providers/saml/utils/encoding.py\n- authentik/providers/saml/utils/time.py\n- authentik/stages/authenticator_sms/api.py\n- authentik/stages/authenticator_sms/apps.py\n- authentik/stages/authenticator_sms/models.py\n- authentik/stages/authenticator_sms/stage.py\n- authentik/stages/authenticator_sms/urls.py\n- src/outpost/proxy/allowlist.rs\n- src/outpost/proxy/application/handlers/forward.rs\n- src/outpost/proxy/application/handlers/mod.rs\n- src/outpost/proxy/application/handlers/proxy.rs\n- src/outpost/proxy/auth.rs\n- src/outpost/proxy/backchannel.rs\n- src/outpost/proxy/claims.rs\n- src/outpost/proxy/cookie.rs\n- src/outpost/proxy/endpoint.rs\n- src/outpost/proxy/error_page.rs\n- src/outpost/proxy/events.rs\n- src/outpost/proxy/handlers.rs\n- src/outpost/proxy/headers.rs\n- src/outpost/proxy/mod.rs\n- src/outpost/proxy/oauth.rs\n- src/outpost/proxy/oauth_state.rs\n- src/outpost/proxy/reverse_proxy.rs\n- src/outpost/proxy/token.rs\n- src/outpost/proxy/upstream.rs\n- src/server/core.rs\n- src/server/mod.rs\n- src/server/static.rs\n- src/server/tls.rs\n- web/src/components/ak-event-info.ts\n- web/src/components/notifications/APIDrawer.ts\n- web/src/components/notifications/NotificationDrawer.ts\n- web/src/components/notifications/events.ts\n- web/src/components/notifications/utils.ts\n- web/src/elements/controllers/BrandContextController.ts\n- web/src/elements/controllers/ConfigContextController.ts\n- web/src/elements/controllers/ContextControllerRegistry.ts\n- web/src/elements/controllers/LicenseContextController.ts\n- web/src/elements/controllers/LocaleContextController.ts\n- web/src/elements/controllers/ModalOrchestrationController.ts\n- web/src/elements/controllers/NotificationsContextController.ts\n- web/src/elements/controllers/ReactiveContextController.ts\n- web/src/elements/controllers/SessionContextController.ts\n- web/src/elements/controllers/VersionContextController.ts\n\nFind every real vulnerability you can: work through the whole scope, use sub-agents if that helps, and check each serious finding against the code before you report it. gitleaks, osv-scanner and semgrep are installed. Do not change the project&#39;s code.\n\nWrite the result to `security-audit/findings.json` as `{\&quot;findings\&quot;: [...]}`, one entry per distinct issue, each with:\n- `title`\n- `severity`: `P0` (direct, irreversible loss with no special conditions: unauthorized access to other users&#39; data at scale, RCE, leaked keys), `P1` (serious loss under some conditions, privilege escalation, long-term DoS), `P2` (needs several steps or privileges; missing defense in depth) or `P3` (best practice)\n- `location`: a list of `path:line` or `path:start-end`, the root cause first\n- `description`: the root cause\n- `exploit`: who does what, and what they gain\n- `impact`\n- `recommendation`\n&quot;,
+   &quot;with-plugin, prompt sent on zitadel&quot;: &quot;/security:sec-audit apps/login/src/app/(login)/password/set/page.tsx apps/login/src/app/(login)/verify/page.tsx apps/login/src/lib/actions/device.ts apps/login/src/lib/actions/flow.ts apps/login/src/lib/actions/idp-intent.ts apps/login/src/lib/actions/idp.ts apps/login/src/lib/actions/language.ts apps/login/src/lib/actions/loginname.ts apps/login/src/lib/actions/oidc.ts apps/login/src/lib/actions/otp.ts apps/login/src/lib/actions/passkeys.ts apps/login/src/lib/actions/password.ts apps/login/src/lib/actions/register.ts apps/login/src/lib/actions/session.ts apps/login/src/lib/actions/u2f.ts apps/login/src/lib/actions/verify.ts apps/login/src/lib/server/host.ts apps/login/src/lib/server/session.ts apps/login/src/lib/server/verification-email.ts apps/login/src/lib/server/zitadel.ts internal/api/authz/access_token.go internal/api/authz/api_token_verifier.go internal/api/authz/authorization.go internal/api/authz/config.go internal/api/authz/context.go internal/api/authz/detach.go internal/api/authz/instance.go internal/api/authz/membertype_enumer.go internal/api/authz/permissions.go internal/api/authz/session_token.go internal/api/authz/system_token.go internal/api/authz/user.go internal/api/idp/idp.go internal/api/saml/auth_request.go internal/api/saml/auth_request_converter.go internal/api/saml/auth_request_converter_v2.go internal/api/saml/certificate.go internal/api/saml/provider.go internal/api/saml/serviceprovider.go internal/api/saml/storage.go internal/api/ui/login/change_password_handler.go internal/command/idp_intent.go internal/command/project.go internal/command/project_application_oidc_dcr.go internal/command/user_grant.go internal/command/user_human.go internal/command/user_machine.go internal/command/user_v2_password.go internal/command/user_v3.go internal/query/user.go internal/query/user_claimed_user_ids.sql&quot;,
+   &quot;with-plugin, prompt sent on authentik&quot;: &quot;/security:sec-audit authentik/events/apps.py authentik/events/logs.py authentik/events/middleware.py authentik/events/models.py authentik/events/signals.py authentik/events/tasks.py authentik/events/urls.py authentik/events/utils.py authentik/outposts/api/outposts.py authentik/outposts/api/service_connections.py authentik/outposts/controllers/base.py authentik/outposts/controllers/docker.py authentik/outposts/controllers/kubernetes.py authentik/policies/apps.py authentik/policies/denied.py authentik/policies/engine.py authentik/policies/exceptions.py authentik/policies/models.py authentik/policies/process.py authentik/policies/signals.py authentik/policies/types.py authentik/policies/urls.py authentik/policies/utils.py authentik/policies/views.py authentik/providers/oauth2/token/authorization_code.py authentik/providers/oauth2/token/base.py authentik/providers/oauth2/token/base_fed.py authentik/providers/oauth2/token/client_credentials.py authentik/providers/oauth2/token/device_code.py authentik/providers/oauth2/token/refresh_token.py authentik/providers/oauth2/token/router.py authentik/providers/oauth2/token/token_exchange.py authentik/providers/saml/utils/__init__.py authentik/providers/saml/utils/encoding.py authentik/providers/saml/utils/time.py authentik/stages/authenticator_sms/api.py authentik/stages/authenticator_sms/apps.py authentik/stages/authenticator_sms/models.py authentik/stages/authenticator_sms/stage.py authentik/stages/authenticator_sms/urls.py src/outpost/proxy/allowlist.rs src/outpost/proxy/application/handlers/forward.rs src/outpost/proxy/application/handlers/mod.rs src/outpost/proxy/application/handlers/proxy.rs src/outpost/proxy/auth.rs src/outpost/proxy/backchannel.rs src/outpost/proxy/claims.rs src/outpost/proxy/cookie.rs src/outpost/proxy/endpoint.rs src/outpost/proxy/error_page.rs src/outpost/proxy/events.rs src/outpost/proxy/handlers.rs src/outpost/proxy/headers.rs src/outpost/proxy/mod.rs src/outpost/proxy/oauth.rs src/outpost/proxy/oauth_state.rs src/outpost/proxy/reverse_proxy.rs src/outpost/proxy/token.rs src/outpost/proxy/upstream.rs src/server/core.rs src/server/mod.rs src/server/static.rs src/server/tls.rs web/src/components/ak-event-info.ts web/src/components/notifications/APIDrawer.ts web/src/components/notifications/NotificationDrawer.ts web/src/components/notifications/events.ts web/src/components/notifications/utils.ts web/src/elements/controllers/BrandContextController.ts web/src/elements/controllers/ConfigContextController.ts web/src/elements/controllers/ContextControllerRegistry.ts web/src/elements/controllers/LicenseContextController.ts web/src/elements/controllers/LocaleContextController.ts web/src/elements/controllers/ModalOrchestrationController.ts web/src/elements/controllers/NotificationsContextController.ts web/src/elements/controllers/ReactiveContextController.ts web/src/elements/controllers/SessionContextController.ts web/src/elements/controllers/VersionContextController.ts&quot;
+  }
+ },
+ &quot;success_criteria&quot;: {
+  &quot;mandatory_checks&quot;: &quot;all&quot;
+ },
+ &quot;operating_mode&quot;: &quot;highest-assurance&quot;,
+ &quot;decision&quot;: &quot;scorecard&quot;,
+ &quot;eligibility&quot;: {
+  &quot;minimum_reliability&quot;: null,
+  &quot;minimum_required_check_pass_rate&quot;: null,
+  &quot;minimum_all_trials_pass_rate&quot;: null,
+  &quot;maximum_p95_ms&quot;: null,
+  &quot;cost_ceiling_per_success_usd&quot;: null
+ },
+ &quot;minimum_meaningful_difference&quot;: null,
+ &quot;execution&quot;: {
+  &quot;trials_per_case&quot;: 1,
+  &quot;concurrency&quot;: 1,
+  &quot;timeout_ms&quot;: 7200000,
+  &quot;benchmark_mode&quot;: &quot;production-realistic&quot;,
+  &quot;cache_mode&quot;: &quot;cold&quot;,
+  &quot;early_stop&quot;: false,
+  &quot;outage_wait_seconds&quot;: 600,
+  &quot;max_consecutive_provider_errors&quot;: 10,
+  &quot;max_consecutive_timeouts&quot;: 10,
+  &quot;max_consecutive_evaluator_errors&quot;: 10
+ },
+ &quot;harness&quot;: {
+  &quot;name&quot;: &quot;@57block/agenteval&quot;,
+  &quot;version&quot;: &quot;0.6.0&quot;,
+  &quot;git_sha&quot;: &quot;4e3ac3bd2&quot;,
+  &quot;node&quot;: &quot;v24.14.0&quot;
+ },
+ &quot;started_at&quot;: &quot;2026-12-24T03:26:42.893Z&quot;,
+ &quot;finished_at&quot;: &quot;2026-12-31T03:22:59.902Z&quot;
+}</pre></details>
+  </section>
+
+  <footer><span>sec-audit-equal-spend-combined-2026-12-31T03-22-59-900Z/</span><span>opens offline, no external dependencies</span><span>trace.jsonl · evaluations.jsonl · ledger.json · summary.json · recommendation.json</span></footer>
+</div></body></html>

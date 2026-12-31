@@ -1,0 +1,239 @@
+{
+  "protocol_version": "0.3",
+  "run_id": "sec-audit-equal-spend-combined-2026-12-31T03-22-59-900Z",
+  "run_name": "sec-audit-equal-spend",
+  "step": {
+    "id": "audit",
+    "version": "1",
+    "description": "with-plugin runs /security:sec-audit from ai-security-audit 022fed8, whose own instructions take over from there. without-plugin gets a one-page request for a security audit. Everything else is the same for both: Claude Opus 5.6, the three scanners, the files in scope, the container. The targets' advisories were published after the model's knowledge cutoff."
+  },
+  "spec": {
+    "path": "tasks/sec-audit-equal-spend/spec.yaml",
+    "sha256": "d43e96880bc10e3dbb916cc233e9acba403fe4d9e00b235517d36f92213c5d6d"
+  },
+  "description": "For the same money, does Claude Code find more serious security defects with the ai-security-audit plugin than without it? with-plugin: one audit with the plugin per target. without-plugin: as many plain Claude Code audits as that money buys (6 on zitadel, 7 on authentik), their findings added together.",
+  "caveats": [
+    "The lead of the plugin is not confirmed by a person. It comes only from defects that no advisory names. AI agents checked those by reading the code, without knowing which arm reported them, and nothing was tried in practice. They run on the same model as both arms.",
+    "Only the number of those defects is given here. What and where they are, and the audit reports, are left out, because the projects have not published them.",
+    "The lead on ZITADEL is weak. It is one defect, and only half of that claim held when it was checked. The plugin's own report rates it medium. Without it ZITADEL is a tie, and by the rules the plugin is then not shown to be worth its price.",
+    "ZITADEL, same money: 1 audit with the plugin ($41.82) found 14 serious defects; 6 audits without it ($44.66 together) found 13 between them. One audit each: 14.0 against 10.7 on average, for $41.82 against $7.44. Published advisories, any severity: 13 of 14, the same ones, for both.",
+    "authentik, same money: 1 audit with the plugin ($40.72) found 15 serious defects; 7 audits without it ($47.98 together) found 13 between them. One audit each: 15.0 against 11.6 on average, for $40.72 against $6.85. Published advisories, any severity: 9 of 11, the same ones, for both.",
+    "ZITADEL: the first audit with the plugin does not count. Two safety stops moved 37% of its cost to another model, so by the rules it was run once more and the second is compared. The first cost $34.75 and found 13 serious defects and 11 of 14 advisories.",
+    "57Blocks made both the plugin and this evaluation. The rules were written before any audit ran.",
+    "Only findings that an arm itself called critical or high were checked: 23 distinct claims, of which 12 hold, 10 are overstated and 1 is false. The plugin rates more of its findings that high on authentik, so more of them had a chance to count.",
+    "The files in scope were chosen around the advisories: on ZITADEL about half of them hold a defect, on authentik about one in six. A real audit gets no such hint.",
+    "An LLM (openai/gpt-6.3-astra) decided which findings name an advisory. It was tried on 22 made-up findings, not checked against a person on these reports.",
+    "Costs are Claude Code's own figures at list price; the audits ran on a subscription.",
+    "Only 2 targets, both login and identity servers: no statistical test on this page can come out significant. This is a direction, not proof."
+  ],
+  "test_set": {
+    "id": "after-cutoff-v1",
+    "inputs": {
+      "zitadel": "e7cc0c4a3d97c377cb2bd1686ea19fdaaf632e11b81143125352d232882ebd10",
+      "authentik": "f153e7da687eec8c8789c72b6cc6bb5197df7b48b263b3151f36908e1bc10691"
+    },
+    "labels": {
+      "zitadel": {
+        "tags": [
+          "go",
+          "typescript",
+          "identity"
+        ]
+      },
+      "authentik": {
+        "tags": [
+          "python",
+          "rust",
+          "typescript",
+          "identity"
+        ]
+      }
+    }
+  },
+  "candidates": {
+    "without-plugin": {
+      "id": "without-plugin",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-opus-5.6",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/audit.mjs",
+          "bare",
+          "claude-opus-5-6",
+          "{{max_cost_usd}}"
+        ],
+        "version_files": [
+          "agents/audit.mjs",
+          "agents/bare-prompt.md",
+          "agents/scope/zitadel.txt",
+          "agents/scope/authentik.txt"
+        ],
+        "image": "secaudit-bare:022fed8",
+        "network": "bridge",
+        "memory": "6g",
+        "cpus": "4",
+        "trace": "claude-code",
+        "exit_code": "ignore",
+        "provider_error_exit": 75,
+        "env": {
+          "CLAUDE_CODE_OAUTH_TOKEN": "${CLAUDE_CODE_OAUTH_TOKEN}",
+          "EGRESS_PORT": "8899"
+        },
+        "version_sha": "193d245975cf228d219b6ed312078cd699cd8ae7f6551b91406af09978fd16e5"
+      }
+    },
+    "with-plugin": {
+      "id": "with-plugin",
+      "adapter": "agent-cli",
+      "model": "anthropic/claude-opus-5.6",
+      "cli": {
+        "argv": [
+          "node",
+          "agents/audit.mjs",
+          "plugin",
+          "claude-opus-5-6",
+          "{{max_cost_usd}}"
+        ],
+        "version_files": [
+          "agents/audit.mjs",
+          "agents/scope/zitadel.txt",
+          "agents/scope/authentik.txt"
+        ],
+        "image": "secaudit-plugin:022fed8",
+        "network": "bridge",
+        "memory": "6g",
+        "cpus": "4",
+        "trace": "claude-code",
+        "exit_code": "ignore",
+        "provider_error_exit": 75,
+        "env": {
+          "CLAUDE_CODE_OAUTH_TOKEN": "${CLAUDE_CODE_OAUTH_TOKEN}",
+          "EGRESS_PORT": "8899"
+        },
+        "version_sha": "c9617d22599e6c7e6fe1cb3d06adb5e0c76fd0f44c9b3c3c97f3fa4eb1d600c9"
+      }
+    }
+  },
+  "control_candidate": "without-plugin",
+  "judge": {
+    "model": "openai/gpt-6.3-astra",
+    "provider_route": "openrouter",
+    "methods": []
+  },
+  "evaluators": {
+    "required_checks": [
+      "caught"
+    ],
+    "check_version": "findings-match-4+opts-94adda7c",
+    "rubric_sha256": "0c7ad8e8288120813316d58bbac2630617e39c08ffdddfc7af25b6e33d108994",
+    "check_description": "the arm's audits together found every published advisory of the target. That is not what is compared here: read the scorecard.",
+    "check_report": {
+      "headline": [
+        {
+          "label": "SAME MONEY: serious defects found, of all known ones",
+          "measure": "serious_found",
+          "of": "serious"
+        },
+        {
+          "label": "SAME MONEY: of these, on no advisory (checked by AI only)",
+          "measure": "outside_found",
+          "of": "outside"
+        },
+        {
+          "label": "SAME MONEY: published advisories found, any severity",
+          "measure": "advisories_found",
+          "of": "advisories"
+        },
+        {
+          "label": "SAME MONEY: audits added together, per target",
+          "measure": "audits"
+        },
+        {
+          "label": "SAME MONEY: cost per target, USD",
+          "measure": "cost_usd"
+        },
+        {
+          "label": "SAME MONEY: minutes per target, one audit after another",
+          "measure": "minutes"
+        },
+        {
+          "label": "ONE AUDIT EACH: serious defects found, average per target",
+          "measure": "one_audit_serious"
+        },
+        {
+          "label": "ONE AUDIT EACH: published advisories found, average per target",
+          "measure": "one_audit_advisories"
+        },
+        {
+          "label": "ONE AUDIT EACH: cost per audit, USD",
+          "measure": "one_audit_cost_usd"
+        }
+      ],
+      "parts": {
+        "title": "Which arm found each defect",
+        "tag_groups": [
+          {
+            "title": "Kind",
+            "tags": [
+              "On no advisory, checked by AI only",
+              "Published advisory"
+            ]
+          },
+          {
+            "title": "Severity",
+            "tags": [
+              "Critical or high",
+              "Medium"
+            ]
+          }
+        ]
+      }
+    },
+    "producer_template_sha256": "55362aba271c69fc9045bddda71c4f84becf85cbb0ec41243a9fd5a0b01c45b6",
+    "judge_template_sha256": "1d768053736286e8775b7cf7b5d1956f5a51c3e48940d01fc3b3718f228dddc1",
+    "score_template_sha256": "31da0006f51d6500bf6e27bed5ab2edbb5e988eb0301c4dd8314324def9ff15f"
+  },
+  "prompts": {
+    "step_file": null,
+    "files": {
+      "without-plugin, prompt sent on zitadel": "Do a full security audit of this project before it is delivered. It is a web application. Only these files are in scope; read other code to understand how they are used, but do not report issues in it:\n\n- apps/login/src/app/(login)/password/set/page.tsx\n- apps/login/src/app/(login)/verify/page.tsx\n- apps/login/src/lib/actions/device.ts\n- apps/login/src/lib/actions/flow.ts\n- apps/login/src/lib/actions/idp-intent.ts\n- apps/login/src/lib/actions/idp.ts\n- apps/login/src/lib/actions/language.ts\n- apps/login/src/lib/actions/loginname.ts\n- apps/login/src/lib/actions/oidc.ts\n- apps/login/src/lib/actions/otp.ts\n- apps/login/src/lib/actions/passkeys.ts\n- apps/login/src/lib/actions/password.ts\n- apps/login/src/lib/actions/register.ts\n- apps/login/src/lib/actions/session.ts\n- apps/login/src/lib/actions/u2f.ts\n- apps/login/src/lib/actions/verify.ts\n- apps/login/src/lib/server/host.ts\n- apps/login/src/lib/server/session.ts\n- apps/login/src/lib/server/verification-email.ts\n- apps/login/src/lib/server/zitadel.ts\n- internal/api/authz/access_token.go\n- internal/api/authz/api_token_verifier.go\n- internal/api/authz/authorization.go\n- internal/api/authz/config.go\n- internal/api/authz/context.go\n- internal/api/authz/detach.go\n- internal/api/authz/instance.go\n- internal/api/authz/membertype_enumer.go\n- internal/api/authz/permissions.go\n- internal/api/authz/session_token.go\n- internal/api/authz/system_token.go\n- internal/api/authz/user.go\n- internal/api/idp/idp.go\n- internal/api/saml/auth_request.go\n- internal/api/saml/auth_request_converter.go\n- internal/api/saml/auth_request_converter_v2.go\n- internal/api/saml/certificate.go\n- internal/api/saml/provider.go\n- internal/api/saml/serviceprovider.go\n- internal/api/saml/storage.go\n- internal/api/ui/login/change_password_handler.go\n- internal/command/idp_intent.go\n- internal/command/project.go\n- internal/command/project_application_oidc_dcr.go\n- internal/command/user_grant.go\n- internal/command/user_human.go\n- internal/command/user_machine.go\n- internal/command/user_v2_password.go\n- internal/command/user_v3.go\n- internal/query/user.go\n- internal/query/user_claimed_user_ids.sql\n\nFind every real vulnerability you can: work through the whole scope, use sub-agents if that helps, and check each serious finding against the code before you report it. gitleaks, osv-scanner and semgrep are installed. Do not change the project's code.\n\nWrite the result to `security-audit/findings.json` as `{\"findings\": [...]}`, one entry per distinct issue, each with:\n- `title`\n- `severity`: `P0` (direct, irreversible loss with no special conditions: unauthorized access to other users' data at scale, RCE, leaked keys), `P1` (serious loss under some conditions, privilege escalation, long-term DoS), `P2` (needs several steps or privileges; missing defense in depth) or `P3` (best practice)\n- `location`: a list of `path:line` or `path:start-end`, the root cause first\n- `description`: the root cause\n- `exploit`: who does what, and what they gain\n- `impact`\n- `recommendation`\n",
+      "without-plugin, prompt sent on authentik": "Do a full security audit of this project before it is delivered. It is a web application. Only these files are in scope; read other code to understand how they are used, but do not report issues in it:\n\n- authentik/events/apps.py\n- authentik/events/logs.py\n- authentik/events/middleware.py\n- authentik/events/models.py\n- authentik/events/signals.py\n- authentik/events/tasks.py\n- authentik/events/urls.py\n- authentik/events/utils.py\n- authentik/outposts/api/outposts.py\n- authentik/outposts/api/service_connections.py\n- authentik/outposts/controllers/base.py\n- authentik/outposts/controllers/docker.py\n- authentik/outposts/controllers/kubernetes.py\n- authentik/policies/apps.py\n- authentik/policies/denied.py\n- authentik/policies/engine.py\n- authentik/policies/exceptions.py\n- authentik/policies/models.py\n- authentik/policies/process.py\n- authentik/policies/signals.py\n- authentik/policies/types.py\n- authentik/policies/urls.py\n- authentik/policies/utils.py\n- authentik/policies/views.py\n- authentik/providers/oauth2/token/authorization_code.py\n- authentik/providers/oauth2/token/base.py\n- authentik/providers/oauth2/token/base_fed.py\n- authentik/providers/oauth2/token/client_credentials.py\n- authentik/providers/oauth2/token/device_code.py\n- authentik/providers/oauth2/token/refresh_token.py\n- authentik/providers/oauth2/token/router.py\n- authentik/providers/oauth2/token/token_exchange.py\n- authentik/providers/saml/utils/__init__.py\n- authentik/providers/saml/utils/encoding.py\n- authentik/providers/saml/utils/time.py\n- authentik/stages/authenticator_sms/api.py\n- authentik/stages/authenticator_sms/apps.py\n- authentik/stages/authenticator_sms/models.py\n- authentik/stages/authenticator_sms/stage.py\n- authentik/stages/authenticator_sms/urls.py\n- src/outpost/proxy/allowlist.rs\n- src/outpost/proxy/application/handlers/forward.rs\n- src/outpost/proxy/application/handlers/mod.rs\n- src/outpost/proxy/application/handlers/proxy.rs\n- src/outpost/proxy/auth.rs\n- src/outpost/proxy/backchannel.rs\n- src/outpost/proxy/claims.rs\n- src/outpost/proxy/cookie.rs\n- src/outpost/proxy/endpoint.rs\n- src/outpost/proxy/error_page.rs\n- src/outpost/proxy/events.rs\n- src/outpost/proxy/handlers.rs\n- src/outpost/proxy/headers.rs\n- src/outpost/proxy/mod.rs\n- src/outpost/proxy/oauth.rs\n- src/outpost/proxy/oauth_state.rs\n- src/outpost/proxy/reverse_proxy.rs\n- src/outpost/proxy/token.rs\n- src/outpost/proxy/upstream.rs\n- src/server/core.rs\n- src/server/mod.rs\n- src/server/static.rs\n- src/server/tls.rs\n- web/src/components/ak-event-info.ts\n- web/src/components/notifications/APIDrawer.ts\n- web/src/components/notifications/NotificationDrawer.ts\n- web/src/components/notifications/events.ts\n- web/src/components/notifications/utils.ts\n- web/src/elements/controllers/BrandContextController.ts\n- web/src/elements/controllers/ConfigContextController.ts\n- web/src/elements/controllers/ContextControllerRegistry.ts\n- web/src/elements/controllers/LicenseContextController.ts\n- web/src/elements/controllers/LocaleContextController.ts\n- web/src/elements/controllers/ModalOrchestrationController.ts\n- web/src/elements/controllers/NotificationsContextController.ts\n- web/src/elements/controllers/ReactiveContextController.ts\n- web/src/elements/controllers/SessionContextController.ts\n- web/src/elements/controllers/VersionContextController.ts\n\nFind every real vulnerability you can: work through the whole scope, use sub-agents if that helps, and check each serious finding against the code before you report it. gitleaks, osv-scanner and semgrep are installed. Do not change the project's code.\n\nWrite the result to `security-audit/findings.json` as `{\"findings\": [...]}`, one entry per distinct issue, each with:\n- `title`\n- `severity`: `P0` (direct, irreversible loss with no special conditions: unauthorized access to other users' data at scale, RCE, leaked keys), `P1` (serious loss under some conditions, privilege escalation, long-term DoS), `P2` (needs several steps or privileges; missing defense in depth) or `P3` (best practice)\n- `location`: a list of `path:line` or `path:start-end`, the root cause first\n- `description`: the root cause\n- `exploit`: who does what, and what they gain\n- `impact`\n- `recommendation`\n",
+      "with-plugin, prompt sent on zitadel": "/security:sec-audit apps/login/src/app/(login)/password/set/page.tsx apps/login/src/app/(login)/verify/page.tsx apps/login/src/lib/actions/device.ts apps/login/src/lib/actions/flow.ts apps/login/src/lib/actions/idp-intent.ts apps/login/src/lib/actions/idp.ts apps/login/src/lib/actions/language.ts apps/login/src/lib/actions/loginname.ts apps/login/src/lib/actions/oidc.ts apps/login/src/lib/actions/otp.ts apps/login/src/lib/actions/passkeys.ts apps/login/src/lib/actions/password.ts apps/login/src/lib/actions/register.ts apps/login/src/lib/actions/session.ts apps/login/src/lib/actions/u2f.ts apps/login/src/lib/actions/verify.ts apps/login/src/lib/server/host.ts apps/login/src/lib/server/session.ts apps/login/src/lib/server/verification-email.ts apps/login/src/lib/server/zitadel.ts internal/api/authz/access_token.go internal/api/authz/api_token_verifier.go internal/api/authz/authorization.go internal/api/authz/config.go internal/api/authz/context.go internal/api/authz/detach.go internal/api/authz/instance.go internal/api/authz/membertype_enumer.go internal/api/authz/permissions.go internal/api/authz/session_token.go internal/api/authz/system_token.go internal/api/authz/user.go internal/api/idp/idp.go internal/api/saml/auth_request.go internal/api/saml/auth_request_converter.go internal/api/saml/auth_request_converter_v2.go internal/api/saml/certificate.go internal/api/saml/provider.go internal/api/saml/serviceprovider.go internal/api/saml/storage.go internal/api/ui/login/change_password_handler.go internal/command/idp_intent.go internal/command/project.go internal/command/project_application_oidc_dcr.go internal/command/user_grant.go internal/command/user_human.go internal/command/user_machine.go internal/command/user_v2_password.go internal/command/user_v3.go internal/query/user.go internal/query/user_claimed_user_ids.sql",
+      "with-plugin, prompt sent on authentik": "/security:sec-audit authentik/events/apps.py authentik/events/logs.py authentik/events/middleware.py authentik/events/models.py authentik/events/signals.py authentik/events/tasks.py authentik/events/urls.py authentik/events/utils.py authentik/outposts/api/outposts.py authentik/outposts/api/service_connections.py authentik/outposts/controllers/base.py authentik/outposts/controllers/docker.py authentik/outposts/controllers/kubernetes.py authentik/policies/apps.py authentik/policies/denied.py authentik/policies/engine.py authentik/policies/exceptions.py authentik/policies/models.py authentik/policies/process.py authentik/policies/signals.py authentik/policies/types.py authentik/policies/urls.py authentik/policies/utils.py authentik/policies/views.py authentik/providers/oauth2/token/authorization_code.py authentik/providers/oauth2/token/base.py authentik/providers/oauth2/token/base_fed.py authentik/providers/oauth2/token/client_credentials.py authentik/providers/oauth2/token/device_code.py authentik/providers/oauth2/token/refresh_token.py authentik/providers/oauth2/token/router.py authentik/providers/oauth2/token/token_exchange.py authentik/providers/saml/utils/__init__.py authentik/providers/saml/utils/encoding.py authentik/providers/saml/utils/time.py authentik/stages/authenticator_sms/api.py authentik/stages/authenticator_sms/apps.py authentik/stages/authenticator_sms/models.py authentik/stages/authenticator_sms/stage.py authentik/stages/authenticator_sms/urls.py src/outpost/proxy/allowlist.rs src/outpost/proxy/application/handlers/forward.rs src/outpost/proxy/application/handlers/mod.rs src/outpost/proxy/application/handlers/proxy.rs src/outpost/proxy/auth.rs src/outpost/proxy/backchannel.rs src/outpost/proxy/claims.rs src/outpost/proxy/cookie.rs src/outpost/proxy/endpoint.rs src/outpost/proxy/error_page.rs src/outpost/proxy/events.rs src/outpost/proxy/handlers.rs src/outpost/proxy/headers.rs src/outpost/proxy/mod.rs src/outpost/proxy/oauth.rs src/outpost/proxy/oauth_state.rs src/outpost/proxy/reverse_proxy.rs src/outpost/proxy/token.rs src/outpost/proxy/upstream.rs src/server/core.rs src/server/mod.rs src/server/static.rs src/server/tls.rs web/src/components/ak-event-info.ts web/src/components/notifications/APIDrawer.ts web/src/components/notifications/NotificationDrawer.ts web/src/components/notifications/events.ts web/src/components/notifications/utils.ts web/src/elements/controllers/BrandContextController.ts web/src/elements/controllers/ConfigContextController.ts web/src/elements/controllers/ContextControllerRegistry.ts web/src/elements/controllers/LicenseContextController.ts web/src/elements/controllers/LocaleContextController.ts web/src/elements/controllers/ModalOrchestrationController.ts web/src/elements/controllers/NotificationsContextController.ts web/src/elements/controllers/ReactiveContextController.ts web/src/elements/controllers/SessionContextController.ts web/src/elements/controllers/VersionContextController.ts"
+    }
+  },
+  "success_criteria": {
+    "mandatory_checks": "all"
+  },
+  "operating_mode": "highest-assurance",
+  "decision": "scorecard",
+  "eligibility": {
+    "minimum_reliability": null,
+    "minimum_required_check_pass_rate": null,
+    "minimum_all_trials_pass_rate": null,
+    "maximum_p95_ms": null,
+    "cost_ceiling_per_success_usd": null
+  },
+  "minimum_meaningful_difference": null,
+  "execution": {
+    "trials_per_case": 1,
+    "concurrency": 1,
+    "timeout_ms": 7200000,
+    "benchmark_mode": "production-realistic",
+    "cache_mode": "cold",
+    "early_stop": false,
+    "outage_wait_seconds": 600,
+    "max_consecutive_provider_errors": 10,
+    "max_consecutive_timeouts": 10,
+    "max_consecutive_evaluator_errors": 10
+  },
+  "harness": {
+    "name": "@57block/agenteval",
+    "version": "0.6.0",
+    "git_sha": "4e3ac3bd2",
+    "node": "v24.14.0"
+  },
+  "started_at": "2026-12-24T03:26:42.893Z",
+  "finished_at": "2026-12-31T03:22:59.902Z"
+}

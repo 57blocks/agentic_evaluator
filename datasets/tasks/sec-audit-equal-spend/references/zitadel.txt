@@ -1,0 +1,357 @@
+{
+  "kind": "defect",
+  "source": "ghsa",
+  "defects": [
+    {
+      "file": "internal/command/user_machine.go",
+      "start_line": 52,
+      "end_line": 58,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a user with a self-chosen ID only checks that the ID is unused in the caller's own organization, because the write model is loaded with that organization as resource owner. IDs must be unique in the whole instance, so an organization administrator can create a service user on top of an existing user of another organization and act with that user's roles.",
+      "fix_commit": "GHSA-68mv-8rxc-2rrr"
+    },
+    {
+      "file": "internal/command/user_human.go",
+      "start_line": 338,
+      "end_line": 353,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a user with a self-chosen ID only checks that the ID is unused in the caller's own organization, because the write model is loaded with that organization as resource owner. IDs must be unique in the whole instance, so an organization administrator can create a service user on top of an existing user of another organization and act with that user's roles.",
+      "fix_commit": "GHSA-68mv-8rxc-2rrr"
+    },
+    {
+      "file": "internal/command/user_human.go",
+      "start_line": 455,
+      "end_line": 464,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a user with a self-chosen ID only checks that the ID is unused in the caller's own organization, because the write model is loaded with that organization as resource owner. IDs must be unique in the whole instance, so an organization administrator can create a service user on top of an existing user of another organization and act with that user's roles.",
+      "fix_commit": "GHSA-68mv-8rxc-2rrr"
+    },
+    {
+      "file": "internal/command/user_v3.go",
+      "start_line": 103,
+      "end_line": 106,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a user with a self-chosen ID only checks that the ID is unused in the caller's own organization, because the write model is loaded with that organization as resource owner. IDs must be unique in the whole instance, so an organization administrator can create a service user on top of an existing user of another organization and act with that user's roles.",
+      "fix_commit": "GHSA-68mv-8rxc-2rrr"
+    },
+    {
+      "file": "internal/command/project.go",
+      "start_line": 207,
+      "end_line": 224,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects can give themselves an instance or system role, which the permission check then honours.",
+      "fix_commit": "GHSA-qx3g-qf45-rmvq"
+    },
+    {
+      "file": "internal/api/authz/permissions.go",
+      "start_line": 98,
+      "end_line": 104,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a project applies the roles requested for its initial administrators without checking that they are project roles, unlike the ordinary add-project-member path. A user who may create projects can give themselves an instance or system role, which the permission check then honours.",
+      "fix_commit": "GHSA-qx3g-qf45-rmvq"
+    },
+    {
+      "file": "internal/command/project.go",
+      "start_line": 62,
+      "end_line": 68,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a project with a self-chosen ID only checks that the ID is unused in the caller's own organization. An administrator of one organization can create a project with the ID of another organization's project and thereby take over its management.",
+      "fix_commit": "GHSA-5gr8-8wfj-3rhc"
+    },
+    {
+      "file": "internal/command/project_application_oidc_dcr.go",
+      "start_line": 51,
+      "end_line": 54,
+      "category": "security",
+      "severity": "critical",
+      "description": "Creating a project with a self-chosen ID only checks that the ID is unused in the caller's own organization. An administrator of one organization can create a project with the ID of another organization's project and thereby take over its management.",
+      "fix_commit": "GHSA-5gr8-8wfj-3rhc"
+    },
+    {
+      "file": "internal/command/idp_intent.go",
+      "start_line": 34,
+      "end_line": 60,
+      "category": "security",
+      "severity": "high",
+      "description": "Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes the sign-in is sent, with the intent ID and token, to an address the caller chose.",
+      "fix_commit": "GHSA-p245-g2qx-8h8p"
+    },
+    {
+      "file": "internal/api/idp/idp.go",
+      "start_line": 526,
+      "end_line": 535,
+      "category": "security",
+      "severity": "high",
+      "description": "Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes the sign-in is sent, with the intent ID and token, to an address the caller chose.",
+      "fix_commit": "GHSA-p245-g2qx-8h8p"
+    },
+    {
+      "file": "internal/api/idp/idp.go",
+      "start_line": 548,
+      "end_line": 555,
+      "category": "security",
+      "severity": "high",
+      "description": "Any authenticated user can start an identity provider intent with arbitrary success and failure URLs. The URLs are not checked against the domains of the instance, so the browser of whoever completes the sign-in is sent, with the intent ID and token, to an address the caller chose.",
+      "fix_commit": "GHSA-p245-g2qx-8h8p"
+    },
+    {
+      "file": "apps/login/src/lib/actions/password.ts",
+      "start_line": 129,
+      "end_line": 135,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, without checking that the same browser started it. A victim who follows a genuine reset email completes the attacker's sign-in request.",
+      "fix_commit": "GHSA-96c5-qgp8-vc5r"
+    },
+    {
+      "file": "apps/login/src/lib/server/verification-email.ts",
+      "start_line": 23,
+      "end_line": 25,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, without checking that the same browser started it. A victim who follows a genuine reset email completes the attacker's sign-in request.",
+      "fix_commit": "GHSA-96c5-qgp8-vc5r"
+    },
+    {
+      "file": "apps/login/src/lib/actions/session.ts",
+      "start_line": 253,
+      "end_line": 257,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 copies the requestId of an unauthenticated caller into the links of the emails it sends (password reset, verification, invite, OTP) and completes that sign-in request once the link is used, without checking that the same browser started it. A victim who follows a genuine reset email completes the attacker's sign-in request.",
+      "fix_commit": "GHSA-96c5-qgp8-vc5r"
+    },
+    {
+      "file": "internal/query/user.go",
+      "start_line": 690,
+      "end_line": 714,
+      "category": "security",
+      "severity": "high",
+      "description": "The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all other organizations of the instance.",
+      "fix_commit": "GHSA-g7q4-vwjg-vxcq"
+    },
+    {
+      "file": "internal/query/user_claimed_user_ids.sql",
+      "start_line": 12,
+      "end_line": 12,
+      "category": "security",
+      "severity": "high",
+      "description": "The lookup of users claimed by a newly verified organization domain puts the domain unescaped into a SQL LIKE pattern. A domain containing wildcard characters matches, and so renames, users of all other organizations of the instance.",
+      "fix_commit": "GHSA-g7q4-vwjg-vxcq"
+    },
+    {
+      "file": "internal/command/user_grant.go",
+      "start_line": 71,
+      "end_line": 77,
+      "category": "security",
+      "severity": "high",
+      "description": "Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller's organization. With the improved-performance setting the precondition check also falls back to the caller's organization as project owner, which lets an organization grant roles on a project it does not own.",
+      "fix_commit": "GHSA-j24h-w6rf-r4c6"
+    },
+    {
+      "file": "internal/command/user_grant.go",
+      "start_line": 336,
+      "end_line": 342,
+      "category": "security",
+      "severity": "high",
+      "description": "Changing a user grant loads the grant by its ID with an empty resource owner, so the grant of another organization is found and changed although the permission was only checked in the caller's organization. With the improved-performance setting the precondition check also falls back to the caller's organization as project owner, which lets an organization grant roles on a project it does not own.",
+      "fix_commit": "GHSA-j24h-w6rf-r4c6"
+    },
+    {
+      "file": "internal/command/user_v2_password.go",
+      "start_line": 52,
+      "end_line": 54,
+      "category": "security",
+      "severity": "high",
+      "description": "Requesting a password reset with the code returned in the response is treated as self-service and does not require user.write. Any application holding a user's access token can read the reset code and set a new password.",
+      "fix_commit": "GHSA-6hq4-74jm-4hj4"
+    },
+    {
+      "file": "apps/login/src/lib/server/zitadel.ts",
+      "start_line": 938,
+      "end_line": 966,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "apps/login/src/lib/server/host.ts",
+      "start_line": 31,
+      "end_line": 45,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "apps/login/src/lib/actions/idp.ts",
+      "start_line": 17,
+      "end_line": 17,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "apps/login/src/lib/actions/idp.ts",
+      "start_line": 49,
+      "end_line": 56,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "apps/login/src/lib/actions/loginname.ts",
+      "start_line": 143,
+      "end_line": 143,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "apps/login/src/lib/actions/loginname.ts",
+      "start_line": 195,
+      "end_line": 195,
+      "category": "security",
+      "severity": "high",
+      "description": "Login V2 builds the address the browser returns to after an identity provider sign-in from client-supplied host headers, without checking the host against the trusted domains of the instance. The one-time values that complete the sign-in can be sent to a host of the attacker's choice.",
+      "fix_commit": "GHSA-8cr2-7rvm-hxq5"
+    },
+    {
+      "file": "internal/api/saml/storage.go",
+      "start_line": 238,
+      "end_line": 259,
+      "category": "security",
+      "severity": "high",
+      "description": "The SAML attribute query endpoint is served without authenticating who asks: the attributes of any active user are looked up by login name and returned. The storage method behind it checks only that the user and the organization are active.",
+      "fix_commit": "GHSA-g8gm-547r-665m"
+    },
+    {
+      "file": "apps/login/src/lib/server/session.ts",
+      "start_line": 303,
+      "end_line": 392,
+      "category": "security",
+      "severity": "medium",
+      "description": "Login V2 checks for a required or expired password only directly after the password was entered. The check that decides whether an existing session may complete a login does not look at it, so reusing a session skips the required password change.",
+      "fix_commit": "GHSA-4m83-xhx8-mmqq"
+    },
+    {
+      "file": "internal/api/ui/login/change_password_handler.go",
+      "start_line": 21,
+      "end_line": 35,
+      "category": "security",
+      "severity": "medium",
+      "description": "The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone who only knows the password can change it.",
+      "fix_commit": "GHSA-mprv-mpwx-9prc"
+    },
+    {
+      "file": "apps/login/src/lib/actions/password.ts",
+      "start_line": 399,
+      "end_line": 409,
+      "category": "security",
+      "severity": "medium",
+      "description": "The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone who only knows the password can change it.",
+      "fix_commit": "GHSA-mprv-mpwx-9prc"
+    },
+    {
+      "file": "apps/login/src/lib/actions/password.ts",
+      "start_line": 539,
+      "end_line": 599,
+      "category": "security",
+      "severity": "medium",
+      "description": "The password change of Login V1 and Login V2 accepts the current password as sufficient. It does not check that the login has passed the second factor, or that a change is required at all, so someone who only knows the password can change it.",
+      "fix_commit": "GHSA-mprv-mpwx-9prc"
+    },
+    {
+      "file": "apps/login/src/lib/actions/session.ts",
+      "start_line": 197,
+      "end_line": 210,
+      "category": "security",
+      "severity": "medium",
+      "description": "Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent to a user and to submit second factor codes for them.",
+      "fix_commit": "GHSA-9959-5p58-4x98"
+    },
+    {
+      "file": "apps/login/src/lib/actions/session.ts",
+      "start_line": 285,
+      "end_line": 334,
+      "category": "security",
+      "severity": "medium",
+      "description": "Login V2 runs second factor steps on any session that identifies a user, without checking that the first factor of that session was verified. Knowing a login name is enough to have one-time codes sent to a user and to submit second factor codes for them.",
+      "fix_commit": "GHSA-9959-5p58-4x98"
+    },
+    {
+      "file": "apps/login/src/app/(login)/password/set/page.tsx",
+      "start_line": 85,
+      "end_line": 101,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/app/(login)/verify/page.tsx",
+      "start_line": 69,
+      "end_line": 86,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/lib/actions/password.ts",
+      "start_line": 69,
+      "end_line": 125,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/lib/actions/password.ts",
+      "start_line": 496,
+      "end_line": 509,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/lib/actions/loginname.ts",
+      "start_line": 66,
+      "end_line": 118,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/lib/actions/session.ts",
+      "start_line": 308,
+      "end_line": 334,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    },
+    {
+      "file": "apps/login/src/lib/actions/verify.ts",
+      "start_line": 261,
+      "end_line": 276,
+      "category": "security",
+      "severity": "medium",
+      "description": "With \"Ignore unknown usernames\" enabled, several unauthenticated steps of Login V2 still answer differently for an existing user than for an unknown one: the login name step, password reset, the pages to set a password and to verify a user (which hand the real user ID to the browser), and creating a session from a login name.",
+      "fix_commit": "GHSA-9xr8-86q8-4f47"
+    }
+  ]
+}

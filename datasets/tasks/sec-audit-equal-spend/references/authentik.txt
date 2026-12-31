@@ -1,0 +1,168 @@
+{
+  "kind": "defect",
+  "source": "ghsa",
+  "defects": [
+    {
+      "file": "src/server/core.rs",
+      "start_line": 71,
+      "end_line": 84,
+      "category": "security",
+      "severity": "critical",
+      "description": "The server forwards the client's hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any client can supply headers that are only accepted from trusted proxies.",
+      "fix_commit": "GHSA-hp5v-fgcf-jhrh"
+    },
+    {
+      "file": "src/server/core.rs",
+      "start_line": 126,
+      "end_line": 155,
+      "category": "security",
+      "severity": "critical",
+      "description": "The server forwards the client's hop-by-hop headers, and the headers named in its Connection header, to the application. A single request can then be processed as two (request smuggling), and any client can supply headers that are only accepted from trusted proxies.",
+      "fix_commit": "GHSA-hp5v-fgcf-jhrh"
+    },
+    {
+      "file": "authentik/policies/process.py",
+      "start_line": 133,
+      "end_line": 145,
+      "category": "security",
+      "severity": "critical",
+      "description": "When running a policy fails with an unexpected error, the process returns a fixed \"not passing\" result and ignores the failure result configured on the binding. Where not passing means that a stage is skipped, an error skips it, including an authentication stage.",
+      "fix_commit": "GHSA-jw8g-8f5p-9pwm"
+    },
+    {
+      "file": "authentik/policies/process.py",
+      "start_line": 82,
+      "end_line": 105,
+      "category": "security",
+      "severity": "critical",
+      "description": "When running a policy fails with an unexpected error, the process returns a fixed \"not passing\" result and ignores the failure result configured on the binding. Where not passing means that a stage is skipped, an error skips it, including an authentication stage.",
+      "fix_commit": "GHSA-jw8g-8f5p-9pwm"
+    },
+    {
+      "file": "src/outpost/proxy/application/handlers/forward.rs",
+      "start_line": 187,
+      "end_line": 190,
+      "category": "security",
+      "severity": "critical",
+      "description": "The nginx forward-auth handler lets every request through whose path starts with the outpost prefix, instead of only the exact endpoints of the outpost. The gateway and the outpost resolve the path differently, so a request can claim this exemption and still be served as a protected resource.",
+      "fix_commit": "GHSA-55mc-jpww-xm3p"
+    },
+    {
+      "file": "src/outpost/proxy/allowlist.rs",
+      "start_line": 27,
+      "end_line": 51,
+      "category": "security",
+      "severity": "high",
+      "description": "The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to a protected one upstream.",
+      "fix_commit": "GHSA-j3px-vjgh-6p6f"
+    },
+    {
+      "file": "src/outpost/proxy/application/handlers/forward.rs",
+      "start_line": 184,
+      "end_line": 186,
+      "category": "security",
+      "severity": "high",
+      "description": "The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to a protected one upstream.",
+      "fix_commit": "GHSA-j3px-vjgh-6p6f"
+    },
+    {
+      "file": "src/outpost/proxy/application/handlers/proxy.rs",
+      "start_line": 38,
+      "end_line": 45,
+      "category": "security",
+      "severity": "high",
+      "description": "The proxy outpost matches the unauthenticated-path allowlist against a path that is not normalised the way the upstream application normalises it. A path that matches an allowlist entry can resolve to a protected one upstream.",
+      "fix_commit": "GHSA-j3px-vjgh-6p6f"
+    },
+    {
+      "file": "authentik/providers/saml/utils/encoding.py",
+      "start_line": 7,
+      "end_line": 13,
+      "category": "security",
+      "severity": "high",
+      "description": "Incoming SAML messages are decompressed without a limit on the output size, before anything is authenticated. A small message can expand until the worker runs out of memory.",
+      "fix_commit": "GHSA-pcqx-8jx6-68x4"
+    },
+    {
+      "file": "web/src/components/notifications/NotificationDrawer.ts",
+      "start_line": 75,
+      "end_line": 81,
+      "category": "security",
+      "severity": "high",
+      "description": "The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it.",
+      "fix_commit": "GHSA-pvq8-8pj6-m4r4"
+    },
+    {
+      "file": "web/src/elements/controllers/NotificationsContextController.ts",
+      "start_line": 119,
+      "end_line": 126,
+      "category": "security",
+      "severity": "high",
+      "description": "The hyperlink of a notification is rendered as a link without checking its scheme, so a javascript: address runs in the session of the user who clicks it.",
+      "fix_commit": "GHSA-pvq8-8pj6-m4r4"
+    },
+    {
+      "file": "authentik/stages/authenticator_sms/stage.py",
+      "start_line": 46,
+      "end_line": 57,
+      "category": "security",
+      "severity": "high",
+      "description": "The SMS authenticator setup stage takes the phone number from the client's response and stores it over the number the flow had set, so a user can enrol a number other than the one prescribed.",
+      "fix_commit": "GHSA-g9hc-mm35-wh9v"
+    },
+    {
+      "file": "authentik/providers/oauth2/token/base_fed.py",
+      "start_line": 151,
+      "end_line": 179,
+      "category": "security",
+      "severity": "high",
+      "description": "A federated JWT in the client credentials flow is matched to a user by username alone with update_or_create. If the username of the token belongs to an existing user, that user is overwritten and used, instead of only users created by this source.",
+      "fix_commit": "GHSA-6v2c-352p-ghmw"
+    },
+    {
+      "file": "authentik/outposts/api/service_connections.py",
+      "start_line": 120,
+      "end_line": 125,
+      "category": "security",
+      "severity": "high",
+      "description": "A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server.",
+      "fix_commit": "GHSA-9r9v-255q-7ffr"
+    },
+    {
+      "file": "authentik/outposts/controllers/kubernetes.py",
+      "start_line": 34,
+      "end_line": 42,
+      "category": "security",
+      "severity": "high",
+      "description": "A Kubernetes service connection accepts a kubeconfig that names a credential plugin or reads token files. Loading it, already during validation, runs the command or reads the file on the server.",
+      "fix_commit": "GHSA-9r9v-255q-7ffr"
+    },
+    {
+      "file": "web/src/components/ak-event-info.ts",
+      "start_line": 369,
+      "end_line": 377,
+      "category": "security",
+      "severity": "high",
+      "description": "The event view shows the body of a sent email in an iframe through srcdoc without a sandbox. Script in the body runs with the origin of the admin interface.",
+      "fix_commit": "GHSA-p8h5-jjx3-27hf"
+    },
+    {
+      "file": "authentik/events/models.py",
+      "start_line": 468,
+      "end_line": 484,
+      "category": "security",
+      "severity": "medium",
+      "description": "The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses.",
+      "fix_commit": "GHSA-4x4c-384x-386f"
+    },
+    {
+      "file": "authentik/events/models.py",
+      "start_line": 556,
+      "end_line": 569,
+      "category": "security",
+      "severity": "medium",
+      "description": "The webhook notification transport returns the response text of the receiver to the caller, also in errors, and follows redirects. Testing a transport so reads the answer of internal addresses.",
+      "fix_commit": "GHSA-4x4c-384x-386f"
+    }
+  ]
+}
