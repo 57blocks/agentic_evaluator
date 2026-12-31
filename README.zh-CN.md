@@ -67,7 +67,7 @@ agent 候选自己的 key（例如 Claude Code 用的 `ANTHROPIC_API_KEY`）由 
 mkdir my-evals && cd my-evals
 
 agenteval init my-task              # 创建 tasks/my-task/，可直接运行
-agenteval plan my-task              # 一次运行会做什么——不用 key，不发调用
+agenteval plan my-task              # 一次运行会做什么、大约花多少——不用 key，不调用模型
 agenteval run my-task --yes --html  # 运行
 agenteval dash                      # 在 http://127.0.0.1:4173 浏览任务和运行
 ```
@@ -286,7 +286,7 @@ agenteval run custom-check --yes --html
 
 ```bash
 agenteval models compare-models --catalog-only   # 列出的每个模型 id 及其价格
-agenteval plan compare-models                    # 要调用多少次，以及预算上限
+agenteval plan compare-models                    # 要调用多少次、大约花多少，以及预算上限
 ```
 
 agent 类示例会**在你的机器上以无沙箱方式**运行这些 agent。请先阅读它们 `spec.yaml` 中的警告，并查看[安全](#safety)一节。agent 在自己的服务商那里的花费，agenteval 看不到，也不计入它的预算。
@@ -346,7 +346,7 @@ agenteval code-review build ~/src/app --mined mined --clean mined --task tasks/a
 | `agenteval init <name>` | 创建一个可运行的离线任务（`--models`：用一个小的真实模型） | 否 |
 | `agenteval ls` | 列出任务、它们的运行，以及这些运行的花费 | 否 |
 | `agenteval check-task <task>` | 运行之前：这个任务能否区分对错？（输入、校验、候选） | 否 |
-| `agenteval plan <task>` | 统计一次运行会做什么：生成次数、评审调用次数、预算 | 否 |
+| `agenteval plan <task>` | 一次运行会做什么、大约花多少：生成次数、评审调用次数、预算 | 否 |
 | `agenteval models <task>` | 检查每个模型 id 是否已上架、能否访问，以及价格 | 是（`--catalog-only`：否） |
 | `agenteval run <task> --yes` | 执行（不加 `--yes` 只打印计划） | 任务调用模型时需要 |
 | `agenteval review <run>` | 在看板中盲评一次运行；判定写入 `runs/<run>/reviews/` | 否 |
@@ -363,7 +363,7 @@ agenteval code-review build ~/src/app --mined mined --clean mined --task tasks/a
 
 `run` 的常用选项：`--html`（写出 `report.html`）、`--json`（每行一个 JSON 事件，供脚本使用）、`--reuse`（复用相同的早期试验，而不是再付费跑一次；会整体复用，包括它们的校验结果，所以刚修改过校验后不要用）、`--concurrency N`。在交互式终端上，`run --yes` 会显示实时进度块；通过管道、重定向或加 `--plain` 时，每个事件打印一行。
 
-`plan` 读取 spec 并计数；它不发起任何调用，也不需要 key。每个步骤输出：
+`plan` 读取 spec 并计数；它不调用任何模型，也不需要 key。每个步骤输出：
 
 ```
 ▶ <task> / <step> [<producer>] — <candidates> candidates × <inputs> inputs × <trials> trials
@@ -372,7 +372,15 @@ agenteval code-review build ~/src/app --mined mined --clean mined --task tasks/a
   benchmark <mode> · cache <mode> · directional yes|no
 ```
 
-`pairwise off` 和 `absolute off` 表示不会调用评审。`plan` 统计调用次数；`models` 给出每 token 价格，`budget_usd` 是上限。
+`pairwise off` 和 `absolute off` 表示不会调用评审。接着是根据这个任务以往的运行得出的预计花费：
+
+```
+  expected cost about $67 (likely $47 to $100)
+    may reach its $50 budget before it finishes
+    from 1468 earlier trial(s) of these candidates
+```
+
+每个候选和每个评审都按它以前在该步骤上的花费计算，串联任务的端到端两路也算在内。还没在某个步骤上跑过的模型，按其他候选在该步骤的 token 数和 OpenRouter 的公开价目表估算，只是粗略猜测，输出里会注明。没有任何记录可以估价的部分列在 `not included` 下，不会当成 $0：例如不上报花费的命令，或还没评过该步骤的评审。从没跑过的任务没有依据，可以先用少量输入跑一次。区间是按我们自己的历史运行定的，十次有九次落在里面；串联任务或以往试验很少时，区间会很宽，估算值可能差到两倍。真正的上限仍然只有 `budget_usd`。
 
 退出码：`0` 完成 · `1` 失败 · `2` 用法错误 · `3` 已结束但不完整（被预算或连续错误中止；服务商让某个候选在某个输入上一次应答都没有，或打断了端到端的链；或机器休眠导致耗时不可靠）。
 

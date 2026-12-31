@@ -29,6 +29,7 @@ import { matchesShow } from "../canon/review.js";
 import { dimensionGuides } from "../canon/review-guide.js";
 import { describeTraceRules, hasTraceRules } from "../canon/trace-rules.js";
 import { fixturePath, isDir } from "./fixture.js";
+import { commandReportsSpend } from "./cost-history.js";
 import { e2eChain, e2eRootInputs } from "./plan.js";
 import { readInput } from "./generate.js";
 import { envRefs } from "../adapters/agent-cli.js";
@@ -372,9 +373,28 @@ async function e2eFindings(suites: readonly Suite[], opts: { keep?: boolean }): 
  */
 export function e2eVerdictFindings(chain: readonly Suite[]): Finding[] {
   const root = chain[0];
-  if (!root?.controlCandidate || (root.mmd ?? null) !== null) return [];
+  if (!root?.controlCandidate) return [];
   const modes = new Set(chain.map((s) => s.operatingMode));
   const mode = modes.size === 1 ? chain[0]!.operatingMode : undefined;
+  return [...(mode === "lowest-cost" ? silentControlFindings(chain, root.controlCandidate) : []), ...undeclaredGapFindings(root, mode)];
+}
+
+/** Spend nobody reports cannot be compared (canon/e2e-cost.ts), so both arms would be paid for and settle nothing. */
+function silentControlFindings(chain: readonly Suite[], control: string): Finding[] {
+  const silent = chain.filter((s) => {
+    const def = s.candidateDefs?.[control];
+    return def?.cli && adapterIdOf(def, s.producer ?? "prompt") === "agent-cli" && !commandReportsSpend(def.cli);
+  });
+  if (silent.length === 0) return [];
+  return [{
+    severity: "warning",
+    code: "e2e.control-unpriced",
+    message: `the end-to-end arms are compared on cost, and the control ${control} does not report what it spends (${silent.map((s) => s.step).join(", ")}): unless the gates decide it, the verdict would be not-validated. Declare cli.reports_usage, or a trace that totals its cost`,
+  }];
+}
+
+function undeclaredGapFindings(root: Suite, mode: Suite["operatingMode"]): Finding[] {
+  if ((root.mmd ?? null) !== null) return [];
   if (mode !== "lowest-cost" && mode !== "fastest-within-cost-ceiling") return [];
   return [{
     severity: "warning",

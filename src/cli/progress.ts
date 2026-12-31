@@ -91,6 +91,8 @@ export function reduceProgress(p: Progress, e: RunEvent): Progress {
       return withLines({ ...p, plans: { ...p.plans, [e.plan.step]: e.plan } }, e);
     case "workflow.planned":
       return withLines({ ...p, perArm: e.e2e.perArm }, e);
+    case "cost.estimated":
+      return withLines(p, e);
     case "phase":
       return withLines({ ...p, active: e.step, phase: e.phase }, e);
     case "trial":

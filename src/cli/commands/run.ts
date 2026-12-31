@@ -9,6 +9,7 @@
  */
 
 import { runSuite } from "../../core/execute.js";
+import { estimateRun } from "../../core/cost-history.js";
 import { planWorkflow } from "../../core/plan.js";
 import { loadWorkflow } from "../../spec/load-spec.js";
 import { findWorkspace, resolveSpecPath, workspaceAt } from "../../core/workspace.js";
@@ -66,8 +67,10 @@ export const RUN_HELP = `agenteval run <task> [options]
 
 export const PLAN_HELP = `agenteval plan <task> [options]
 
-  Say what a run would do, and do none of it. No key is needed and no call is
-  made: the counts come from the spec alone.
+  Say what a run would do and about what it would cost, and do none of it. No
+  key is needed and no model is called: the counts come from the spec, the cost
+  from this task's earlier runs. A model that has not run on a step yet is
+  priced from OpenRouter's public price list, when it can be reached.
 
   --json              print the plan as JSON
   --workspace DIR     workspace to resolve <task> under`;
@@ -85,7 +88,9 @@ export async function cmdPlan(args: ParsedArgs, io: Io): Promise<ExitCode> {
   rejectUnknown(args.flags, ["json", "workspace"]);
   const spec = await resolveTask(args);
   const suites = await loadWorkflow(spec);
-  const plan = planWorkflow(suites, { reuse: process.env.EVAL_REUSE === "1" });
+  const reuse = process.env.EVAL_REUSE === "1";
+  const estimate = await estimateRun(suites);
+  const plan = { ...planWorkflow(suites, { reuse }), estimate };
   if (args.flags.json) {
     io.out(`${JSON.stringify(plan, null, 2)}\n`);
     return EXIT.ok;
@@ -93,6 +98,7 @@ export async function cmdPlan(args: ParsedArgs, io: Io): Promise<ExitCode> {
   const emit = consoleSink((line) => io.out(`${line}\n`));
   for (const step of plan.steps) emit({ type: "step.planned", plan: step });
   if (plan.e2e) emit({ type: "workflow.planned", e2e: plan.e2e });
+  emit({ type: "cost.estimated", estimate, budgetUsd: suites[0]?.budgetUsd ?? null, reuse });
   emit({ type: "preview.only" });
   return EXIT.ok;
 }

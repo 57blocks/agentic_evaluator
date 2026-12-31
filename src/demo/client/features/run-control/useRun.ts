@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { estimateLines } from "../../../../canon/cost-estimate.js";
 import type { RunEvent } from "../../../../core/events.js";
 import type { PlanAck, RunHandle } from "../../../../server/runs.js";
 import type { WorkflowPlan } from "../../../../core/plan.js";
@@ -27,6 +28,8 @@ export interface PlanResponse {
 export interface Run {
   phase: Phase;
   ack: PlanAck | null;
+  /** What the run is likely to cost, first line first; empty until a plan is read. */
+  expected: string[];
   handle: RunHandle | null;
   events: RunEvent[];
   error: string | null;
@@ -103,7 +106,8 @@ export function useRun(task: string, onFinished: () => void): Run {
       });
       if (res.status === 409 && res.body.ack) {
         // The plan moved under us. Show the new numbers; do not start.
-        setPlanned({ plan: planned.plan, ack: res.body.ack });
+        // The estimate was for the old ones.
+        setPlanned({ plan: { ...planned.plan, estimate: undefined }, ack: res.body.ack });
         throw new Error(`${res.body.error} — the numbers have changed, please review them again`);
       }
       if (!res.ok) throw new Error(res.body.error ?? `HTTP ${res.status}`);
@@ -129,5 +133,7 @@ export function useRun(task: string, onFinished: () => void): Run {
     setError(null);
   }, [phase]);
 
-  return { phase, ack: planned?.ack ?? null, handle, events, error, fetchPlan, start, cancel, dismiss };
+  const estimate = planned?.plan.estimate;
+  const expected = planned && estimate !== undefined ? estimateLines(estimate, { budgetUsd: planned.ack.budgetUsd, reuse: false }) : [];
+  return { phase, ack: planned?.ack ?? null, expected, handle, events, error, fetchPlan, start, cancel, dismiss };
 }
