@@ -20,6 +20,7 @@ import type { EvaluationRow, TrialRow } from "./canon/rows.js";
 import type { CanonSummary } from "./canon/write.js";
 import { CHECK_SCORE_BREAKER, pickedOnCost, type Recommendation } from "./canon/select.js";
 import type { E2eValidation } from "./canon/e2e.js";
+import { unobservedSummary } from "./canon/e2e-cost.js";
 import { lostSummary } from "./canon/e2e-lost.js";
 import { lineDiff, type DiffLine } from "./report-diff.js";
 import { fillTemplate } from "./prompt-template.js";
@@ -872,7 +873,11 @@ export function workflowVerdictLine(v: E2eValidation): string {
   }
   if (v.verdict !== "keep-control") {
     const lost = v.lost ? lostSummary(v.lost) : null;
-    return `${lost === null ? "" : `The end-to-end comparison was cut short: ${lost}. `}This run is not enough to conclude on the combination.`;
+    const d = v.deltas;
+    // An undefined figure, not just unseen spend: that may all be on cases left out of the comparison.
+    const undefinedCost = d?.metric === "cost_per_success" && (d.proposed === null || d.control === null);
+    const unseen = undefinedCost && v.cost_unobserved ? unobservedSummary(v.cost_unobserved) : null;
+    return `${lost === null ? "" : `The end-to-end comparison was cut short: ${lost}. `}${unseen === null ? "" : `The arms are compared on cost, and ${unseen}. `}This run is not enough to conclude on the combination.`;
   }
   switch (v.cause) {
     case "same-as-control":

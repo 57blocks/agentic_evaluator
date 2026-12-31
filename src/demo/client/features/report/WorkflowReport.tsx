@@ -9,7 +9,7 @@ import { Tag } from "@/components/tag";
 import type { WorkflowReport as Model } from "../../../../report-model.js";
 import type { WorkflowArm } from "../../../../canon/workflow.js";
 import { newSpend } from "../../../../canon/cost.js";
-import { e2eScoreLine, newSpendNote, NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
+import { e2eScoreLine, fmtFigure, fmtSpend, newSpendNote, NO_PICK, plural, SCORECARD_PICK, STEPS_NOT_VALIDATED } from "../../../../report-format.js";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -109,7 +109,7 @@ function ArmRow({ arm, label }: { arm: WorkflowArm | null; label: string }) {
       <TableCell className="text-right font-mono">{arm.success}</TableCell>
       <TableCell className="text-right font-mono">{arm.failure}</TableCell>
       <TableCell className="text-right font-mono">{arm.undetermined}</TableCell>
-      <TableCell className="text-right font-mono">{usd(arm.cost_usd)}</TableCell>
+      <TableCell className="text-right font-mono">{fmtSpend(arm.cost_usd, !arm.cost_unobserved)}</TableCell>
     </TableRow>
   );
 }
@@ -134,7 +134,7 @@ function Arms({ report }: { report: Model }) {
       </Table>
       {d ? (
         <Note>
-          Decided on <Code>{d.metric}</Code>: recommended combination {num(d.proposed, 4)}, control arm {num(d.control, 4)}, improvement {num(d.improvement, 4)};
+          Decided on <Code>{d.metric}</Code>: recommended combination {fmtFigure(d.proposed, d.floors?.proposed)}, control arm {fmtFigure(d.control, d.floors?.control)}, improvement {num(d.improvement, 4)};
            the spec's minimum meaningful difference is {d.mmd === null ? "not declared" : d.mmd}.
           {d.paired &&
             ` Paired by case, ${d.paired.compared} cases: both succeeded ${d.paired.both_success}, only the recommended combination ${d.paired.proposed_only}, only the control arm ${d.paired.control_only}, neither ${d.paired.neither}.`}

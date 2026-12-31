@@ -19,7 +19,7 @@ import {
 import { sha256 } from "./canon/hash.js";
 import { decideTaskOutcome } from "./canon/success.js";
 import { INFRA_COMPLETION_STATES } from "./canon/states.js";
-import type { CompletionState, EvaluationResult } from "./canon/types.js";
+import type { CompletionState, CostSource, EvaluationResult } from "./canon/types.js";
 import type { Suite } from "./types.js";
 
 export type { E2eCase, E2eStepResult };
@@ -58,6 +58,8 @@ export interface E2eGeneration {
   text: string;
   artifacts: ArtifactFile[];
   cost_usd: number;
+  /** Left out for a step that was never started. */
+  cost_source?: CostSource;
   ms: number;
   checks: EvaluationResult[];
 }
@@ -157,6 +159,7 @@ export async function runChainArm(params: {
           task_outcome: decided.outcome,
           outcome_reasons: decided.reasons,
           cost_usd: gen.cost_usd,
+          ...(gen.cost_source ? { cost_source: gen.cost_source } : {}),
           ms: gen.ms,
           input_sha: inputSha,
           output_sha: sha256(payload),

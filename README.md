@@ -841,7 +841,9 @@ a new one.
 
 agenteval cannot see what a command spends, so its cost is recorded as
 unobserved: `unobserved` in the tables, `null` per success, named in
-`GAPS.md`. A command that knows its spend can report it. Declare
+`GAPS.md`. An end-to-end arm with such a step can lose on cost, when what was
+seen is already too dear, but never win on it; short of that a `lowest-cost`
+chain is `not-validated`. A command that knows its spend can report it. Declare
 `reports_usage: true` under `cli:` and have the command write
 `.eval-usage.json` in its work dir:
 

@@ -576,7 +576,7 @@ agenteval review <run>                      # 打开看板的评审页面
       version_files: [agents/run.sh, agents/chat.mjs]
 ```
 
-agenteval 看不到命令花了多少钱，所以它的成本记为未观测：表格中显示 `unobserved`，每次成功的成本为 `null`，并在 `GAPS.md` 中注明。知道自己花费的命令可以自行报告。在 `cli:` 下声明 `reports_usage: true`，并让命令在工作目录中写入 `.eval-usage.json`：
+agenteval 看不到命令花了多少钱，所以它的成本记为未观测：表格中显示 `unobserved`，每次成功的成本为 `null`，并在 `GAPS.md` 中注明。端到端的某一路如果有这样的步骤，已观测到的部分就已经太贵时可以判它输，但不会因为成本判它赢；其余情况下，`lowest-cost` 链路的结论是 `not-validated`。知道自己花费的命令可以自行报告。在 `cli:` 下声明 `reports_usage: true`，并让命令在工作目录中写入 `.eval-usage.json`：
 
 ```json
 { "cost_usd": 0.0727, "prompt_tokens": 60180, "completion_tokens": 4070 }

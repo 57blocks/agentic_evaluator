@@ -14,6 +14,7 @@
 import type { CostLedger } from "./cost.js";
 import { chainBreaks, type ChainBreak } from "./chain-breaks.js";
 import type { E2eCase, E2eValidation, StepAssignment } from "./e2e.js";
+import { unobservedSpend, unobservedSummary, type UnobservedSpend } from "./e2e-cost.js";
 import { lostSummary } from "./e2e-lost.js";
 import type { CostSource, EvaluationState } from "./types.js";
 import { mergeCostSource } from "./usage.js";
@@ -55,7 +56,10 @@ export interface WorkflowArm {
   success: number;
   failure: number;
   undetermined: number;
+  /** What was observed: a lower bound when `cost_unobserved` is set. */
   cost_usd: number;
+  /** Step runs whose spend was not observed; absent when there are none. */
+  cost_unobserved?: UnobservedSpend;
   /** What graded each case's end product; absent on records written before it existed. */
   final_checks?: WorkflowArmCheck[];
   /** Where the cases that did not succeed stopped, and why; absent when the arm's cases are not at hand. */
@@ -99,6 +103,7 @@ function finalChecks(cases: readonly E2eCase[]): WorkflowArmCheck[] {
 
 /** An arm's file, as the workflow record carries it. */
 export function workflowArm(kind: WorkflowArm["kind"], arm: ArmSource, candidate?: string): WorkflowArm {
+  const unobserved = unobservedSpend(arm.cases);
   return {
     kind,
     ...(candidate ? { candidate } : {}),
@@ -109,6 +114,7 @@ export function workflowArm(kind: WorkflowArm["kind"], arm: ArmSource, candidate
     failure: arm.totals.failure,
     undetermined: arm.totals.undetermined,
     cost_usd: arm.totals.cost_usd,
+    ...(unobserved ? { cost_unobserved: unobserved } : {}),
     final_checks: finalChecks(arm.cases),
     breaks: chainBreaks(arm.chain, arm.cases),
   };
@@ -292,6 +298,10 @@ export function workflowGaps(
     const lost = validation.lost ? lostSummary(validation.lost) : null;
     if (lost !== null) {
       lines.push(`- **end-to-end cases without a result**: ${lost}. They count against neither arm; what they leave open is in the verdict's reasons. \`run --reuse\` keeps the steps' results and runs both arms again.`);
+    }
+    const unobserved = validation.cost_unobserved ? unobservedSummary(validation.cost_unobserved) : null;
+    if (unobserved !== null) {
+      lines.push(`- **end-to-end cost not observed**: ${unobserved}. What the arms and the run cost is a lower bound; on cost, an arm with unseen spend can lose but never win.`);
     }
     for (const n of validation.not_compared ?? []) lines.push(`- not compared: ${n}`);
   }

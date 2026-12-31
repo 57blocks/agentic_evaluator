@@ -144,13 +144,14 @@ async function openArmRunner(params: {
       halt?.record(verdict.state, { candidate });
       halt?.recordCheck(checks[0]?.state);
       const why = verdict.state === "success" ? {} : verdict.state === "provider_error" ? { error: verdict.reason } : { reason: verdict.reason };
-      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: verdict.state, ...why, ms: g.ms, costUsd: g.costUsd });
+      emit({ type: "trial", step: step.step, candidate, input: inputSlug, trial, state: verdict.state, ...why, ms: g.ms, costUsd: g.costUsd, costSource: g.costSource });
       return {
         completion_state: verdict.state,
         ...(verdict.state === "success" ? {} : { completion_reason: verdict.reason }),
         text: g.text,
         artifacts: g.artifacts,
         cost_usd: g.costUsd,
+        cost_source: g.costSource,
         ms: g.ms,
         checks,
       };
@@ -166,6 +167,7 @@ async function openArmRunner(params: {
         text: "",
         artifacts: [],
         cost_usd: rec.costUsd,
+        cost_source: rec.costSource ?? "none",
         ms: rec.ms,
         checks: [],
       };
@@ -198,6 +200,12 @@ function validationArm(
 function withLost(validation: E2eValidation, control: E2eArmReport, proposed: E2eArmReport | null): E2eValidation {
   const lost = { proposed: proposed ? lostIn(proposed.cases) : null, control: lostIn(control.cases) };
   return lost.control.lost + (lost.proposed?.lost ?? 0) === 0 ? validation : { ...validation, lost };
+}
+
+/** The verdict, with the step runs whose spend nobody saw counted beside it. */
+function withUnobserved(validation: E2eValidation, control: E2eArmReport, proposed: E2eArmReport | null): E2eValidation {
+  const spend = { proposed: proposed?.rates.cost_unobserved ?? null, control: control.rates.cost_unobserved ?? null };
+  return spend.proposed || spend.control ? { ...validation, cost_unobserved: spend } : validation;
 }
 
 /**
@@ -332,7 +340,7 @@ export async function maybeRunE2eValidation(params: {
       scores: pairScores(settled.proposed, settled.control, lastStep),
     });
   }
-  validation = withLost(validation, control, proposed);
+  validation = withUnobserved(withLost(validation, control, proposed), control, proposed);
 
   const judgeConfig = chain[0].e2eJudge;
   const judge =
