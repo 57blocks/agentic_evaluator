@@ -95,7 +95,7 @@ export function ReportPage({ run, dir }: { run: RunView; dir: string }) {
         {model.kind === "workflow" ? (
           <WorkflowReport report={model} runId={run.id} dir={dir} />
         ) : (
-          <StepReport report={model} />
+          <StepReport report={model} step={{ runId: run.id, dir }} />
         )}
       </div>
     </div>

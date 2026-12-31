@@ -74,8 +74,8 @@ const PROVIDER_ERROR_CHARS = 300;
  */
 const REQUEST_REJECTED: ReadonlySet<number> = new Set([400, 413, 422]);
 
-/** Whether the run ended on an API error. Its subtype still says "success", so it cannot be asked. */
-function endedOnApiError(result: Event): boolean {
+/** Whether the run ended on an API error. Its subtype still says "success", so it cannot be asked; also read by claude-code-steps.ts. */
+export function endedOnApiError(result: { is_error?: unknown; terminal_reason?: unknown; api_error_status?: unknown }): boolean {
   return result.terminal_reason === "api_error" || (result.is_error === true && num(result.api_error_status) !== null);
 }
 

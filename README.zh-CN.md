@@ -614,7 +614,7 @@ agent 工具自己给出的成本数字按它自家厂商的价格计算（claud
 
 在本机运行的命令会继承你的 HOME，连带你的个人配置：`~/.agents` 或 `~/.codex` 下的 skill、你的 git 身份、shell rc 文件。一个会列出已安装 skill 的 harness 会把你的 skill 提供给候选，别人也就无法复现这次试验。在 `cli:` 下声明 `home: isolated`，每次试验会得到一个独立的空 HOME，并去掉那些指回你 HOME 的变量（`CODEX_HOME`、XDG 目录、pnpm/npm 导出的关于启动 agenteval 的那个脚本的变量）。Playwright 浏览器、pnpm store、npm 缓存和 Docker 客户端配置会保留，所以不需要重新下载；还会写入一个 git 身份（`agenteval`），让 agent 能够提交。命令校验也接受同样的 `home: isolated`，这样运行 harness 自带 linter 的校验，看到的就是候选看到的环境。两者都属于身份的一部分：改动其中一个就会重新生成（或重新评分）。它把你的配置挡在试验之外；但它不是沙箱，因为命令仍然可以读取它指定的任何路径。那条边界要靠 `cli.image`。
 
-命令还可以留下它的 **trace**（轨迹）：agent 在输入和输出之间是怎么工作的。在 `cli:` 下声明 `trace: atif`，并让命令留下 `.eval-trace.json`，即一份 ATIF 文档（Harbor 的 Agent Trajectory Interchange Format，Harbor 会为每次试验写出 `agent/trajectory.json`；`tasks/harbor-spike` 会复制它）。agenteval 会从中读出轮次、工具调用和每轮 token：`scores.jsonl` 每行上的计数（`agent`）、`traces/` 下的轮次列表，以及报告中的 “Agent activity” 表。格式本身没有的字段（ATIF 不记录重试）为 null，绝不是 0；无法读取的 trace 会在该行上注明（`agent_error`）；因超时被停止的命令，其 trace 仍会被读取，并标记为 `killed`。声明 `trace` 不会改变试验的身份，所以 `--reuse` 仍然能复用之前的运行。不声明的话，`GAPS.md` 会说明没有观测到 agent 的活动。
+命令还可以留下它的 **trace**（轨迹）：agent 在输入和输出之间是怎么工作的。在 `cli:` 下声明 `trace: atif`，并让命令留下 `.eval-trace.json`，即一份 ATIF 文档（Harbor 的 Agent Trajectory Interchange Format，Harbor 会为每次试验写出 `agent/trajectory.json`；`tasks/harbor-spike` 会复制它）。agenteval 会从中读出轮次、工具调用和每轮 token：`scores.jsonl` 每行上的计数（`agent`）、`traces/` 下的轮次列表，以及报告中的 “Agent activity” 表。格式本身没有的字段（ATIF 不记录重试）为 null，绝不是 0；无法读取的 trace 会在该行上注明（`agent_error`）；因超时被停止的命令，其 trace 仍会被读取，并标记为 `killed`。声明 `trace` 不会改变试验的身份，所以 `--reuse` 仍然能复用之前的运行。不声明的话，`GAPS.md` 会说明没有观测到 agent 的活动。原始文件保留在 `checks/` 下该试验的文件夹里，[看板](#dashboard)中该试验的页面会逐步展示它。
 
 直接运行 `claude -p` 的命令声明 `trace: claude-code`，并把 `--output-format stream-json --verbose` 的输出 tee 到 `.eval-trace.jsonl`（`tasks/agb-flow/agents/agb-step.mjs` 就是这么做的）。这个流还包含重试、权限拒绝、上下文压缩以及每次工具调用的判定，其结尾的汇总可以充当用量报告，所以不需要 `reports_usage`；它的成本是 claude 自己的估算，记为 `estimated`。部署标签也来自这个流：订阅登录是 `cli/anthropic-subscription`，API key 是 `cli/anthropic`。
 
@@ -1084,8 +1084,14 @@ evaluators:
 `--workspace datasets` 或 `--workspace examples`）。首页列出各任务、它们最新的判定和总花费；
 任务页显示它的运行、从 `spec.yaml` 读回的测试计划，以及它的文件；运行页打开每个步骤的报告。
 被合并进另一次运行的运行（`agenteval combine`）会折叠在合并后的运行之下，
-合并后的运行按合并时间列出；任务最新的判定从它读取，而不是从其中某一部分读取。在任务页上你还可以
-发起一次运行：它会先显示计划和预算，等你确认这些数字后才运行。按 Ctrl+C 停止看板。
+合并后的运行按合并时间列出；任务最新的判定从它读取，而不是从其中某一部分读取。
+
+在运行页的 Trials 标签页，或报告的 “Every trial” 表里，点某次试验旁边的 **Open**，就能看到这一次试验：
+它是怎么被打分的、为什么，它拿到了什么、答了什么；如果命令留下了 trace，还能看到 agent 的每一步以及每一步得到的结果。
+页面上的按钮可以逐个翻看没有成功的试验。读上几次，才能分清是答案错了、校验错了，还是任务本身不公平。
+这个页面读取的是运行保存在你磁盘上的文件（`raw/`、`checks/`），所以对以前的运行也有效；导出的看板里没有它。
+
+在任务页上你还可以发起一次运行：它会先显示计划和预算，等你确认这些数字后才运行。按 Ctrl+C 停止看板。
 
 要给不运行 agenteval 的人看，可以导出：
 
@@ -1094,7 +1100,7 @@ agenteval dash --workspace datasets --export ~/Desktop/agenteval-dashboard
 ```
 
 双击 `index.html` 就能打开这个文件夹，不需要服务器，也不需要安装，外观和导航都和实时看板一样：
-每个任务、运行、报告和证据表都是导出时的样子。它是只读的：不能运行，不能评审，
+每个任务、运行、报告和证据表都是导出时的样子。它是只读的：不能运行，不能评审，没有单次试验页面，
 并有一条横幅说明导出时间。把文件夹压缩后发送即可；四个数据集大约 12 MB。
 
 <a id="controlling-cost"></a>

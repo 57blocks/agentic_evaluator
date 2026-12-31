@@ -23,6 +23,7 @@ import { findWorkspace, runsDir, tasksDir, type Workspace } from "../core/worksp
 import { AlreadyRunning, PlanMismatch, RunRegistry, type PlanAck } from "../server/runs.js";
 import { buildOverview } from "../server/overview.js";
 import { hasReport, loadReportModel } from "../report-model.js";
+import { loadTrialView, type TrialKey } from "../core/trial-view.js";
 import { DiffTargetError, diffRunDirs } from "../core/run-diff-pairs.js";
 import { NoSuchSpecError } from "../core/workspace.js";
 import { listRuns, listSpecs, listTasks, liveRunIndex, loadRun, safeId } from "./catalog.js";
@@ -202,6 +203,33 @@ async function sendReport(ws: Workspace, res: http.ServerResponse, kind: string,
     return;
   }
   sendJson(res, 200, await loadReportModel(abs));
+}
+
+/** The trial a request names, or null when it does not name one. */
+function trialKeyOf(params: URLSearchParams): TrialKey | null {
+  const [candidate, input, trial] = [params.get("candidate"), params.get("input"), params.get("trial")];
+  return candidate && input && trial && /^\d{1,6}$/.test(trial) ? { candidate, input, trial: Number(trial) } : null;
+}
+
+/**
+ * One trial, with what its agent did (src/core/trial-view.ts). The directory
+ * passes the same gate as a report's; the trial must be one of its rows.
+ */
+async function sendTrial(ws: Workspace, res: http.ServerResponse, kind: string, rel: string, params: URLSearchParams): Promise<void> {
+  const wanted = trialKeyOf(params);
+  if (!wanted) {
+    sendJson(res, 400, { error: "name a trial: candidate, input and trial" });
+    return;
+  }
+  const target = await artifactRoot(ws, kind, rel);
+  const abs = target ? underRoot(target.root, target.rel) : null;
+  if (!abs) {
+    sendJson(res, 403, { error: "forbidden" });
+    return;
+  }
+  const view = await loadTrialView(abs, wanted);
+  if (view) sendJson(res, 200, view);
+  else sendJson(res, 404, { error: "this run has no such trial" });
 }
 
 /**
@@ -441,6 +469,11 @@ async function handle(
   const report = url.pathname.match(/^\/api\/report\/(run|fixture|task)\/(.+)$/);
   if (report) {
     await sendReport(ws, res, report[1], decodeURIComponent(report[2]));
+    return;
+  }
+  const trial = url.pathname.match(/^\/api\/trial\/(run|fixture)\/(.+)$/);
+  if (trial) {
+    await sendTrial(ws, res, trial[1], decodeURIComponent(trial[2]), url.searchParams);
     return;
   }
   const art = url.pathname.match(/^\/artifact\/(run|fixture|task)\/(.+)$/);

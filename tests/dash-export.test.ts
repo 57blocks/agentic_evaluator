@@ -142,4 +142,5 @@ test("export: index.html carries the app inline, data scripts hold every page's 
   assert.equal(snapshot[`/artifact/${runDir}/scores.jsonl`].status, 200, "the run's evidence");
   assert.ok(Object.keys(snapshot).some((u) => u.startsWith("/artifact/task/claim-denials-snf-v2/")), "the task's definition files");
   assert.ok(existsSync(path.join(out, "artifact", runDir, "report.html")), "the run's own report.html, linked from its page");
+  assert.ok(!Object.keys(snapshot).some((u) => u.startsWith("/api/trial/")), "what an agent ran and read stays on the machine");
 });

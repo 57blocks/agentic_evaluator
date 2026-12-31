@@ -60,13 +60,13 @@ export function Evidence({ run }: { run: RunView }) {
         {picked && (
           <div className="flex flex-col gap-2">
             <h4 className="text-sm font-semibold">{picked.length} selected trials</h4>
-            <TrialTable rows={picked} />
+            <TrialTable run={run} rows={picked} />
           </div>
         )}
       </TabsContent>
 
       <TabsContent value="trials" className="p-4">
-        <TrialTable rows={trials} />
+        <TrialTable run={run} rows={trials} />
       </TabsContent>
 
       <TabsContent value="evals" className="p-4">

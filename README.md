@@ -936,7 +936,8 @@ field the format has no notion of (ATIF records no retries) is null, never
 command stopped on its time limit still has its trace read, marked
 `killed`. Declaring `trace` does not change a trial's identity, so `--reuse`
 still serves earlier runs. Without it, `GAPS.md` says the agent's activity
-was not observed.
+was not observed. The file itself stays in the trial's folder under `checks/`,
+and a trial's page in the [dashboard](#dashboard) shows it step by step.
 
 A command that runs `claude -p` directly declares `trace: claude-code` and
 tees `--output-format stream-json --verbose` into `.eval-trace.jsonl`
@@ -1664,9 +1665,19 @@ a task's page shows its runs, its test plan read back from `spec.yaml`, and
 its files; a run's page opens each step's report. Runs that were
 combined into another (`agenteval combine`) are folded under the combined run,
 which is listed at the time it was combined; the task's latest verdict is
-read from it, not from a part. From a task's page you can
-also start a run: it first shows the plan and the budget, and runs only after
-you confirm those numbers. Stop the dashboard with Ctrl+C.
+read from it, not from a part.
+
+**Open** beside a trial, on a run's Trials tab or in a report's "Every trial"
+table, shows that one trial: how it was graded and why, what it was given and
+answered, and, for a command that left its trace, each thing the agent did with
+what came back. Buttons step through the trials that did not succeed. Reading a
+few of them is how you tell a wrong answer from a wrong check or an unfair
+task. The page reads the files a run keeps on your disk (`raw/`, `checks/`), so
+it works for earlier runs too, and it is not part of an export.
+
+From a task's page you can also start a run: it first shows the plan and the
+budget, and runs only after you confirm those numbers. Stop the dashboard with
+Ctrl+C.
 
 To show it to someone who doesn't run agenteval, export it:
 
@@ -1677,8 +1688,8 @@ agenteval dash --workspace datasets --export ~/Desktop/agenteval-dashboard
 The folder opens by double-clicking `index.html`, with no server and no
 install, and looks and navigates like the live dashboard: every task, run,
 report and evidence table as it is at export time. It is read-only: no runs,
-no reviews, and a banner says when it was exported. Zip the folder to send
-it; the four datasets come to about 12 MB.
+no reviews, no single-trial pages, and a banner says when it was exported. Zip
+the folder to send it; the four datasets come to about 12 MB.
 
 ## Controlling cost
 

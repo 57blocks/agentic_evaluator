@@ -124,14 +124,20 @@ export interface RunPromptsAbout {
   sampleInput: { id: string; text: string; matchesRun: boolean } | null;
 }
 
-/** The first input of the run as the task holds it now, checked against the hash the manifest froze. */
-async function sampleInputOf(dir: string, m: RunManifest): Promise<RunPromptsAbout["sampleInput"]> {
-  const [id, sha] = Object.entries(m.test_set?.inputs ?? {})[0] ?? [];
-  if (!id || !m.spec.path) return null;
+/** One input of the run as the task holds it now, checked against the hash the manifest froze. */
+export async function inputOfRun(dir: string, m: RunManifest, id: string): Promise<RunPromptsAbout["sampleInput"]> {
+  const sha = m.test_set?.inputs?.[id];
+  if (!sha || !m.spec.path) return null;
   const taskRoot = await taskRootOf(dir, path.basename(m.spec.path));
   if (!taskRoot) return null;
   const text = await fs.readFile(taskInputPath(taskRoot, id), "utf-8").catch(() => null);
   return text === null ? null : { id, text, matchesRun: sha256(text) === sha };
+}
+
+/** The run's first input. */
+async function sampleInputOf(dir: string, m: RunManifest): Promise<RunPromptsAbout["sampleInput"]> {
+  const id = Object.keys(m.test_set?.inputs ?? {})[0];
+  return id ? inputOfRun(dir, m, id) : null;
 }
 
 /**

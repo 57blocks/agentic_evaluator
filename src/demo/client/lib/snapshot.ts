@@ -40,3 +40,6 @@ export function snapshotResponse(url: string): SnapshotEntry {
 export const exportedHref = (href: string): string => (isSnapshot() ? `.${href}` : href);
 
 export const READ_ONLY = "This is a read-only export of the dashboard: runs and reviews are not available here.";
+
+/** A trace holds whatever the agent read or printed, so it stays on the machine that made it. */
+export const TRIALS_LIVE_ONLY = "What an agent did step by step is only in the live dashboard (agenteval dash), not in an export.";
